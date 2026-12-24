@@ -287,7 +287,7 @@ public sealed class SessionEngineTests
     [InlineData(Phase.RoundResolve)]
     public void Walking_away_mid_round_resets_without_saving(Phase phase)
     {
-        var rig = new Rig(new Balance { WalkAwaySeconds = 1 });
+        var rig = new Rig(new Balance { WalkAwaySeconds = 12 });
         rig.DriveTo(phase);
 
         rig.RunUntil(Phase.Reset, keepAlive: false);

@@ -25,7 +25,7 @@ public sealed partial class SessionEngine
                 s.LastInputTime = s.Now;
                 if (CanSpeak(final.OnsetAt))
                 {
-                    Speak(CallParser.Parse(final.Text, final.Conf, _cfg), final.OnsetAt, final.At, events);
+                    Speak(CallParser.Parse(final.Text, final.Conf, _cfg), final.OnsetAt, events);
                 }
 
                 break;
@@ -37,7 +37,7 @@ public sealed partial class SessionEngine
                 {
                     bool empty = key.Zone is null && key.Order is null;
                     var typed = new ParsedUtterance(empty ? null : key.Count, key.Zone, key.Order, "", 1f, empty);
-                    Speak(typed, key.At, key.At, events);
+                    Speak(typed, key.At, events);
                 }
 
                 break;

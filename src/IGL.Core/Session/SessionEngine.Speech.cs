@@ -14,8 +14,8 @@ public sealed partial class SessionEngine
     private bool CanSpeak(double onset) =>
         _state.Phase == Phase.RoundLive && !_state.FightDone && !SpamGuard.IsLockedOut(_state.Spam, onset);
 
-    /// <summary>One utterance, voice or keyboard. onset times the call; at is when the game got it.</summary>
-    private void Speak(ParsedUtterance u, double onset, double at, TickEvents events)
+    /// <summary>One utterance, voice or keyboard. onset is when the player started.</summary>
+    private void Speak(ParsedUtterance u, double onset, TickEvents events)
     {
         SessionState s = _state;
         onset = Math.Min(onset, s.Now);
@@ -41,7 +41,7 @@ public sealed partial class SessionEngine
 
         if (u.Order is OrderId order)
         {
-            Order(order, onset, Math.Min(at, s.Now), events);
+            Order(order, onset, events);
         }
     }
 
@@ -85,14 +85,14 @@ public sealed partial class SessionEngine
         }
     }
 
-    private void Order(OrderId order, double onset, double at, TickEvents events)
+    private void Order(OrderId order, double onset, TickEvents events)
     {
         SessionState s = _state;
         double hitAt = HitAt;
-        if (at > hitAt)
-        {
-            return;
-        }
+
+        // Bots are planned from where they stand now, so an older input stamp would make them skip
+        // forward. The same time is scored, which keeps "on time" and "arrived by the hit" in step.
+        double at = s.Squad.Time;
 
         s.OrderEverGiven = true;
         s.ActiveHints.Remove(Strings.HintGiveOrder);
