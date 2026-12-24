@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Keeps local-only files (notes, docs, secrets, voices, models) out of the public repo.
+staged=$(git diff --cached --name-only --diff-filter=d)
+bad=$(echo "$staged" | grep -E '\.md$' | grep -vE '^README\.md$')
+if [ -n "$bad" ]; then echo "Blocked: markdown files are local-only:"; echo "$bad"; exit 1; fi
+if echo "$staged" | grep -qE '(^|/)\.env$|^docs/|^game/models/|^scratch/'; then
+  echo "Blocked: secrets, docs, models or scratch staged"; exit 1; fi
+bad=$(echo "$staged" | grep -iE '\.wav$' | grep -vE '^game/audio/')
+if [ -n "$bad" ]; then echo "Blocked: .wav files are only allowed in game/audio:"; echo "$bad"; exit 1; fi
+if git diff --cached -U0 | grep -q '<protected'; then
+  echo "Warning: diff touches a protected region - owner approval required"; fi
+exit 0

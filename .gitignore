@@ -1,0 +1,82 @@
+# ------------------------------------------------------------
+# IGL .gitignore
+# Owner rule: GitHub gets NO scratchpad and NO markdown files
+# except README.md (and the LICENSE file). Do not weaken this file.
+# ------------------------------------------------------------
+
+# --- All markdown is local-only, except README.md ---
+*.md
+!/README.md
+
+# --- Local planning, docs, agent notes, scratch ---
+/docs/
+/CLAUDE.md
+/scratch/
+/notes/
+/plans/
+/prompts/
+/tmp/
+*.scratch.*
+*.local.*
+
+# --- Agent folders: keep config, never their markdown/notes ---
+# (*.md above already excludes SKILL.md, guidelines.md, AGENTS.md, etc.)
+.claude/settings.local.json
+.claude/**/memory/
+.junie/**/memory/
+.air/**/sessions/
+.air/**/logs/
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Speech model and any recordings (never commit voices) ---
+/game/models/
+*.rec.wav
+/tools/speech-eval/data/
+/recordings/
+
+# --- Godot ---
+.godot/
+/game/.godot/
+/game/.import/
+*.import.tmp
+/export/
+/builds/
+*.pck
+export_credentials.cfg
+
+# --- .NET / Rider ---
+bin/
+obj/
+*.user
+*.suo
+TestResults/
+*.DotSettings.user
+.idea/**/workspace.xml
+.idea/**/tasks.xml
+.idea/**/usage.statistics.xml
+.idea/**/shelf/
+.idea/**/dictionaries/
+.vs/
+
+# --- Python tools ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# --- OS / editors ---
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+.vscode/
+
+# --- Profiler snapshots, logs, archives ---
+*.dtp
+*.dmw
+*.log
+*.zip
