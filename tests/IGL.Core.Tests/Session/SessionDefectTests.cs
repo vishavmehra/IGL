@@ -42,4 +42,20 @@ public sealed class SessionDefectTests
         Assert.Single(rig.Store.Data.KeyboardEntries);
         Assert.Empty(rig.Store.Data.Entries);
     }
+
+    [Fact]
+    public void A_press_still_coming_as_round_three_ends_does_not_skip_the_score()
+    {
+        var rig = new Rig();
+        rig.DriveTo(Phase.Result);
+
+        rig.Press();
+        rig.Tick(0.5);
+        rig.Press();
+        Assert.Equal(Phase.Result, rig.Phase);
+
+        rig.Tick(0.5);
+        rig.Press();
+        Assert.Equal(Phase.Replay, rig.Phase);
+    }
 }

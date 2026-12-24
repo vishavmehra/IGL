@@ -86,7 +86,7 @@ public sealed partial class SessionEngine
             case Phase.Briefing:
                 Enter(Phase.RoundIntro, events);
                 break;
-            case Phase.Result:
+            case Phase.Result when s.TimeInPhase >= _cfg.ResultMinSeconds:
                 Enter(Phase.Replay, events);
                 break;
         }
