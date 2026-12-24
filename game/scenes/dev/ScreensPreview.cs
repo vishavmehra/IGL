@@ -38,6 +38,8 @@ public sealed partial class ScreensPreview : Node, IGameHost
 
     public bool VoiceAvailable { get; private set; } = true;
 
+    public string? StorageProblem => null;
+
     public IReplayAudioSource? ReplayAudio => null;
 
     public void Send(Func<double, IGL.Core.Session.InputEvent> make) => GD.Print("sent ", make(0));

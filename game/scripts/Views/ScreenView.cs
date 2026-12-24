@@ -47,6 +47,7 @@ public abstract partial class ScreenView : Control, IGameView
 
         if (mine)
         {
+            Refreshed(view);
             QueueRedraw();
         }
     }
@@ -73,6 +74,11 @@ public abstract partial class ScreenView : Control, IGameView
     protected abstract bool Owns(Phase phase);
 
     protected abstract void Paint(IGameHost host, SessionView view);
+
+    /// <summary>Once per logic tick while this screen's phase lasts.</summary>
+    protected virtual void Refreshed(SessionView view)
+    {
+    }
 
     protected virtual void Entered()
     {

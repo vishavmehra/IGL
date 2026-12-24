@@ -46,6 +46,8 @@ public partial class ArenaPreview : Node, IGameHost
 
     public bool VoiceAvailable => true;
 
+    public string? StorageProblem => null;
+
     public IReplayAudioSource? ReplayAudio => null;
 
     public void Send(Func<double, InputEvent> make)

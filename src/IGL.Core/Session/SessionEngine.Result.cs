@@ -52,7 +52,10 @@ public sealed partial class SessionEngine
             Score = result.Total,
             Title = result.Title,
             FastestMs = result.FastestMs,
-            Mode = s.KeyboardMode ? LeaderboardEntry.KeyboardMode : LeaderboardEntry.VoiceMode,
+            // Staff can leave keyboard mode before the save, so the mode now does not say how it was scored.
+            Mode = s.KeyboardMode || s.KeyboardCallAccepted
+                ? LeaderboardEntry.KeyboardMode
+                : LeaderboardEntry.VoiceMode,
             At = today.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
         };
         int rank = LeaderboardModel.Add(_board, entry, today, _cfg);

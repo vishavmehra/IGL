@@ -19,6 +19,10 @@ public sealed class OfflineSpeechSource : ISpeechSource
     {
     }
 
+    public void Flush()
+    {
+    }
+
     public bool TryDequeue(out Func<double, InputEvent>? make)
     {
         make = null;

@@ -9,4 +9,12 @@
   <ItemGroup>
     <ProjectReference Include="../src/IGL.Core/IGL.Core.csproj" />
   </ItemGroup>
+  <!-- A release build carries no preview screens (the export preset drops their .tscn files) and no
+       debug symbols, which would record the build machine's folder names. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'ExportRelease'">
+    <Compile Remove="scenes/dev/**/*.cs" />
+  </ItemGroup>
 </Project>

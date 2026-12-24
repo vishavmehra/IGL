@@ -76,7 +76,7 @@ public partial class HudView : Node2D, IGameView
         {
             case UtteranceHeard heard:
                 var u = heard.Utterance;
-                _heard = u.Unrecognised ? Strings.Get(Strings.UiSayAgain) : u.RawText.ToUpperInvariant();
+                _heard = u.Unrecognised ? Strings.Get(Strings.UiSayAgain) : HeardText(u);
                 _mark = Mark.None;
                 _unrecognised = u.Unrecognised;
                 _heardLeft = HeardSeconds;
@@ -235,6 +235,20 @@ public partial class HudView : Node2D, IGameView
         hint is null ? "" : hint.StartsWith("HINT_", System.StringComparison.Ordinal) || hint.StartsWith("UI_", System.StringComparison.Ordinal)
             ? Strings.Get(hint)
             : hint;
+
+    // A key press has no words to repeat, so show what the key meant.
+    private static string HeardText(ParsedUtterance u)
+    {
+        if (u.RawText.Length > 0)
+        {
+            return u.RawText.ToUpperInvariant();
+        }
+
+        var zone = u.Zone is { } z ? Strings.Get("ZONE_" + z) : "";
+        var count = u.Count is { } n ? n.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " : "";
+        var order = u.Order is { } o ? OrderText(o) : "";
+        return (count + zone + " " + order).Trim().ToUpperInvariant();
+    }
 
     private void Scored(CallRecord record)
     {

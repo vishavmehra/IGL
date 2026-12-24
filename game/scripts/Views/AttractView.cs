@@ -14,7 +14,7 @@ public sealed partial class AttractView : ScreenView
     private string? _caption;
     private double _captionUntil;
 
-    protected override bool Owns(Phase phase) => phase is Phase.Attract or Phase.Calibrate;
+    protected override bool Owns(Phase phase) => phase is Phase.Attract or Phase.Calibrate or Phase.Reset;
 
     public override void OnEvent(GameEvent e)
     {
@@ -34,6 +34,11 @@ public sealed partial class AttractView : ScreenView
     protected override void Paint(IGameHost host, SessionView view)
     {
         ScreenKit.Backdrop(this);
+        if (view.Phase == Phase.Reset)
+        {
+            return;   // a plain board for its second, instead of an empty map that looks broken
+        }
+
         if (view.Phase == Phase.Calibrate)
         {
             PaintCalibrate(host, view);

@@ -19,6 +19,9 @@ public interface ISpeechSource
     /// <summary>A second press during Calibrate: measure again. Core sends no event for this.</summary>
     void RestartCalibration();
 
+    /// <summary>A reset happened: drop all audio and results not yet dequeued.</summary>
+    void Flush();
+
     /// <summary>
     /// Main thread, once per tick. Each input is stamped by the host's logic clock. Report SpeechOnset
     /// even while the button is up, or the hold-the-button hint never appears.

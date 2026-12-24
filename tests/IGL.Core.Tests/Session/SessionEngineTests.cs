@@ -67,6 +67,7 @@ public sealed class SessionEngineTests
         Assert.Equal(Phase.RoundIntro, rig.Phase);
 
         rig.RunUntil(Phase.Result);
+        rig.Tick(rig.Cfg.ResultMinSeconds);          // earlier presses are meant for round 3
         rig.Press();
         Assert.Equal(Phase.Replay, rig.Phase);
     }

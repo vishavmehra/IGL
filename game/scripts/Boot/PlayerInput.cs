@@ -23,6 +23,9 @@ public sealed partial class PlayerInput : Node
 
     public event Action<bool>? TalkingChanged;
 
+    /// <summary>Whether the push-to-talk button is down, as far as the game knows.</summary>
+    public bool Held => _held;
+
     public void Setup(CoreHost host, ISpeechSource speech)
     {
         _host = host;

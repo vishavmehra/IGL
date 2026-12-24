@@ -9,12 +9,14 @@ using IGL.Game.Bridge;
 namespace IGL.Game.Views;
 
 /// <summary>Today's board right after a session, with the new entry highlighted.</summary>
-public sealed partial class LeaderboardShowView : ScreenView
+public sealed partial class LeaderboardShowView : ScreenView, IRankHighlight
 {
     private int _rank;
     private int _score;
 
     protected override bool Owns(Phase phase) => phase == Phase.LeaderboardShow;
+
+    public void ClearHighlight() => _rank = 0;
 
     public override void OnEvent(GameEvent e)
     {

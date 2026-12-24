@@ -67,15 +67,18 @@ public sealed partial class ReplayView : ScreenView
     protected override void Paint(IGameHost host, SessionView view)
     {
         ScreenKit.Backdrop(this);
-        ScreenKit.Text(this, Strings.Get(Strings.UiReplayTitle), 960, 110, 96, Palette.Gold, font: ScreenKit.Heavy);
-
         CallRecord? best = view.Result?.BestCall;
+        if (best is not null)
+        {
+            ScreenKit.Text(this, Strings.Get(Strings.UiReplayTitle), 960, 110, 96, Palette.Gold, font: ScreenKit.Heavy);
+        }
+
         PaintMap(host, best?.Said);
 
         if (best is null)
         {
-            // Nothing recognised: the squad's sign-off stands in for the player's call.
-            Caption(Strings.Get("VL_SESSION_END_ROOK"), Palette.SkyBlue);
+            // Nothing to replay: say what the game asks for, not praise for a call never made.
+            Caption(Strings.Get(Strings.UiBriefLine), Palette.SkyBlue);
         }
         else if (Shown % LoopSeconds >= AnswerAt)
         {

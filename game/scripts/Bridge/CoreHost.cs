@@ -37,6 +37,8 @@ public sealed partial class CoreHost : Node, IGameHost
 
     public IReplayAudioSource? ReplayAudio => _speech.Replay;
 
+    public string? StorageProblem => _store.Problem;
+
     /// <summary>Latest snapshot; null before the first tick.</summary>
     public SessionView? View { get; private set; }
 
@@ -102,6 +104,18 @@ public sealed partial class CoreHost : Node, IGameHost
         }
         finally
         {
+            // After these, ranks have moved: a remembered highlight could mark another player.
+            foreach (var input in inputs)
+            {
+                if (input is StaffCommand { Cmd: StaffCommandId.ClearBoard or StaffCommandId.RemoveLastEntry })
+                {
+                    foreach (var target in _views)
+                    {
+                        (target as IRankHighlight)?.ClearHighlight();
+                    }
+                }
+            }
+
             inputs.Clear();
             _spare = inputs;
         }
@@ -116,6 +130,7 @@ public sealed partial class CoreHost : Node, IGameHost
             if (e is ResetCompleted)
             {
                 _queue.Clear();
+                _speech.Flush();   // a result still in the recogniser belongs to the last player
             }
         }
 
