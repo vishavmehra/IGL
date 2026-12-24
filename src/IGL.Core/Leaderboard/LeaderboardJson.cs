@@ -59,8 +59,8 @@ public static class LeaderboardJson
         data.Day = IsDay(data.Day) ? data.Day : "";
         data.Entries = RepairEntries(data.Entries, LeaderboardEntry.VoiceMode);
         data.KeyboardEntries = RepairEntries(data.KeyboardEntries, LeaderboardEntry.KeyboardMode);
-        if (data.AllTimeBest is { } best && !(IsTag(best.Initials) && IsDay(best.Day)))
-            data.AllTimeBest = null;
+        data.AllTimeBest = RepairBest(data.AllTimeBest);
+        data.PreviousBest = RepairBest(data.PreviousBest);
 
         var history = (data.DailyHistory ?? new()).Where(h => h is not null && IsDay(h.Day)).ToList();
         foreach (var day in history)
@@ -71,6 +71,9 @@ public static class LeaderboardJson
 
         data.DailyHistory = history;
     }
+
+    private static AllTimeBest? RepairBest(AllTimeBest? best) =>
+        best is not null && IsTag(best.Initials) && IsDay(best.Day) ? best : null;
 
     private static List<LeaderboardEntry> RepairEntries(List<LeaderboardEntry>? entries, string mode) =>
         (entries ?? new())

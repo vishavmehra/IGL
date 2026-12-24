@@ -12,5 +12,6 @@ public sealed class LeaderboardData
     public List<LeaderboardEntry> Entries { get; set; } = new();
     public List<LeaderboardEntry> KeyboardEntries { get; set; } = new();
     public AllTimeBest? AllTimeBest { get; set; }
+    public AllTimeBest? PreviousBest { get; set; }   // best that staff "remove last" cannot undo
     public List<DayHistory> DailyHistory { get; set; } = new();
 }

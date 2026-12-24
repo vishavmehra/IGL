@@ -17,6 +17,9 @@ public static class LeaderboardModel
             data.Day = day;
         }
 
+        // Also covers files saved before PreviousBest existed, before today's scores overwrite the best.
+        if (data.AllTimeBest is { } best && best.Day != data.Day) data.PreviousBest = best;
+
         TrimOldest(data.DailyHistory, cfg.HistoryDays);
     }
 
@@ -86,8 +89,11 @@ public static class LeaderboardModel
         // Staff remove bad entries; one must not live on in the all-time line.
         if (data.AllTimeBest == new AllTimeBest(last.Initials, last.Score, data.Day))
         {
+            // The list is sorted, so the first entry is today's best; on a tie the earlier holder stays.
             var next = data.Entries.FirstOrDefault();
-            data.AllTimeBest = next is null ? null : new AllTimeBest(next.Initials, next.Score, data.Day);
+            data.AllTimeBest = next is null || data.PreviousBest?.Score >= next.Score
+                ? data.PreviousBest
+                : new AllTimeBest(next.Initials, next.Score, data.Day);
         }
 
         return true;
@@ -95,6 +101,8 @@ public static class LeaderboardModel
 
     public static void ClearToday(LeaderboardData data)
     {
+        // Cleared entries can no longer be removed one by one, so the best they set is now permanent.
+        data.PreviousBest = data.AllTimeBest;
         data.Entries.Clear();
         data.KeyboardEntries.Clear();
     }
