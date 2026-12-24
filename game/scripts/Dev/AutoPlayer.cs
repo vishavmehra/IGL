@@ -172,6 +172,21 @@ public sealed partial class AutoPlayer : Node, IGameView
             ShowProblem(problem);
         }
 
+        if (persona == "quit")
+        {
+            // The real staff keys, twice. A DONE line in the log afterwards means they did not quit.
+            if (_inPhase > 2 && _clock >= _nextPress)
+            {
+                _nextPress = _clock + 60;
+                _log.Line("QUIT keys sent");
+                _keys.Tap(Key.Q, shift: true, ctrl: true);
+                After(1, () => _keys.Tap(Key.Q, shift: true, ctrl: true));
+                After(8, Finish);
+            }
+
+            return;
+        }
+
         switch (view.Phase)
         {
             case Phase.Attract when _inPhase > (_options.Shots.Length > 0 ? 6 : 1) && _clock >= _nextPress:
