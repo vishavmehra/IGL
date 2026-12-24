@@ -70,9 +70,9 @@ if ($missing.Count -gt 0) { throw "Export FAILED, missing or empty: $($missing -
 if ($Platform -eq "windows") {
     $pck = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $outDir "IGL.pck")))
     if (-not $pck.Contains('"VL_CALL_OK_NOVA"')) { throw "Export FAILED: voice_manifest.json is not in IGL.pck." }
-    if ($pck.Contains("scenes/dev/")) { throw "Export FAILED: dev scenes are in IGL.pck." }
+    if ($pck.Contains("scenes/dev/") -or $pck.Contains("scripts/Dev/")) { throw "Export FAILED: dev files are in IGL.pck." }
     $dll = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $data "IGL.Game.dll")))
-    foreach ($name in "DevSpeechBox", "ArenaPreview", "ScreensPreview") {
+    foreach ($name in "DevSpeechBox", "ArenaPreview", "ScreensPreview", "AutoPlayer", "FakeSpeechSource", "SoakLog") {
         if ($dll.Contains($name)) { throw "Export FAILED: debug-only type $name is in IGL.Game.dll." }
     }
 
