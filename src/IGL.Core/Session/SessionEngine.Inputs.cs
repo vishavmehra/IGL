@@ -110,6 +110,12 @@ public sealed partial class SessionEngine
 
     private void OnStaff(StaffCommandId cmd)
     {
+        // Staff act on the board the display shows, which after midnight is already the new day's.
+        if (cmd is StaffCommandId.ClearBoard or StaffCommandId.RemoveLastEntry)
+        {
+            LeaderboardModel.Rollover(_board, _day.Today, _cfg);
+        }
+
         switch (cmd)
         {
             case StaffCommandId.ClearBoard:

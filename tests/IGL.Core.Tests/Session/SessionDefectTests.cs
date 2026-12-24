@@ -1,4 +1,4 @@
-using IGL.Core.Leaderboard;
+using System.Globalization;
 using IGL.Core.Session;
 
 namespace IGL.Core.Tests.Session;
@@ -57,5 +57,36 @@ public sealed class SessionDefectTests
         rig.Tick(0.5);
         rig.Press();
         Assert.Equal(Phase.Replay, rig.Phase);
+    }
+
+    [Fact]
+    public void Remove_last_after_midnight_leaves_yesterdays_entry_alone()
+    {
+        Rig rig = SavedThenMidnight();
+
+        rig.Staff(StaffCommandId.RemoveLastEntry);
+
+        Assert.Equal(1, rig.Store.Saves);              // the new day has nothing to remove
+        Assert.Equal("ABC", rig.Store.Data.AllTimeBest?.Initials);
+    }
+
+    [Fact]
+    public void Clear_board_after_midnight_clears_the_new_day()
+    {
+        Rig rig = SavedThenMidnight();
+
+        rig.Staff(StaffCommandId.ClearBoard);
+
+        Assert.Equal(rig.Day.Today, DateOnly.Parse(rig.Store.Data.Day, CultureInfo.InvariantCulture));
+        Assert.Equal("ABC", rig.Store.Data.AllTimeBest?.Initials);
+    }
+
+    private static Rig SavedThenMidnight()
+    {
+        var rig = new Rig();
+        rig.DriveTo(Phase.Initials);
+        rig.Send(new InitialsSubmitted(rig.Now, "ABC"));
+        rig.Day.Today = rig.Day.Today.AddDays(1);
+        return rig;
     }
 }
