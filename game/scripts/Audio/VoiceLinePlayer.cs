@@ -43,7 +43,8 @@ public sealed partial class VoiceLinePlayer : Node, IGameView
             _player.Stream = stream;   // newest line wins: stale chatter is worse than a cut word
             _player.Play();
         }
-        else if (e is ResetCompleted)
+        // Leaving attract cuts the commander off: calibration needs a quiet room.
+        else if (e is ResetCompleted or PhaseChanged { From: Phase.Attract })
         {
             _player.Stop();
         }

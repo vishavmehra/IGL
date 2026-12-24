@@ -5,6 +5,7 @@ using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
+using IGL.Game.Audio;
 using IGL.Game.Board;
 using IGL.Game.Speech;
 using InputEvent = IGL.Core.Session.InputEvent;   // Godot has its own InputEvent
@@ -18,6 +19,7 @@ public sealed partial class CoreHost : Node, IGameHost
 
     private readonly List<IGameView> _views = new();
     private readonly HashSet<(IGameView?, Type)> _logged = new();
+    private readonly AttractCommander _commander = new();
     private List<InputEvent> _queue = new();
     private List<InputEvent> _spare = new();
     private SessionEngine _engine = null!;
@@ -61,11 +63,13 @@ public sealed partial class CoreHost : Node, IGameHost
 
     public void Send(Func<double, InputEvent> make) => _queue.Add(make(_now));
 
-    public void Shutdown()
+    public void Shutdown() => ForceReset("quit");
+
+    private void ForceReset(string reason)
     {
         try
         {
-            _engine.ForceReset("quit");
+            _engine.ForceReset(reason);
         }
         catch (Exception e)
         {
@@ -93,7 +97,7 @@ public sealed partial class CoreHost : Node, IGameHost
         {
             // A booth must never stop on an error: the worst visible outcome is a reset to attract.
             Report(null, e);
-            Shutdown();
+            ForceReset("core error");
             return;
         }
         finally
@@ -117,17 +121,12 @@ public sealed partial class CoreHost : Node, IGameHost
 
         foreach (var e in events)
         {
-            foreach (var target in _views)
-            {
-                try
-                {
-                    target.OnEvent(e);
-                }
-                catch (Exception error)
-                {
-                    Report(target, error);
-                }
-            }
+            Dispatch(e);
+        }
+
+        if (_commander.Next(view) is { } line)
+        {
+            Dispatch(line);
         }
 
         foreach (var target in _views)
@@ -146,6 +145,21 @@ public sealed partial class CoreHost : Node, IGameHost
         if (!_speech.Available && !view.KeyboardMode)
         {
             Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
+        }
+    }
+
+    private void Dispatch(GameEvent e)
+    {
+        foreach (var target in _views)
+        {
+            try
+            {
+                target.OnEvent(e);
+            }
+            catch (Exception error)
+            {
+                Report(target, error);
+            }
         }
     }
 
