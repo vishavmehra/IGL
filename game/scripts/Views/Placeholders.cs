@@ -26,55 +26,6 @@ namespace IGL.Game.Views
         public void Refresh(SessionView view) { }
     }
 
-    public sealed partial class AttractView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class BriefingView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class ResultView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class ReplayView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class InitialsView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class LeaderboardShowView : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
-    public sealed partial class StaffOverlay : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
-    }
-
     // Shows just enough to check the shell by eye.
     public sealed partial class HudView : Control, IGameView
     {
@@ -97,15 +48,5 @@ namespace IGL.Game.Views
                 _status.Text = view.Phase + (view.KeyboardMode ? "  (keyboard)" : "");
             }
         }
-    }
-}
-
-namespace IGL.Game.Board
-{
-    public sealed partial class LeaderboardWindow : Control, IGameView
-    {
-        public void Bind(IGameHost host) => MouseFilter = MouseFilterEnum.Ignore;
-        public void OnEvent(GameEvent e) { }
-        public void Refresh(SessionView view) { }
     }
 }
