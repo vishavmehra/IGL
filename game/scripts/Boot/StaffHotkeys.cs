@@ -5,13 +5,12 @@ using IGL.Game.Bridge;
 namespace IGL.Game.Boot;
 
 /// <summary>
-/// booth-ops.md 3. Mic test (M), mic cycling (D) and board screen (S) are left unhandled so the
-/// overlay and board window can take them.
+/// booth-ops.md 3: R, I, K, Q and F11. StaffOverlay owns clearing the board (L, with its on-screen
+/// confirmation), the key list (M) and the board screen (S). Mic cycling (D) waits for the microphone.
 /// </summary>
 public sealed partial class StaffHotkeys : Node
 {
     private CoreHost _host = null!;
-    private double _clearArmedAt = double.NegativeInfinity;
     private double _quitArmedAt = double.NegativeInfinity;
 
     public void Setup(CoreHost host) => _host = host;
@@ -45,13 +44,6 @@ public sealed partial class StaffHotkeys : Node
             {
                 case Key.R:
                     Staff(StaffCommandId.Reset);
-                    break;
-                case Key.L:
-                    if (Confirmed(ref _clearArmedAt, "clear today's leaderboard"))
-                    {
-                        Staff(StaffCommandId.ClearBoard);
-                    }
-
                     break;
                 case Key.I:
                     Staff(StaffCommandId.RemoveLastEntry);

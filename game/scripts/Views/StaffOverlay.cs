@@ -32,9 +32,6 @@ public sealed partial class StaffOverlay : Control, IGameView
     public void Bind(IGameHost host)
     {
         _host = host;
-        // Godot gives _Input to later siblings first. Being last lets this take Ctrl+Shift+L before
-        // the app's hotkey node, which would otherwise ask for confirmation only in the log.
-        CallDeferred(CanvasItem.MethodName.MoveToFront);
         QueueRedraw();
     }
 
