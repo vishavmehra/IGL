@@ -19,6 +19,7 @@ public sealed partial class PlayerInput : Node
     private CoreHost _host = null!;
     private ISpeechSource _speech = null!;
     private bool _held;
+    private bool _recalibrated;
 
     public event Action<bool>? TalkingChanged;
 
@@ -64,9 +65,28 @@ public sealed partial class PlayerInput : Node
         }
 
         _held = held;
+        if (held)
+        {
+            RestartCalibrationOnce();
+        }
+
         _host.Send(at => held ? new ButtonPressed(at) : new ButtonReleased(at));
         _speech.SetTalking(held);
         TalkingChanged?.Invoke(held);
+    }
+
+    // Core restarts its calibration timer only once, so the measurement follows the same rule.
+    private void RestartCalibrationOnce()
+    {
+        if (_host.View?.Phase != Phase.Calibrate)
+        {
+            _recalibrated = false;
+        }
+        else if (!_recalibrated)
+        {
+            _recalibrated = true;
+            _speech.RestartCalibration();
+        }
     }
 
     private void SendKeyboardCall(InputEventKey key)

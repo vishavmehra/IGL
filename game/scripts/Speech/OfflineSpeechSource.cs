@@ -15,6 +15,10 @@ public sealed class OfflineSpeechSource : ISpeechSource
     {
     }
 
+    public void RestartCalibration()
+    {
+    }
+
     public bool TryDequeue(out Func<double, InputEvent>? make)
     {
         make = null;

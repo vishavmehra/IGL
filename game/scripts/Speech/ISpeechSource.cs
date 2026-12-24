@@ -16,6 +16,12 @@ public interface ISpeechSource
     /// <summary>Follows the push-to-talk button.</summary>
     void SetTalking(bool talking);
 
-    /// <summary>Main thread, once per tick. Each result is stamped by the host's logic clock.</summary>
+    /// <summary>A second press during Calibrate: measure again. Core sends no event for this.</summary>
+    void RestartCalibration();
+
+    /// <summary>
+    /// Main thread, once per tick. Each input is stamped by the host's logic clock. Report SpeechOnset
+    /// even while the button is up, or the hold-the-button hint never appears.
+    /// </summary>
     bool TryDequeue(out Func<double, InputEvent>? make);
 }
