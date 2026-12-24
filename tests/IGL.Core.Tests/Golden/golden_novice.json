@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "seed": 5,
+  "balanceHash": "848BB58EDE66C8F7",
+  "step": 0.0625,
+  "inputs": [
+    {
+      "at": 0.5,
+      "type": "press"
+    },
+    {
+      "at": 0.625,
+      "type": "release"
+    },
+    {
+      "at": 2,
+      "type": "calibration",
+      "floor": -40
+    },
+    {
+      "at": 14,
+      "type": "say",
+      "onset": 13.75,
+      "text": "b main",
+      "conf": 0.9
+    },
+    {
+      "at": 18,
+      "type": "say",
+      "onset": 17.75,
+      "text": "b main",
+      "conf": 0.9
+    },
+    {
+      "at": 18.75,
+      "type": "say",
+      "onset": 18.5,
+      "text": "rotate b",
+      "conf": 0.9
+    },
+    {
+      "at": 34.0625,
+      "type": "say",
+      "onset": 33.8125,
+      "text": "a long",
+      "conf": 0.9
+    },
+    {
+      "at": 37.25,
+      "type": "say",
+      "onset": 37,
+      "text": "tower",
+      "conf": 0.9
+    },
+    {
+      "at": 40.4375,
+      "type": "say",
+      "onset": 40.1875,
+      "text": "b main",
+      "conf": 0.9
+    },
+    {
+      "at": 44.6875,
+      "type": "say",
+      "onset": 44.4375,
+      "text": "rotate b",
+      "conf": 0.9
+    },
+    {
+      "at": 56.4375,
+      "type": "say",
+      "onset": 56.1875,
+      "text": "a long",
+      "conf": 0.9
+    },
+    {
+      "at": 89.5,
+      "type": "initials",
+      "initials": ""
+    }
+  ],
+  "events": [
+    "0.5 PhaseChanged Attract -> Calibrate",
+    "2 PhaseChanged Calibrate -> Briefing",
+    "7 PhaseChanged Briefing -> RoundIntro",
+    "9.5 PhaseChanged RoundIntro -> RoundLive",
+    "12 RevealShown id=0 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=12",
+    "13.625 RevealHidden id=0",
+    "14 UtteranceHeard text='b main' count=- zone=B_MAIN order=- conf=0.9 unrecognised=no",
+    "14 CallScored reveal=0 onset=13.75 reaction=1.75 said=B_MAIN count=- verdict=Correct points=172",
+    "14 VoiceLineRequested line=VL_CALL_OK_NOVA speaker=Nova",
+    "16 RevealShown id=1 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=16",
+    "17.0625 HintRequested hint=HINT_GIVE_ORDER",
+    "17.625 RevealHidden id=1",
+    "18 UtteranceHeard text='b main' count=- zone=B_MAIN order=- conf=0.9 unrecognised=no",
+    "18 CallScored reveal=1 onset=17.75 reaction=1.75 said=B_MAIN count=- verdict=Correct points=172",
+    "18 VoiceLineRequested line=VL_CALL_OK_ROOK speaker=Rook",
+    "18.75 UtteranceHeard text='rotate b' count=- zone=- order=ROTATE_B conf=0.9 unrecognised=no",
+    "18.75 OrderAccepted order=ROTATE_B onTime=yes bot=Echo",
+    "18.75 SquadPlanChanged Nova to=B_SITE order=ROTATE_B depart=18.8375 arrive=23.6875 path=(380,690)>(960,980)>(1540,690) | Rook to=B_SITE order=ROTATE_B depart=18.8375 arrive=22.6586 path=(560,470)>(960,560)>(1290,560)>(1540,690) | Echo to=B_SITE order=ROTATE_B depart=18.8375 arrive=21.1253 path=(960,560)>(1290,560)>(1540,690) | Vale to=B_SITE order=ROTATE_B depart=18.8375 arrive=0 path=(1540,690)",
+    "18.75 VoiceLineRequested line=VL_ROTATE_B_ECHO speaker=Echo",
+    "25.0625 FightResolved site=B_SITE defendersWon=yes pWin=0.92",
+    "25.0625 VoiceLineRequested line=VL_WIN_ECHO speaker=Echo",
+    "25.0625 RoundEnded round=0 won=yes score=869",
+    "25.0625 PhaseChanged RoundLive -> RoundResolve",
+    "27.0625 PhaseChanged RoundResolve -> RoundIntro",
+    "27.0625 HintRequested hint=HINT_COUNTS",
+    "29.5625 PhaseChanged RoundIntro -> RoundLive",
+    "32.0625 RevealShown id=2 zone=VENT count=1 friendly=no window=1.2372 shownAt=32.0625",
+    "33.3125 RevealHidden id=2",
+    "34.0625 UtteranceHeard text='a long' count=- zone=A_LONG order=- conf=0.9 unrecognised=no",
+    "34.0625 CallScored reveal=2 onset=33.8125 reaction=1.75 said=A_LONG count=- verdict=Wrong points=-50",
+    "34.0625 VoiceLineRequested line=VL_CALL_WRONG_VALE speaker=Vale",
+    "35.25 RevealShown id=3 zone=TOWER count=1 friendly=no window=1.2372 shownAt=35.2463",
+    "36.5 RevealHidden id=3",
+    "37.25 UtteranceHeard text='tower' count=- zone=TOWER order=- conf=0.9 unrecognised=no",
+    "37.25 CallScored reveal=3 onset=37 reaction=1.7537 said=TOWER count=- verdict=Correct points=172",
+    "37.25 VoiceLineRequested line=VL_CALL_OK_ROOK speaker=Rook",
+    "38.4375 RevealShown id=4 zone=B_MAIN count=1 friendly=no window=1.2372 shownAt=38.4301",
+    "39.6875 RevealHidden id=4",
+    "40.4375 UtteranceHeard text='b main' count=- zone=B_MAIN order=- conf=0.9 unrecognised=no",
+    "40.4375 CallScored reveal=4 onset=40.1875 reaction=1.7574 said=B_MAIN count=- verdict=Correct points=172",
+    "40.4375 VoiceLineRequested line=VL_CALL_OK_ECHO speaker=Echo",
+    "44.6875 UtteranceHeard text='rotate b' count=- zone=- order=ROTATE_B conf=0.9 unrecognised=no",
+    "44.6875 OrderAccepted order=ROTATE_B onTime=no bot=Vale",
+    "44.6875 SquadPlanChanged Nova to=B_SITE order=ROTATE_B depart=44.775 arrive=49.625 path=(380,690)>(960,980)>(1540,690) | Rook to=B_SITE order=ROTATE_B depart=44.775 arrive=48.5961 path=(560,470)>(960,560)>(1290,560)>(1540,690) | Echo to=B_SITE order=ROTATE_B depart=44.775 arrive=47.0628 path=(960,560)>(1290,560)>(1540,690) | Vale to=B_SITE order=ROTATE_B depart=44.775 arrive=0 path=(1540,690)",
+    "44.6875 VoiceLineRequested line=VL_LATE_VALE speaker=Vale",
+    "47.4375 FightResolved site=B_SITE defendersWon=no pWin=0.36",
+    "47.4375 VoiceLineRequested line=VL_LOSE_VALE speaker=Vale",
+    "47.4375 RoundEnded round=1 won=no score=399",
+    "47.4375 PhaseChanged RoundLive -> RoundResolve",
+    "49.4375 PhaseChanged RoundResolve -> RoundIntro",
+    "49.4375 HintRequested hint=HINT_FAKE",
+    "51.9375 PhaseChanged RoundIntro -> RoundLive",
+    "54.4375 RevealShown id=5 zone=A_LONG count=1 friendly=no window=1.2863 shownAt=54.4375",
+    "55.75 RevealHidden id=5",
+    "56.4375 UtteranceHeard text='a long' count=- zone=A_LONG order=- conf=0.9 unrecognised=no",
+    "56.4375 CallScored reveal=5 onset=56.1875 reaction=1.75 said=A_LONG count=- verdict=Correct points=172",
+    "56.4375 VoiceLineRequested line=VL_CALL_OK_ROOK speaker=Rook",
+    "57.75 RevealShown id=6 zone=A_LONG count=1 friendly=no window=1.2863 shownAt=57.7316",
+    "59.0625 RevealHidden id=6",
+    "67.5 FightResolved site=A_SITE defendersWon=no pWin=0.35",
+    "67.5 VoiceLineRequested line=VL_LOSE_VALE speaker=Vale",
+    "67.5 RoundEnded round=2 won=no score=222",
+    "67.5 PhaseChanged RoundLive -> RoundResolve",
+    "69.5 PhaseChanged RoundResolve -> Result",
+    "69.5 SessionResult title='ROOKIE IGL' total=1490 calls=910 orders=280 rounds=300 streak=3 roundsWon=1 correct=5/6 fastest=1.75 best=[reveal=0 onset=13.75 reaction=1.75 said=B_MAIN count=- verdict=Correct points=172]",
+    "69.5 VoiceLineRequested line=VL_SESSION_END_ROOK speaker=Rook",
+    "77.5 PhaseChanged Result -> Replay",
+    "86.5 PhaseChanged Replay -> Initials",
+    "89.5 LeaderboardUpdated rank=1 score=1490",
+    "89.5 PhaseChanged Initials -> LeaderboardShow",
+    "93.5 PhaseChanged LeaderboardShow -> Reset",
+    "0 PhaseChanged Reset -> Attract",
+    "0 ResetCompleted"
+  ]
+}

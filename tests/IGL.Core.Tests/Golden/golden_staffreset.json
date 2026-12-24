@@ -1,0 +1,98 @@
+{
+  "schema": 1,
+  "seed": 31,
+  "balanceHash": "848BB58EDE66C8F7",
+  "step": 0.0625,
+  "inputs": [
+    {
+      "at": 0.5,
+      "type": "press"
+    },
+    {
+      "at": 0.625,
+      "type": "release"
+    },
+    {
+      "at": 2,
+      "type": "calibration",
+      "floor": -40
+    },
+    {
+      "at": 13,
+      "type": "say",
+      "onset": 12.75,
+      "text": "one a short",
+      "conf": 0.9
+    },
+    {
+      "at": 13.75,
+      "type": "say",
+      "onset": 13.5,
+      "text": "rotate a",
+      "conf": 0.9
+    },
+    {
+      "at": 17,
+      "type": "say",
+      "onset": 16.75,
+      "text": "one a short",
+      "conf": 0.9
+    },
+    {
+      "at": 32.6875,
+      "type": "say",
+      "onset": 32.4375,
+      "text": "two mid",
+      "conf": 0.9
+    },
+    {
+      "at": 33.4375,
+      "type": "say",
+      "onset": 33.1875,
+      "text": "rotate b",
+      "conf": 0.9
+    },
+    {
+      "at": 34.4375,
+      "type": "staff",
+      "cmd": "Reset"
+    }
+  ],
+  "events": [
+    "0.5 PhaseChanged Attract -> Calibrate",
+    "2 PhaseChanged Calibrate -> Briefing",
+    "7 PhaseChanged Briefing -> RoundIntro",
+    "9.5 PhaseChanged RoundIntro -> RoundLive",
+    "12 RevealShown id=0 zone=A_SHORT count=1 friendly=no window=1.6 shownAt=12",
+    "13 UtteranceHeard text='one a short' count=1 zone=A_SHORT order=- conf=0.9 unrecognised=no",
+    "13 CallScored reveal=0 onset=12.75 reaction=0.75 said=A_SHORT count=1 verdict=Correct points=280",
+    "13 VoiceLineRequested line=VL_CALL_OK_NOVA speaker=Nova",
+    "13.625 RevealHidden id=0",
+    "13.75 UtteranceHeard text='rotate a' count=- zone=- order=ROTATE_A conf=0.9 unrecognised=no",
+    "13.75 OrderAccepted order=ROTATE_A onTime=yes bot=Rook",
+    "13.75 SquadPlanChanged Nova to=A_SITE order=ROTATE_A depart=13.8375 arrive=0 path=(380,690) | Rook to=A_SITE order=ROTATE_A depart=13.8375 arrive=14.9005 path=(560,470)>(380,690) | Echo to=A_SITE order=ROTATE_A depart=13.8375 arrive=16.4338 path=(960,560)>(560,470)>(380,690) | Vale to=A_SITE order=ROTATE_A depart=13.8375 arrive=18.6875 path=(1540,690)>(960,980)>(380,690)",
+    "13.75 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
+    "16 RevealShown id=1 zone=A_SHORT count=1 friendly=no window=1.6 shownAt=16",
+    "17 UtteranceHeard text='one a short' count=1 zone=A_SHORT order=- conf=0.9 unrecognised=no",
+    "17 CallScored reveal=1 onset=16.75 reaction=0.75 said=A_SHORT count=1 verdict=Correct points=280",
+    "17 VoiceLineRequested line=VL_CALL_OK_ECHO speaker=Echo",
+    "17.625 RevealHidden id=1",
+    "24.6875 FightResolved site=A_SITE defendersWon=yes pWin=0.95",
+    "24.6875 VoiceLineRequested line=VL_WIN_ECHO speaker=Echo",
+    "24.6875 RoundEnded round=0 won=yes score=1085",
+    "24.6875 PhaseChanged RoundLive -> RoundResolve",
+    "26.6875 PhaseChanged RoundResolve -> RoundIntro",
+    "29.1875 PhaseChanged RoundIntro -> RoundLive",
+    "31.6875 RevealShown id=2 zone=MID count=2 friendly=no window=1.0672 shownAt=31.6875",
+    "32.6875 UtteranceHeard text='two mid' count=2 zone=MID order=- conf=0.9 unrecognised=no",
+    "32.6875 CallScored reveal=2 onset=32.4375 reaction=0.75 said=MID count=2 verdict=Correct points=280",
+    "32.6875 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
+    "32.8125 RevealHidden id=2",
+    "33.4375 UtteranceHeard text='rotate b' count=- zone=- order=ROTATE_B conf=0.9 unrecognised=no",
+    "33.4375 OrderAccepted order=ROTATE_B onTime=yes bot=Vale",
+    "33.4375 SquadPlanChanged Nova to=B_SITE order=ROTATE_B depart=33.525 arrive=38.375 path=(380,690)>(960,980)>(1540,690) | Rook to=B_SITE order=ROTATE_B depart=33.525 arrive=37.3461 path=(560,470)>(960,560)>(1290,560)>(1540,690) | Echo to=B_SITE order=ROTATE_B depart=33.525 arrive=35.8128 path=(960,560)>(1290,560)>(1540,690) | Vale to=B_SITE order=ROTATE_B depart=33.525 arrive=0 path=(1540,690)",
+    "33.4375 VoiceLineRequested line=VL_ROTATE_B_VALE speaker=Vale",
+    "0 PhaseChanged RoundLive -> Attract",
+    "0 ResetCompleted"
+  ]
+}
