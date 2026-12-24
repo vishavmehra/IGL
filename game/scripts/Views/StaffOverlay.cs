@@ -1,0 +1,167 @@
+using System.Linq;
+using Godot;
+using IGL.Core.Config;
+using IGL.Core.Session;
+using IGL.Game.Board;
+using IGL.Game.Bridge;
+using GodotInput = Godot.InputEvent;
+
+namespace IGL.Game.Views;
+
+/// <summary>
+/// Sits above every screen: the staff key list, the voice-offline banner and the confirmation
+/// that protects the board. Add it last so it draws on top.
+/// </summary>
+public sealed partial class StaffOverlay : Control, IGameView
+{
+    private IGameHost? _host;
+    private Phase _phase = Phase.Attract;
+    private bool _staffOpen;
+    private double _confirmLeft;
+
+    /// <summary>Set false if the app maps the staff keys itself and calls the methods instead.</summary>
+    public bool HandlesKeys { get; set; } = true;
+
+    public override void _Ready()
+    {
+        UiFactory.FullRect(this);
+        MouseFilter = MouseFilterEnum.Ignore;
+        ZIndex = 100;
+    }
+
+    public void Bind(IGameHost host)
+    {
+        _host = host;
+        // Godot gives _Input to later siblings first. Being last lets this take Ctrl+Shift+L before
+        // the app's hotkey node, which would otherwise ask for confirmation only in the log.
+        CallDeferred(CanvasItem.MethodName.MoveToFront);
+        QueueRedraw();
+    }
+
+    public void OnEvent(GameEvent e)
+    {
+    }
+
+    public void Refresh(SessionView view)
+    {
+        _phase = view.Phase;
+        QueueRedraw();
+    }
+
+    public void ToggleStaffScreen()
+    {
+        _staffOpen = !_staffOpen;
+        QueueRedraw();
+    }
+
+    /// <summary>First call asks; a second one within the window clears today's board.</summary>
+    public void RequestClear()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        if (_confirmLeft > 0)
+        {
+            _confirmLeft = 0;
+            _host.Send(at => new StaffCommand(at, StaffCommandId.ClearBoard));
+        }
+        else
+        {
+            _confirmLeft = _host.Config.StaffConfirmSeconds;
+        }
+
+        QueueRedraw();
+    }
+
+    public override void _Input(GodotInput @event)
+    {
+        if (!HandlesKeys || @event is not InputEventKey { Pressed: true, Echo: false, CtrlPressed: true, ShiftPressed: true } key)
+        {
+            return;
+        }
+
+        if (key.Keycode == Key.L)
+        {
+            RequestClear();
+        }
+        else if (key.Keycode == Key.M)
+        {
+            ToggleStaffScreen();
+        }
+        else if (key.Keycode == Key.S)
+        {
+            // The board window is its own viewport, so it never receives the main window's keys.
+            GetParent().GetChildren().OfType<LeaderboardWindow>().FirstOrDefault()?.NextScreen();
+        }
+        else
+        {
+            return;
+        }
+
+        GetViewport().SetInputAsHandled();
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_confirmLeft > 0)
+        {
+            _confirmLeft -= delta;
+            QueueRedraw();
+        }
+    }
+
+    public override void _Draw()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        // Rounds have their own HUD along the top, so the banner stays off them.
+        if (!_host.VoiceAvailable && _phase is Phase.Attract or Phase.Calibrate or Phase.Result)
+        {
+            ScreenKit.Panel(this, new Rect2(360, 0, 1200, 56), Palette.Navy, Palette.SignalRed, 4, 16);
+            ScreenKit.Text(this, Strings.Get(Strings.UiKeyboardBanner), 960, 28, 34, Palette.CloudWhite, 1160);
+        }
+
+        if (_staffOpen)
+        {
+            PaintStaff();
+        }
+
+        if (_confirmLeft > 0)
+        {
+            PaintConfirm();
+        }
+    }
+
+    private void PaintStaff()
+    {
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.97f));
+        ScreenKit.Brackets(this, new Rect2(260, 90, 1400, 900), Palette.Gold, 60, 6);
+
+        // "STAFF — keys · keys" becomes a heading and one row per key.
+        string[] head = Strings.Get(Strings.StaffTitle).Split(" \u2014 ", 2);
+        ScreenKit.Text(this, head[0], 960, 180, 90, Palette.Gold, font: ScreenKit.Heavy);
+        string[] rows = head.Length > 1 ? head[1].Split(" \u00B7 ") : System.Array.Empty<string>();
+        for (int i = 0; i < rows.Length; i++)
+        {
+            ScreenKit.Text(this, rows[i], 960, 290 + i * 66, 40, Palette.CloudWhite, 1300);
+        }
+
+        if (!_host!.VoiceAvailable)
+        {
+            ScreenKit.Text(this, Strings.Get(Strings.StaffMicMissing), 960, 930, 40, Palette.SignalRed, 1300);
+        }
+    }
+
+    private void PaintConfirm()
+    {
+        var box = new Rect2(260, 420, 1400, 240);
+        ScreenKit.Panel(this, box, Palette.Navy, Palette.SignalRed, 8, 40);
+        ScreenKit.Text(this, Strings.Get(Strings.StaffConfirmClear), 960, 520, 56, Palette.CloudWhite, 1320, ScreenKit.Heavy);
+        ScreenKit.TimeBar(this, new Rect2(360, 600, 1200, 16), _confirmLeft / _host!.Config.StaffConfirmSeconds, Palette.SignalRed);
+    }
+}
