@@ -10,25 +10,176 @@ namespace IGL.Core.Rules;
 public static class ScoreModel
 {
     public static CallRecord ScoreCall(ParsedUtterance u, double onset, IReadOnlyList<RevealInstance> reveals,
-                                       ArenaGraph arena, Balance cfg) => throw new NotImplementedException();
+                                       ArenaGraph arena, Balance cfg)
+    {
+        ZoneId said = u.Zone!.Value;
+        RevealInstance? match = Match(said, onset, reveals, arena, cfg);
+        if (match is null)
+            return new CallRecord(CallRecord.NoReveal, onset, 0, said, u.Count, CallVerdict.NoTarget, 0);
 
-    public static int ApplyCall(ScoreSheet sheet, CallRecord record, Balance cfg) =>
-        throw new NotImplementedException();
+        CallVerdict verdict =
+            match.Source.Friendly ? CallVerdict.FriendlyFire
+            : match.Source.Zone == said ? CallVerdict.Correct
+            : arena.AreAdjacent(said, match.Source.Zone) ? CallVerdict.Adjacent
+            : CallVerdict.Wrong;
+        double reaction = Timing.Reaction(onset, match.ShownAt, cfg);
+        return new CallRecord(match.Id, onset, reaction, said, u.Count, verdict,
+                              Points(verdict, u.Count, match.Source.Count, reaction, cfg));
+    }
 
-    public static OrderScore ScoreOrder(OrderId? order, double orderAt, ZoneId hitSite, double hitAt, Balance cfg) =>
-        throw new NotImplementedException();
+    public static int ApplyCall(ScoreSheet sheet, CallRecord record, Balance cfg)
+    {
+        if (record.Verdict == CallVerdict.NoTarget)
+            return 0;
 
-    public static void ApplyOrder(ScoreSheet sheet, OrderScore score) => throw new NotImplementedException();
+        sheet.CallsTotal++;
+        int bonus = 0;
+        if (record.Verdict == CallVerdict.Correct)
+        {
+            sheet.CallsCorrect++;
+            sheet.Streak++;
+            bonus = Math.Min(cfg.StreakStep * (sheet.Streak - 1), cfg.StreakCap);
+        }
+        else
+        {
+            sheet.Streak = 0;
+        }
 
-    public static bool IsReadFake(OrderId order, double at, IReadOnlyList<RevealInstance> reveals, Balance cfg) =>
-        throw new NotImplementedException();
+        if (record.Verdict is CallVerdict.Correct or CallVerdict.Adjacent)
+            sheet.FastestReaction = Math.Min(sheet.FastestReaction, record.ReactionSec);
 
-    public static int ApplyReadFake(ScoreSheet sheet, Balance cfg) => throw new NotImplementedException();
+        int added = record.Points + bonus;
+        sheet.CallPoints += added;
+        sheet.Total += added;
+        return added;
+    }
 
-    public static int ApplyRoundWin(ScoreSheet sheet, Balance cfg) => throw new NotImplementedException();
+    public static OrderScore ScoreOrder(OrderId? order, double orderAt, ZoneId hitSite, double hitAt, Balance cfg)
+    {
+        if (order is not (OrderId.ROTATE_A or OrderId.ROTATE_B))
+            return new OrderScore(false, false, 0);
 
-    public static CallRecord? BestCall(IReadOnlyList<CallRecord> calls) => throw new NotImplementedException();
+        ZoneId target = order == OrderId.ROTATE_A ? ZoneId.A_SITE : ZoneId.B_SITE;
+        if (target != hitSite)
+            return new OrderScore(false, false, cfg.PtsOrderWrong);
 
-    public static int TheoreticalMax(IReadOnlyList<RoundScript> scripts, Balance cfg) =>
-        throw new NotImplementedException();
+        bool onTime = orderAt <= hitAt - cfg.RotationSeconds;
+        return new OrderScore(true, onTime, onTime ? cfg.PtsOrderOnTime : cfg.PtsOrderLate);
+    }
+
+    public static void ApplyOrder(ScoreSheet sheet, OrderScore score)
+    {
+        sheet.OrderPoints += score.Points;
+        sheet.Total += score.Points;
+    }
+
+    public static bool IsReadFake(OrderId order, double at, IReadOnlyList<RevealInstance> reveals, Balance cfg)
+    {
+        if (order != OrderId.HOLD)
+            return false;
+
+        foreach (RevealInstance reveal in reveals)
+        {
+            if (reveal.Source.Friendly && reveal.ShownAt <= at && at <= reveal.HiddenAt + cfg.ReadFakeGrace)
+                return true;
+        }
+
+        return false;
+    }
+
+    public static int ApplyReadFake(ScoreSheet sheet, Balance cfg)
+    {
+        sheet.OrderPoints += cfg.PtsReadFake;
+        sheet.Total += cfg.PtsReadFake;
+        return cfg.PtsReadFake;
+    }
+
+    public static int ApplyRoundWin(ScoreSheet sheet, Balance cfg)
+    {
+        sheet.RoundPoints += cfg.PtsRoundWin;
+        sheet.Total += cfg.PtsRoundWin;
+        sheet.RoundsWon++;
+        return cfg.PtsRoundWin;
+    }
+
+    public static CallRecord? BestCall(IReadOnlyList<CallRecord> calls)
+    {
+        CallRecord? best = null;
+        foreach (CallRecord call in calls)
+        {
+            if (call.Verdict is not (CallVerdict.Correct or CallVerdict.Adjacent))
+                continue;
+
+            if (best is null || call.Points > best.Points
+                || (call.Points == best.Points && call.ReactionSec < best.ReactionSec))
+                best = call;
+        }
+
+        return best;
+    }
+
+    public static int TheoreticalMax(IReadOnlyList<RoundScript> scripts, Balance cfg)
+    {
+        // Runs the real Apply methods so the bound cannot drift from the streak and bonus rules.
+        var sheet = new ScoreSheet();
+        var perfect = new CallRecord(0, 0, cfg.SpeedFloor, null, null, CallVerdict.Correct,
+                                     cfg.PtsZoneCorrect + cfg.PtsCountCorrect + cfg.SpeedBonusMax);
+        foreach (RoundScript script in scripts)
+        {
+            bool hasFake = false;
+            foreach (RevealEvent reveal in script.Reveals)
+            {
+                if (reveal.Friendly)
+                    hasFake = true;
+                else
+                    ApplyCall(sheet, perfect, cfg);
+            }
+
+            ApplyOrder(sheet, new OrderScore(true, true, cfg.PtsOrderOnTime));
+            ApplyRoundWin(sheet, cfg);
+            if (hasFake)
+                ApplyReadFake(sheet, cfg);
+        }
+
+        return sheet.Total;
+    }
+
+    private static RevealInstance? Match(ZoneId said, double onset, IReadOnlyList<RevealInstance> reveals,
+                                         ArenaGraph arena, Balance cfg)
+    {
+        RevealInstance? best = null;
+        int bestRank = 0;
+        foreach (RevealInstance reveal in reveals)
+        {
+            if (reveal.Called || !Timing.IsCallable(onset, reveal.ShownAt, reveal.Source.Window, cfg))
+                continue;
+
+            int rank = reveal.Source.Zone == said ? 3 : arena.AreAdjacent(said, reveal.Source.Zone) ? 2 : 1;
+            // A far-off call must not be punished as shooting a teammate the player never mentioned.
+            if (rank == 1 && reveal.Source.Friendly)
+                continue;
+
+            if (best is null || rank > bestRank || (rank == bestRank && reveal.ShownAt > best.ShownAt))
+            {
+                best = reveal;
+                bestRank = rank;
+            }
+        }
+
+        return best;
+    }
+
+    private static int Points(CallVerdict verdict, int? countSaid, int actual, double reaction, Balance cfg)
+    {
+        if (verdict == CallVerdict.FriendlyFire)
+            return cfg.PtsFriendlyFire;
+
+        int count = countSaid is null ? 0 : countSaid == actual ? cfg.PtsCountCorrect : cfg.PtsCountWrong;
+        return verdict switch
+        {
+            CallVerdict.Correct => cfg.PtsZoneCorrect + count + Timing.SpeedBonus(reaction, cfg),
+            CallVerdict.Adjacent => cfg.PtsZoneAdjacent + count + Timing.SpeedBonus(reaction, cfg),
+            _ => cfg.PtsZoneWrong + count,
+        };
+    }
 }
