@@ -1,0 +1,160 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IGL.Core.Arena;
+using IGL.Core.Config;
+using IGL.Core.Leaderboard;
+using IGL.Core.Session;
+using IGL.Game.Board;
+using IGL.Game.Speech;
+using InputEvent = IGL.Core.Session.InputEvent;   // Godot has its own InputEvent
+
+namespace IGL.Game.Bridge;
+
+/// <summary>Owns the engine: ticks it at a fixed rate and passes what it says to the views.</summary>
+public sealed partial class CoreHost : Node, IGameHost
+{
+    private const double TickSeconds = 1.0 / 60;
+
+    private readonly List<IGameView> _views = new();
+    private readonly HashSet<(IGameView?, Type)> _logged = new();
+    private List<InputEvent> _queue = new();
+    private List<InputEvent> _spare = new();
+    private SessionEngine _engine = null!;
+    private JsonLeaderboardStore _store = null!;
+    private ISpeechSource _speech = null!;
+    private double _now;
+
+    public ArenaGraph Arena { get; } = new();
+
+    public Balance Config { get; private set; } = null!;
+
+    public LeaderboardData Board => _store.Snapshot();
+
+    public bool VoiceAvailable => _speech.Available;
+
+    public IReplayAudioSource? ReplayAudio => _speech.Replay;
+
+    /// <summary>Latest snapshot; null before the first tick.</summary>
+    public SessionView? View { get; private set; }
+
+    public void Setup(SessionEngine engine, Balance config, JsonLeaderboardStore store, ISpeechSource speech)
+    {
+        _engine = engine;
+        Config = config;
+        _store = store;
+        _speech = speech;
+    }
+
+    public void AddView(IGameView view)
+    {
+        try
+        {
+            view.Bind(this);
+            _views.Add(view);
+        }
+        catch (Exception e)
+        {
+            Report(view, e);
+        }
+    }
+
+    public void Send(Func<double, InputEvent> make) => _queue.Add(make(_now));
+
+    public void Shutdown()
+    {
+        try
+        {
+            _engine.ForceReset("quit");
+        }
+        catch (Exception e)
+        {
+            Report(null, e);
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        while (_speech.TryDequeue(out var make))
+        {
+            Send(make!);
+        }
+
+        var inputs = _queue;
+        _queue = _spare;
+        IReadOnlyList<GameEvent> events;
+        SessionView view;
+        try
+        {
+            events = _engine.Tick(TickSeconds, inputs);
+            view = _engine.Snapshot();
+        }
+        catch (Exception e)
+        {
+            // A booth must never stop on an error: the worst visible outcome is a reset to attract.
+            Report(null, e);
+            Shutdown();
+            return;
+        }
+        finally
+        {
+            inputs.Clear();
+            _spare = inputs;
+        }
+
+        _now = view.Now;
+        View = view;
+
+        // Anything still queued was stamped on the old clock. Cleared before dispatch so a view may
+        // answer the reset with a fresh input.
+        foreach (var e in events)
+        {
+            if (e is ResetCompleted)
+            {
+                _queue.Clear();
+            }
+        }
+
+        foreach (var e in events)
+        {
+            foreach (var target in _views)
+            {
+                try
+                {
+                    target.OnEvent(e);
+                }
+                catch (Exception error)
+                {
+                    Report(target, error);
+                }
+            }
+        }
+
+        foreach (var target in _views)
+        {
+            try
+            {
+                target.Refresh(view);
+            }
+            catch (Exception error)
+            {
+                Report(target, error);
+            }
+        }
+
+        // Without a recogniser the keyboard is the only way to play, even if staff toggle it off.
+        if (!_speech.Available && !view.KeyboardMode)
+        {
+            Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
+        }
+    }
+
+    // Once per source and error type, or a failure inside Refresh would log 60 times a second.
+    private void Report(IGameView? view, Exception e)
+    {
+        if (_logged.Add((view, e.GetType())))
+        {
+            GD.PushError($"{view?.GetType().Name ?? "Core"} failed: {e}");
+        }
+    }
+}

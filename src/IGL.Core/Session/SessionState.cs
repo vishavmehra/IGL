@@ -56,6 +56,16 @@ public sealed class SessionState
     public int VoiceLineCursor;               // round-robin speaker rotation
     public double? LastSayAgainAt;
 
+    public HashSet<int> HiddenRevealIds = new(); // RevealHidden already sent; never iterate
+    public double? LastButtonPressAt;
+    public List<double> OpenMicOnsets = new();   // speech heard with the button up, for the hold hint
+    public List<string> ActiveHints = new();
+    public int LastDelta;
+    public ParsedUtterance? LastUtterance;
+    public CallVerdict? LastVerdict;
+    public ResultSummary? Result;
+    public Phase? ResetFrom;                     // ForceReset happened; the next Tick reports it
+
     public SessionState(Balance cfg, ulong seed, IRng rng, bool keyboardMode = false)
     {
         Seed = seed;
