@@ -14,12 +14,11 @@ public static class RoundGenerator
     {
         ulong seed = (ulong)rng.Next(int.MaxValue);
         ZoneId site = PickSite(rng, previousSites, cfg);
-        ZoneId approach = Pick(rng, arena.ApproachZones(site));
 
         var plan = new List<(ZoneId Zone, bool Friendly)>();
         for (int i = 0; i < cfg.PathRevealsPerRound[index]; i++)
         {
-            plan.Add((approach, false));
+            plan.Add((Pick(rng, arena.ApproachZones(site)), false));
         }
 
         for (int i = 0; i < cfg.LurkersPerRound[index]; i++)

@@ -91,7 +91,7 @@ public class RoundGeneratorTests
     }
 
     [Fact]
-    public void Generate_Enemies_ComeDownOneApproachPlusLurkers()
+    public void Generate_Enemies_ComeDownTheSiteApproachesPlusLurkers()
     {
         Assert.All(All, x =>
         {
@@ -100,10 +100,27 @@ public class RoundGeneratorTests
             var onPath = Enemies(x.Script).Where(r => approach.Contains(r.Zone)).ToList();
             var lurkers = Enemies(x.Script).Where(r => Arena.LurkerZones.Contains(r.Zone)).ToList();
             Assert.Equal(Cfg.PathRevealsPerRound[index], onPath.Count);
-            Assert.Single(onPath.Select(r => r.Zone).Distinct());
             Assert.Equal(Cfg.LurkersPerRound[index], lurkers.Count);
             Assert.Equal(Enemies(x.Script).Count(), onPath.Count + lurkers.Count);
         });
+    }
+
+    [Fact]
+    public void Generate_PathReveals_PickTheirApproachIndependently()
+    {
+        foreach (var site in new[] { ZoneId.A_SITE, ZoneId.B_SITE })
+        {
+            var approach = Arena.ApproachZones(site);
+            var paths = All.Where(x => x.Script.HitSite == site)
+                .Select(x => Enemies(x.Script).Where(r => !Arena.LurkerZones.Contains(r.Zone))
+                    .Select(r => r.Zone).ToList())
+                .ToList();
+
+            Assert.All(paths, path => Assert.All(path, zone => Assert.Contains(zone, approach)));
+            Assert.Contains(paths, path => path.Distinct().Count() == 1);
+            Assert.Contains(paths, path => path.Distinct().Count() > 1);
+            Assert.All(approach, zone => Assert.Contains(paths, path => path.Contains(zone)));
+        }
     }
 
     [Fact]
