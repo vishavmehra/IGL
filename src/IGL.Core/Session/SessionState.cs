@@ -24,6 +24,7 @@ public sealed class SessionState
     public double TimeInPhase;
     public double SessionStartedAt;           // when Attract was left, for MaxSessionSeconds
     public double LastInputTime;              // walk-away detection
+    public bool KeyboardCallAccepted;         // a typed score stays on the keyboard board
     public bool ButtonHeld;
     public double? PendingOnset;
     public float NoiseFloorDb;

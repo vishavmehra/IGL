@@ -37,6 +37,7 @@ public sealed partial class SessionEngine
                 {
                     bool empty = key.Zone is null && key.Order is null;
                     var typed = new ParsedUtterance(empty ? null : key.Count, key.Zone, key.Order, "", 1f, empty);
+                    s.KeyboardCallAccepted = true;
                     Speak(typed, key.At, events);
                 }
 
