@@ -14,6 +14,8 @@ public partial class ArenaView : Node2D, IGameView
     private readonly string[] _names = new string[Zones];
     private readonly Vector2[][] _rims = new Vector2[Zones][];
     private ArenaGraph? _arena;
+    private readonly string[] _keys = new string[Zones];
+    private bool _keyboard;
 
     public void Bind(IGameHost host)
     {
@@ -22,6 +24,8 @@ public partial class ArenaView : Node2D, IGameView
         for (var i = 0; i < Zones; i++)
         {
             _names[i] = Strings.Get("ZONE_" + (ZoneId)i);
+            // PlayerInput maps keys 1-9 to zones in ZoneId order.
+            _keys[i] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
             var outline = ArenaLayout.Zones[i].Outline;
             _rims[i] = new Vector2[outline.Length + 1];
             outline.CopyTo(_rims[i], 0);
@@ -37,6 +41,11 @@ public partial class ArenaView : Node2D, IGameView
 
     public void Refresh(SessionView view)
     {
+        if (view.KeyboardMode != _keyboard)
+        {
+            _keyboard = view.KeyboardMode;
+            QueueRedraw();
+        }
     }
 
     public override void _Draw()
@@ -68,8 +77,10 @@ public partial class ArenaView : Node2D, IGameView
             DrawLine(new Vector2(0, y), new Vector2(1920, y), grid, 1f);
         }
 
-        // The attackers' edge.
-        DrawDashedLine(new Vector2(40, 108), new Vector2(1640, 108), new Color(Palette.SignalRed, 0.55f), 4f, 18f);
+        // The attackers' edge, broken where the hit countdown sits.
+        var edge = new Color(Palette.SignalRed, 0.55f);
+        DrawDashedLine(new Vector2(40, 108), new Vector2(850, 108), edge, 4f, 18f);
+        DrawDashedLine(new Vector2(1070, 108), new Vector2(1640, 108), edge, 4f, 18f);
     }
 
     private void DrawRoutes(ArenaGraph arena)
@@ -122,6 +133,26 @@ public partial class ArenaView : Node2D, IGameView
             DrawRect(box, new Color(Palette.Gold, 0.5f), false, 2f);
         }
 
-        MapDraw.Centred(this, zone.Label, _names[index], zone.FontSize, Palette.CloudWhite);
+        DrawName(index, zone);
+    }
+
+    /// <summary>The zone name, with its key cap on the left in keyboard mode; the pair stays centred.</summary>
+    private void DrawName(int index, in ArenaLayout.Shape zone)
+    {
+        if (!_keyboard)
+        {
+            MapDraw.Centred(this, zone.Label, _names[index], zone.FontSize, Palette.CloudWhite);
+            return;
+        }
+
+        const float cap = 32f;
+        const float gap = 8f;
+        var left = zone.Label.X - ((cap + gap + MapDraw.Width(_names[index], zone.FontSize)) / 2f);
+        var box = new Rect2(left, zone.Label.Y - (cap / 2f), cap, cap);
+        DrawRect(box, Palette.Navy);
+        DrawRect(box, Palette.Gold, false, 3f);
+        MapDraw.Centred(this, box.GetCenter(), _keys[index], 28, Palette.Gold);
+        MapDraw.Text(this, new Vector2(left + cap + gap, zone.Label.Y + (zone.FontSize * 0.36f)),
+            _names[index], zone.FontSize, Palette.CloudWhite);
     }
 }
