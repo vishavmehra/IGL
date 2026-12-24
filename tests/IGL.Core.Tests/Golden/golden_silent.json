@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "seed": 7,
+  "balanceHash": "848BB58EDE66C8F7",
+  "step": 0.0625,
+  "inputs": [
+    {
+      "at": 0.5,
+      "type": "press"
+    },
+    {
+      "at": 0.625,
+      "type": "release"
+    }
+  ],
+  "events": [
+    "0.5 PhaseChanged Attract -> Calibrate",
+    "3 PhaseChanged Calibrate -> Briefing",
+    "8 PhaseChanged Briefing -> RoundIntro",
+    "10.5 PhaseChanged RoundIntro -> RoundLive",
+    "13 RevealShown id=0 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=13",
+    "14.625 RevealHidden id=0",
+    "15 HintRequested hint=HINT_SAY_ZONE",
+    "17 RevealShown id=1 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=17",
+    "18.625 RevealHidden id=1",
+    "19 HintRequested hint=HINT_GIVE_ORDER",
+    "27 FightResolved site=B_SITE defendersWon=no pWin=0.32",
+    "27 VoiceLineRequested line=VL_LOSE_VALE speaker=Vale",
+    "27 RoundEnded round=0 won=no score=0",
+    "27 PhaseChanged RoundLive -> RoundResolve",
+    "29 PhaseChanged RoundResolve -> RoundIntro",
+    "29 HintRequested hint=HINT_COUNTS",
+    "31.5 PhaseChanged RoundIntro -> RoundLive",
+    "34 RevealShown id=2 zone=MID count=1 friendly=no window=1.3733 shownAt=34",
+    "35.375 RevealHidden id=2",
+    "37.5 RevealShown id=3 zone=B_MAIN count=1 friendly=no window=1.3733 shownAt=37.49",
+    "38.875 RevealHidden id=3",
+    "41 RevealShown id=4 zone=VENT count=1 friendly=no window=1.3733 shownAt=40.98",
+    "42.375 RevealHidden id=4",
+    "45.625 PhaseChanged RoundLive -> Reset",
+    "0 PhaseChanged Reset -> Attract",
+    "0 ResetCompleted"
+  ]
+}
