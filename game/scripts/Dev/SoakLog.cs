@@ -24,6 +24,9 @@ public sealed partial class SoakLog : Node
     private double _worstInRound;
     private Phase _worstRoundPhase;
     private int _slowInRound;
+    private readonly System.Diagnostics.Process _self = System.Diagnostics.Process.GetCurrentProcess();
+    private double _lastCpu;
+    private int _lastGc;
     private int _frames;
     private int _minutes;
     private int _sessionsAtMinute;
@@ -80,8 +83,19 @@ public sealed partial class SoakLog : Node
         }
     }
 
+    public override void _Ready() =>
+        RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+
     public override void _Process(double delta)
     {
+        // Sampled every frame so a slow one can be split into our own CPU time and waiting.
+        var cpu = _self.TotalProcessorTime.TotalMilliseconds;
+        var gc = GC.CollectionCount(0);
+        var cpuUsed = cpu - _lastCpu;
+        var collections = gc - _lastGc;
+        _lastCpu = cpu;
+        _lastGc = gc;
+
         // Wall time between frames: Godot caps delta, which would hide a long hitch.
         var now = Time.GetTicksUsec();
         if (_lastUsec == 0)
@@ -111,7 +125,12 @@ public sealed partial class SoakLog : Node
             if (ms > SlowMs)
             {
                 _slowInRound++;
-                Line(string.Format(CultureInfo.InvariantCulture, "SLOW {0:F1} ms in {1} {2:F2} s", ms, _phase, _inPhase));
+                var viewport = GetViewport().GetViewportRid();
+                Line(string.Format(CultureInfo.InvariantCulture,
+                    "SLOW {0:F1} ms in {1} {2:F2} s: cpu {3:F0} ms, gc {4}, render cpu {5:F1} ms gpu {6:F1} ms",
+                    ms, _phase, _inPhase, cpuUsed, collections,
+                    RenderingServer.ViewportGetMeasuredRenderTimeCpu(viewport),
+                    RenderingServer.ViewportGetMeasuredRenderTimeGpu(viewport)));
             }
         }
         _minute += ms / 1000;

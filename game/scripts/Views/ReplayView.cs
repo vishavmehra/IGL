@@ -97,7 +97,7 @@ public sealed partial class ReplayView : ScreenView
     private void Caption(string text, Color border)
     {
         ScreenKit.Panel(this, new Rect2(360, 850, 1200, 130), Palette.Navy, border, 5, 36);
-        ScreenKit.Text(this, text, 960, 915, 72, Palette.CloudWhite, 1140, ScreenKit.Heavy);
+        ScreenKit.Text(this, text, 960, 915, 72, Palette.CloudWhite, 1080, ScreenKit.Heavy);
     }
 
     private void PaintMap(IGameHost host, ZoneId? focus)
