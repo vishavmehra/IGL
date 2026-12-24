@@ -12,7 +12,16 @@ public partial class HudView
     private static readonly Vector2[] Tick = { new(-18, 0), new(-6, 13), new(19, -15) };
     private static readonly Vector2[] CrossA = { new(-15, -15), new(15, 15) };
     private static readonly Vector2[] CrossB = { new(-15, 15), new(15, -15) };
+    private static readonly Vector2[] Wave = { new(-18, -5), new(-9, -12), new(0, -8), new(9, -3), new(18, -11) };
     private static readonly float[] Bars = { 10f, 22f, 34f, 22f, 10f };
+
+    // The banner only says "Q-T orders"; a first-time player cannot know which key is which.
+    private static readonly string[] KeyHelp =
+    {
+        "Q rotate A · W rotate B · E hold",
+        "R push mid · T fall back",
+        "Shift+number = 2 · Ctrl+number = 3",
+    };
 
     private string? _scoreLabel;
 
@@ -127,6 +136,13 @@ public partial class HudView
             DrawPolyline(CrossA, tint, 8f, true);
             DrawPolyline(CrossB, tint, 8f, true);
         }
+        else if (_mark == Mark.Close)
+        {
+            // "About": a near miss must not differ from a hit by colour alone.
+            DrawPolyline(Wave, tint, 7f, true);
+            DrawSetTransform(new Vector2(left + text + 40, HeardY + 16), 0f, Vector2.One);
+            DrawPolyline(Wave, tint, 7f, true);
+        }
         else
         {
             DrawPolyline(Tick, tint, 8f, true);
@@ -141,6 +157,12 @@ public partial class HudView
         {
             var banner = Strings.Get(Strings.UiKeyboardBanner);
             MapDraw.Centred(this, new Vector2(960, TalkY), banner, 32, Palette.Gold);
+            for (var i = 0; i < KeyHelp.Length; i++)
+            {
+                var at = new Vector2(1880 - MapDraw.Width(KeyHelp[i], 24), 870 + (i * 26));
+                MapDraw.Text(this, at, KeyHelp[i], 24, Palette.CloudWhite);
+            }
+
             return;
         }
 

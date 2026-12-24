@@ -22,6 +22,8 @@ public sealed partial class StaffOverlay : Control, IGameView
     /// <summary>Set false if the app maps the staff keys itself and calls the methods instead.</summary>
     public bool HandlesKeys { get; set; } = true;
 
+    public bool StaffOpen => _staffOpen;
+
     public override void _Ready()
     {
         UiFactory.FullRect(this);
@@ -149,6 +151,10 @@ public sealed partial class StaffOverlay : Control, IGameView
         string[] head = Strings.Get(Strings.StaffTitle).Split(" \u2014 ", 2);
         ScreenKit.Text(this, head[0], 960, 180, 90, Palette.Gold, font: ScreenKit.Heavy);
         string[] rows = head.Length > 1 ? head[1].Split(" \u00B7 ") : System.Array.Empty<string>();
+        if (!_host!.VoiceAvailable)
+        {
+            rows = WithoutDeadKeys(rows);
+        }
         for (int i = 0; i < rows.Length; i++)
         {
             ScreenKit.Text(this, rows[i], 960, 290 + i * 66, 40, Palette.CloudWhite, 1300);
@@ -164,6 +170,16 @@ public sealed partial class StaffOverlay : Control, IGameView
             ScreenKit.Text(this, Strings.Get(Strings.StaffMicMissing), 960, 930, 40, Palette.SignalRed, 1300);
         }
     }
+
+    // STAFF_TITLE lists the finished game's keys. Without a microphone there is no mic test or mic
+    // to cycle, keyboard mode cannot be turned off, and M only opens and closes this list.
+    private static string[] WithoutDeadKeys(string[] rows) => rows
+        .Where(r => !r.StartsWith("D ", System.StringComparison.Ordinal)
+                    && !r.StartsWith("K ", System.StringComparison.Ordinal)
+                    // The board may not use the game's monitor, so moving it needs a third one.
+                    && (DisplayServer.GetScreenCount() > 2 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
+        .Select(r => r.StartsWith("M ", System.StringComparison.Ordinal) ? "M show or hide this list" : r)
+        .ToArray();
 
     private void PaintConfirm()
     {
