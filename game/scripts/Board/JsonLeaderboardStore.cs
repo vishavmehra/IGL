@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.IO;
 using System.Text;
+using System.Threading;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Infra;
@@ -12,11 +13,16 @@ namespace IGL.Game.Board;
 /// <summary>The leaderboard file. A power cut leaves the old file or the new one, never half of one.</summary>
 public sealed class JsonLeaderboardStore : ILeaderboardStore
 {
-    private readonly string _path;
+    private const int ReadTries = 5;
+    private const int RetryMs = 100;   // long enough for a virus scan or sync client to let go
+
+    private string _path;
     private readonly IDayProvider _day;
     private readonly Balance _cfg;
     private string _json = "";
     private LeaderboardData? _copy;
+    private string? _loadError;
+    private string? _saveError;
 
     public JsonLeaderboardStore(string path, IDayProvider day, Balance cfg)
     {
@@ -25,6 +31,9 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         _cfg = cfg;
     }
 
+    /// <summary>Non-null while staff should know the board is not reaching its normal file.</summary>
+    public string? Problem => _saveError ?? _loadError;
+
     public LeaderboardData Load()
     {
         var data = new LeaderboardData();
@@ -32,7 +41,7 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         {
             if (File.Exists(_path))
             {
-                var result = LeaderboardJson.Parse(File.ReadAllText(_path, Encoding.UTF8));
+                var result = LeaderboardJson.Parse(ReadWithRetry());
                 data = result.Data;
                 if (result.Status is LeaderboardReadStatus.Corrupt or LeaderboardReadStatus.NewerSchema)
                 {
@@ -63,11 +72,13 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
             }
 
             File.Move(temp, _path, overwrite: true);
+            _saveError = null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // The engine keeps the board in memory and saves again after the next session.
-            GD.PushWarning($"Leaderboard not saved: {e.Message}");
+            _saveError = "Leaderboard NOT saved: " + e.Message;
+            GD.PushWarning(_saveError);
         }
     }
 
@@ -90,6 +101,23 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         _copy = null;
     }
 
+    // Startup only, so blocking the main thread here costs nothing a player can see.
+    private string ReadWithRetry()
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return File.ReadAllText(_path, Encoding.UTF8);
+            }
+            catch (Exception e) when ((e is IOException or UnauthorizedAccessException) && attempt < ReadTries)
+            {
+                Thread.Sleep(RetryMs);
+            }
+        }
+    }
+
+    // A file that cannot be moved aside is never written over: this run saves next to it instead.
     private void BackUp(string reason)
     {
         var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
@@ -99,7 +127,9 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            GD.PushWarning($"Leaderboard backup failed: {e.Message}");
+            _path = $"{_path}.side-{stamp}.json";
+            _loadError = "Old leaderboard is locked or damaged; saving to " + Path.GetFileName(_path);
+            GD.PushWarning($"{_loadError} ({e.Message})");
         }
     }
 }

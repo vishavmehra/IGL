@@ -21,6 +21,9 @@ public interface IGameHost
 
     bool VoiceAvailable { get; }
 
+    /// <summary>Why the board is not being saved normally, for staff; null when all is well.</summary>
+    string? StorageProblem { get; }
+
     /// <summary>Null when no recorded audio exists.</summary>
     IReplayAudioSource? ReplayAudio { get; }
 }
