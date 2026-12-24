@@ -1,0 +1,38 @@
+T:System.Random;Use IRng (determinism)
+M:System.Guid.NewGuid;Use IRng (determinism)
+P:System.DateTime.Now;Use IClock
+P:System.DateTime.UtcNow;Use IClock
+P:System.DateTime.Today;Use IDayProvider
+P:System.DateTimeOffset.Now;Use IClock
+P:System.DateTimeOffset.UtcNow;Use IClock
+T:System.Diagnostics.Stopwatch;Use IClock
+T:System.Environment;No environment access in Core
+T:System.IO.File;No file I/O in Core (use ILeaderboardStore)
+T:System.IO.FileInfo;No file I/O in Core
+T:System.IO.FileStream;No file I/O in Core
+T:System.IO.StreamReader;No file I/O in Core
+T:System.IO.StreamWriter;No file I/O in Core
+T:System.IO.Directory;No file I/O in Core
+T:System.IO.DirectoryInfo;No file I/O in Core
+T:System.Threading.Thread;No threads in Core
+T:System.Threading.Tasks.Task;No threads in Core
+T:System.Threading.Tasks.TaskFactory;No threads in Core
+T:System.Net.Sockets.Socket;No network
+T:System.Net.Sockets.TcpClient;No network
+T:System.Net.Sockets.TcpListener;No network
+T:System.Net.Sockets.UdpClient;No network
+T:System.Net.Sockets.NetworkStream;No network
+T:System.Net.Http.HttpClient;No network
+T:System.Net.Http.HttpMessageInvoker;No network
+T:System.Net.Http.HttpClientHandler;No network
+T:System.Net.Http.SocketsHttpHandler;No network
+T:System.Net.WebClient;No network
+T:System.Net.WebRequest;No network
+T:System.Net.HttpListener;No network
+T:System.Net.Dns;No network
+T:System.Net.IPAddress;No network
+T:System.Net.IPEndPoint;No network
+T:System.Net.WebSockets.ClientWebSocket;No network
+T:System.Net.NetworkInformation.Ping;No network
+T:System.Net.NetworkInformation.NetworkInterface;No network
+T:System.Net.Mail.SmtpClient;No network
