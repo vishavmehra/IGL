@@ -12,6 +12,7 @@ public sealed class Balance
     public double RoundIntroSeconds { get; init; } = 2.5;
     public double RoundResolveSeconds { get; init; } = 2.0;
     public double ResultSeconds { get; init; } = 8.0;
+    public double ResultMinSeconds { get; init; } = 1.0;          // a press meant for round 3 must not skip the score
     public double ReplayMaxSeconds { get; init; } = 9.0;
     public double InitialsTimeoutSeconds { get; init; } = 20.0;
     public double LeaderboardShowSeconds { get; init; } = 4.0;

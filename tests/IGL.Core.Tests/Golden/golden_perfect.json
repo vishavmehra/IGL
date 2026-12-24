@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "seed": 42,
+  "balanceHash": "73C887E41EAFA6E1",
+  "step": 0.0625,
+  "inputs": [
+    {
+      "at": 0.5,
+      "type": "press"
+    },
+    {
+      "at": 0.625,
+      "type": "release"
+    },
+    {
+      "at": 2,
+      "type": "calibration",
+      "floor": -40
+    },
+    {
+      "at": 12.5,
+      "type": "say",
+      "onset": 12.25,
+      "text": "one vent",
+      "conf": 0.9
+    },
+    {
+      "at": 13.25,
+      "type": "say",
+      "onset": 13,
+      "text": "rotate b",
+      "conf": 0.9
+    },
+    {
+      "at": 16.5,
+      "type": "say",
+      "onset": 16.25,
+      "text": "one b main",
+      "conf": 0.9
+    },
+    {
+      "at": 32.4375,
+      "type": "say",
+      "onset": 32.1875,
+      "text": "two vent",
+      "conf": 0.9
+    },
+    {
+      "at": 33.1875,
+      "type": "say",
+      "onset": 32.9375,
+      "text": "rotate b",
+      "conf": 0.9
+    },
+    {
+      "at": 35.0625,
+      "type": "say",
+      "onset": 34.8125,
+      "text": "one vent",
+      "conf": 0.9
+    },
+    {
+      "at": 37.6875,
+      "type": "say",
+      "onset": 37.4375,
+      "text": "two garden",
+      "conf": 0.9
+    },
+    {
+      "at": 54.0625,
+      "type": "say",
+      "onset": 53.8125,
+      "text": "hold",
+      "conf": 0.9
+    },
+    {
+      "at": 56.375,
+      "type": "say",
+      "onset": 56.125,
+      "text": "one a short",
+      "conf": 0.9
+    },
+    {
+      "at": 57.125,
+      "type": "say",
+      "onset": 56.875,
+      "text": "rotate a",
+      "conf": 0.9
+    },
+    {
+      "at": 58.625,
+      "type": "say",
+      "onset": 58.375,
+      "text": "two a long",
+      "conf": 0.9
+    },
+    {
+      "at": 59.375,
+      "type": "say",
+      "onset": 59.125,
+      "text": "rotate a",
+      "conf": 0.9
+    },
+    {
+      "at": 71.375,
+      "type": "press"
+    },
+    {
+      "at": 71.5,
+      "type": "release"
+    },
+    {
+      "at": 83.375,
+      "type": "initials",
+      "initials": "ACE"
+    }
+  ],
+  "events": [
+    "0.5 PhaseChanged Attract -> Calibrate",
+    "2 PhaseChanged Calibrate -> Briefing",
+    "7 PhaseChanged Briefing -> RoundIntro",
+    "9.5 PhaseChanged RoundIntro -> RoundLive",
+    "12 RevealShown id=0 zone=VENT count=1 friendly=no window=1.6 shownAt=12",
+    "12.5 UtteranceHeard text='one vent' count=1 zone=VENT order=- conf=0.9 unrecognised=no",
+    "12.5 CallScored reveal=0 onset=12.25 reaction=0.25 said=VENT count=1 verdict=Correct points=300",
+    "12.5 VoiceLineRequested line=VL_CALL_OK_NOVA speaker=Nova",
+    "13.25 UtteranceHeard text='rotate b' count=- zone=- order=ROTATE_B conf=0.9 unrecognised=no",
+    "13.25 OrderAccepted order=ROTATE_B onTime=yes bot=Vale",
+    "13.25 SquadPlanChanged Nova to=B_SITE order=ROTATE_B depart=13.3375 arrive=18.1875 path=(380,690)>(960,980)>(1540,690) | Rook to=B_SITE order=ROTATE_B depart=13.3375 arrive=17.1586 path=(560,470)>(960,560)>(1290,560)>(1540,690) | Echo to=B_SITE order=ROTATE_B depart=13.3375 arrive=15.6253 path=(960,560)>(1290,560)>(1540,690) | Vale to=B_SITE order=ROTATE_B depart=13.3375 arrive=0 path=(1540,690)",
+    "13.25 VoiceLineRequested line=VL_ROTATE_B_VALE speaker=Vale",
+    "13.625 RevealHidden id=0",
+    "16 RevealShown id=1 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=16",
+    "16.5 UtteranceHeard text='one b main' count=1 zone=B_MAIN order=- conf=0.9 unrecognised=no",
+    "16.5 CallScored reveal=1 onset=16.25 reaction=0.25 said=B_MAIN count=1 verdict=Correct points=300",
+    "16.5 VoiceLineRequested line=VL_CALL_OK_ECHO speaker=Echo",
+    "17.625 RevealHidden id=1",
+    "24.9375 FightResolved site=B_SITE defendersWon=yes pWin=0.95",
+    "24.9375 VoiceLineRequested line=VL_WIN_ECHO speaker=Echo",
+    "24.9375 RoundEnded round=0 won=yes score=1125",
+    "24.9375 PhaseChanged RoundLive -> RoundResolve",
+    "26.9375 PhaseChanged RoundResolve -> RoundIntro",
+    "29.4375 PhaseChanged RoundIntro -> RoundLive",
+    "31.9375 RevealShown id=2 zone=VENT count=2 friendly=no window=0.9822 shownAt=31.9375",
+    "32.4375 UtteranceHeard text='two vent' count=2 zone=VENT order=- conf=0.9 unrecognised=no",
+    "32.4375 CallScored reveal=2 onset=32.1875 reaction=0.25 said=VENT count=2 verdict=Correct points=300",
+    "32.4375 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
+    "32.9375 RevealHidden id=2",
+    "33.1875 UtteranceHeard text='rotate b' count=- zone=- order=ROTATE_B conf=0.9 unrecognised=no",
+    "33.1875 OrderAccepted order=ROTATE_B onTime=yes bot=Vale",
+    "33.1875 SquadPlanChanged Nova to=B_SITE order=ROTATE_B depart=33.275 arrive=38.125 path=(380,690)>(960,980)>(1540,690) | Rook to=B_SITE order=ROTATE_B depart=33.275 arrive=37.0961 path=(560,470)>(960,560)>(1290,560)>(1540,690) | Echo to=B_SITE order=ROTATE_B depart=33.275 arrive=35.5628 path=(960,560)>(1290,560)>(1540,690) | Vale to=B_SITE order=ROTATE_B depart=33.275 arrive=0 path=(1540,690)",
+    "33.1875 VoiceLineRequested line=VL_ROTATE_B_VALE speaker=Vale",
+    "34.5625 RevealShown id=3 zone=VENT count=1 friendly=no window=0.9822 shownAt=34.5475",
+    "35.0625 UtteranceHeard text='one vent' count=1 zone=VENT order=- conf=0.9 unrecognised=no",
+    "35.0625 CallScored reveal=3 onset=34.8125 reaction=0.265 said=VENT count=1 verdict=Correct points=300",
+    "35.0625 VoiceLineRequested line=VL_CALL_OK_ECHO speaker=Echo",
+    "35.5625 RevealHidden id=3",
+    "37.1875 RevealShown id=4 zone=GARDEN count=2 friendly=no window=0.9822 shownAt=37.1576",
+    "37.6875 UtteranceHeard text='two garden' count=2 zone=GARDEN order=- conf=0.9 unrecognised=no",
+    "37.6875 CallScored reveal=4 onset=37.4375 reaction=0.2799 said=GARDEN count=2 verdict=Correct points=300",
+    "37.6875 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
+    "38.1875 RevealHidden id=4",
+    "46.5625 FightResolved site=B_SITE defendersWon=yes pWin=0.92",
+    "46.5625 VoiceLineRequested line=VL_WIN_NOVA speaker=Nova",
+    "46.5625 RoundEnded round=1 won=yes score=1625",
+    "46.5625 PhaseChanged RoundLive -> RoundResolve",
+    "48.5625 PhaseChanged RoundResolve -> RoundIntro",
+    "48.5625 HintRequested hint=HINT_FAKE",
+    "51.0625 PhaseChanged RoundIntro -> RoundLive",
+    "53.5625 RevealShown id=5 zone=VENT count=1 friendly=yes window=0.8269 shownAt=53.5625",
+    "54.0625 UtteranceHeard text='hold' count=- zone=- order=HOLD conf=0.9 unrecognised=no",
+    "54.0625 OrderAccepted order=HOLD onTime=yes bot=Echo",
+    "54.0625 SquadPlanChanged Nova to=A_SITE order=HOLD depart=54.15 arrive=0 path=(380,690) | Rook to=A_SHORT order=HOLD depart=54.15 arrive=0 path=(560,470) | Echo to=MID order=HOLD depart=54.15 arrive=0 path=(960,560) | Vale to=B_SITE order=HOLD depart=54.15 arrive=0 path=(1540,690)",
+    "54.0625 VoiceLineRequested line=VL_READ_FAKE_ECHO speaker=Echo",
+    "54.4375 RevealHidden id=5",
+    "55.875 RevealShown id=6 zone=A_SHORT count=1 friendly=no window=0.8269 shownAt=55.823",
+    "56.375 UtteranceHeard text='one a short' count=1 zone=A_SHORT order=- conf=0.9 unrecognised=no",
+    "56.375 CallScored reveal=6 onset=56.125 reaction=0.302 said=A_SHORT count=1 verdict=Correct points=300",
+    "56.375 VoiceLineRequested line=VL_CALL_OK_ECHO speaker=Echo",
+    "56.6875 RevealHidden id=6",
+    "57.125 UtteranceHeard text='rotate a' count=- zone=- order=ROTATE_A conf=0.9 unrecognised=no",
+    "57.125 OrderAccepted order=ROTATE_A onTime=yes bot=Rook",
+    "57.125 SquadPlanChanged Nova to=A_SITE order=ROTATE_A depart=57.2125 arrive=0 path=(380,690) | Rook to=A_SITE order=ROTATE_A depart=57.2125 arrive=58.2755 path=(560,470)>(380,690) | Echo to=A_SITE order=ROTATE_A depart=57.2125 arrive=59.8088 path=(960,560)>(560,470)>(380,690) | Vale to=A_SITE order=ROTATE_A depart=57.2125 arrive=62.0625 path=(1540,690)>(960,980)>(380,690)",
+    "57.125 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
+    "58.125 RevealShown id=7 zone=A_LONG count=2 friendly=no window=0.8269 shownAt=58.0835",
+    "58.625 UtteranceHeard text='two a long' count=2 zone=A_LONG order=- conf=0.9 unrecognised=no",
+    "58.625 CallScored reveal=7 onset=58.375 reaction=0.2915 said=A_LONG count=2 verdict=Correct points=300",
+    "58.625 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
+    "58.9375 RevealHidden id=7",
+    "59.375 UtteranceHeard text='rotate a' count=- zone=- order=ROTATE_A conf=0.9 unrecognised=no",
+    "59.375 OrderAccepted order=ROTATE_A onTime=yes bot=Rook",
+    "59.375 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
+    "67.375 FightResolved site=A_SITE defendersWon=yes pWin=0.89",
+    "67.375 VoiceLineRequested line=VL_WIN_NOVA speaker=Nova",
+    "67.375 RoundEnded round=2 won=yes score=1420",
+    "67.375 PhaseChanged RoundLive -> RoundResolve",
+    "69.375 PhaseChanged RoundResolve -> Result",
+    "69.375 SessionResult title='SKY CAPTAIN' total=4170 calls=2550 orders=720 rounds=900 streak=7 roundsWon=3 correct=7/7 fastest=0.25 best=[reveal=0 onset=12.25 reaction=0.25 said=VENT count=1 verdict=Correct points=300]",
+    "69.375 VoiceLineRequested line=VL_SESSION_END_ROOK speaker=Rook",
+    "71.375 PhaseChanged Result -> Replay",
+    "80.375 PhaseChanged Replay -> Initials",
+    "83.375 LeaderboardUpdated rank=1 score=4170",
+    "83.375 PhaseChanged Initials -> LeaderboardShow",
+    "87.375 PhaseChanged LeaderboardShow -> Reset",
+    "0 PhaseChanged Reset -> Attract",
+    "0 ResetCompleted"
+  ]
+}

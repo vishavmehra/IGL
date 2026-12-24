@@ -37,6 +37,7 @@ public sealed partial class SessionEngine
                 {
                     bool empty = key.Zone is null && key.Order is null;
                     var typed = new ParsedUtterance(empty ? null : key.Count, key.Zone, key.Order, "", 1f, empty);
+                    s.KeyboardCallAccepted = true;
                     Speak(typed, key.At, events);
                 }
 
@@ -85,7 +86,7 @@ public sealed partial class SessionEngine
             case Phase.Briefing:
                 Enter(Phase.RoundIntro, events);
                 break;
-            case Phase.Result:
+            case Phase.Result when s.TimeInPhase >= _cfg.ResultMinSeconds:
                 Enter(Phase.Replay, events);
                 break;
         }
@@ -109,6 +110,12 @@ public sealed partial class SessionEngine
 
     private void OnStaff(StaffCommandId cmd)
     {
+        // Staff act on the board the display shows, which after midnight is already the new day's.
+        if (cmd is StaffCommandId.ClearBoard or StaffCommandId.RemoveLastEntry)
+        {
+            LeaderboardModel.Rollover(_board, _day.Today, _cfg);
+        }
+
         switch (cmd)
         {
             case StaffCommandId.ClearBoard:
