@@ -15,6 +15,9 @@ public sealed partial class InitialsView : ScreenView
 {
     private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
+    // Core drops the letters when its timer ends, so hand them over a few ticks before.
+    private const double AutoSubmitSeconds = 0.1;
+
     // Stops the press that left the previous screen from also confirming the first letter.
     private const double ArmSeconds = 0.4;
 
@@ -31,6 +34,14 @@ public sealed partial class InitialsView : ScreenView
         _cursor = 0;
         _typing = false;
         _sent = false;
+    }
+
+    protected override void Refreshed(SessionView view)
+    {
+        if (!_sent && view.PhaseTimeLeft is { } left && left <= AutoSubmitSeconds)
+        {
+            Submit(Entry());
+        }
     }
 
     public override void _Input(GodotInput @event)
