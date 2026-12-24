@@ -21,8 +21,8 @@ public sealed partial class BriefingView : ScreenView
 
         // Spot: enemies on a zone.
         Card(0, Strings.UiBriefEx1, Palette.SignalRed);
-        Icons.Enemy(this, new Vector2(CardX(0) - 70, 510), 62);
-        Icons.Enemy(this, new Vector2(CardX(0) + 70, 510), 62);
+        Icons.Enemy(this, new Vector2(CardX(0) - 80, 510), 62);
+        Icons.Enemy(this, new Vector2(CardX(0) + 80, 510), 62);
 
         // Rotate: the squad moves.
         Card(1, Strings.UiBriefEx2, Palette.SkyBlue);
