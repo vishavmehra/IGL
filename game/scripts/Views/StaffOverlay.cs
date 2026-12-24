@@ -1,6 +1,8 @@
+using System.Linq;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
+using IGL.Game.Board;
 using IGL.Game.Bridge;
 using GodotInput = Godot.InputEvent;
 
@@ -30,6 +32,9 @@ public sealed partial class StaffOverlay : Control, IGameView
     public void Bind(IGameHost host)
     {
         _host = host;
+        // Godot gives _Input to later siblings first. Being last lets this take Ctrl+Shift+L before
+        // the app's hotkey node, which would otherwise ask for confirmation only in the log.
+        CallDeferred(CanvasItem.MethodName.MoveToFront);
         QueueRedraw();
     }
 
@@ -84,6 +89,11 @@ public sealed partial class StaffOverlay : Control, IGameView
         else if (key.Keycode == Key.M)
         {
             ToggleStaffScreen();
+        }
+        else if (key.Keycode == Key.S)
+        {
+            // The board window is its own viewport, so it never receives the main window's keys.
+            GetParent().GetChildren().OfType<LeaderboardWindow>().FirstOrDefault()?.NextScreen();
         }
         else
         {
