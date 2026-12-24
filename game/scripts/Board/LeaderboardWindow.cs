@@ -12,7 +12,7 @@ namespace IGL.Game.Board;
 /// The queue-facing board on a second monitor. It stays hidden with one display, where the
 /// in-flow leaderboard screen is enough, and never takes keyboard focus from the game.
 /// </summary>
-public sealed partial class LeaderboardWindow : Window, IGameView
+public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighlight
 {
     private const double ScreenCheckSeconds = 2;
 
@@ -48,6 +48,14 @@ public sealed partial class LeaderboardWindow : Window, IGameView
         Place();
     }
 
+    public void ClearHighlight()
+    {
+        if (_canvas is not null)
+        {
+            _canvas.Rank = 0;
+        }
+    }
+
     public void OnEvent(GameEvent e)
     {
         if (_canvas is null)
@@ -81,8 +89,15 @@ public sealed partial class LeaderboardWindow : Window, IGameView
         int count = DisplayServer.GetScreenCount();
         if (Visible && count > 1)
         {
-            MoveTo((_screen + 1) % count);
+            MoveTo(Choose(_screen + 1, DisplayServer.WindowGetCurrentScreen(), count));
         }
+    }
+
+    /// <summary>The wanted monitor, or the one after it when that is the game's own.</summary>
+    public static int Choose(int wanted, int main, int count)
+    {
+        int screen = ((wanted % count) + count) % count;
+        return count > 1 && screen == main ? (screen + 1) % count : screen;
     }
 
     public override void _Process(double delta)
@@ -106,11 +121,6 @@ public sealed partial class LeaderboardWindow : Window, IGameView
             return;
         }
 
-        if (Visible && _screen < count)
-        {
-            return;
-        }
-
         if (count < 2)
         {
             Size = new Vector2I(960, 540);
@@ -120,9 +130,18 @@ public sealed partial class LeaderboardWindow : Window, IGameView
             return;
         }
 
+        // Windows moves windows when monitors come and go, and the game itself can be dragged onto
+        // the board's monitor, so both are checked every time rather than trusted.
         int main = DisplayServer.WindowGetCurrentScreen();
+        int target = Choose(_screen >= 0 && _screen < count ? _screen : main + 1, main, count);
+        if (Visible && target == _screen && Position == DisplayServer.ScreenGetPosition(target)
+            && Size == DisplayServer.ScreenGetSize(target))
+        {
+            return;
+        }
+
         Visible = true;
-        MoveTo((main + 1) % count);
+        MoveTo(target);
     }
 
     // Borderless at the monitor's own rectangle: covers it without exclusive fullscreen's focus grab.
