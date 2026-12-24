@@ -103,6 +103,7 @@ public sealed partial class AutoPlayer : Node, IGameView
                 _plan.Clear();
                 _seen.Clear();
                 _reveals = 0;
+                _nextPress = 0;   // a wait set on the last screen must not hold back the next start
                 _log.Line($"session {_log.Sessions} done");
                 break;
         }
