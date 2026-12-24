@@ -1,0 +1,21 @@
+using System;
+using IGL.Core.Session;
+using IGL.Game.Bridge;
+
+namespace IGL.Game.Speech;
+
+/// <summary>Where spoken input comes from. The microphone and recogniser will sit behind this.</summary>
+public interface ISpeechSource
+{
+    /// <summary>False forces keyboard mode (technical-doc 7.6).</summary>
+    bool Available { get; }
+
+    /// <summary>Null when the source keeps no audio.</summary>
+    IReplayAudioSource? Replay { get; }
+
+    /// <summary>Follows the push-to-talk button.</summary>
+    void SetTalking(bool talking);
+
+    /// <summary>Main thread, once per tick. Each result is stamped by the host's logic clock.</summary>
+    bool TryDequeue(out Func<double, InputEvent>? make);
+}
