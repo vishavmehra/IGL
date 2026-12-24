@@ -1,0 +1,191 @@
+using System;
+using Godot;
+using IGL.Core.Config;
+using IGL.Core.Leaderboard;
+using IGL.Core.Session;
+using IGL.Game.Bridge;
+using IGL.Game.Views;
+
+namespace IGL.Game.Board;
+
+/// <summary>
+/// The queue-facing board on a second monitor. It stays hidden with one display, where the
+/// in-flow leaderboard screen is enough, and never takes keyboard focus from the game.
+/// </summary>
+public sealed partial class LeaderboardWindow : Window, IGameView
+{
+    private const double ScreenCheckSeconds = 2;
+
+    private BoardCanvas? _canvas;
+    private double _sinceCheck;
+    private int _screen = -1;
+
+    /// <summary>Developer preview only: open the window even with a single display.</summary>
+    public bool ForceShow { get; set; }
+
+    public LeaderboardWindow()
+    {
+        // These must be set before the window enters the tree, or it flashes up embedded.
+        Visible = false;
+        ForceNative = true;
+        Unfocusable = true;
+        Borderless = true;
+        Title = "IGL";
+        ContentScaleSize = new Vector2I((int)ScreenKit.Width, (int)ScreenKit.Height);
+        ContentScaleMode = ContentScaleModeEnum.CanvasItems;
+        ContentScaleAspect = ContentScaleAspectEnum.Keep;
+    }
+
+    public override void _Ready()
+    {
+        _canvas = new BoardCanvas();
+        AddChild(_canvas);
+    }
+
+    public void Bind(IGameHost host)
+    {
+        _canvas!.Host = host;
+        Place();
+    }
+
+    public void OnEvent(GameEvent e)
+    {
+        if (_canvas is null)
+        {
+            return;
+        }
+
+        if (e is LeaderboardUpdated updated)
+        {
+            _canvas.Rank = updated.Rank;
+            _canvas.SinceUpdate = 0;
+        }
+        else if (e is PhaseChanged { To: Phase.Calibrate })
+        {
+            _canvas.Rank = 0;
+        }
+    }
+
+    public void Refresh(SessionView view)
+    {
+        if (_canvas is not null)
+        {
+            _canvas.View = view;
+            _canvas.QueueRedraw();
+        }
+    }
+
+    /// <summary>Staff hotkey: move the board to the next monitor.</summary>
+    public void NextScreen()
+    {
+        int count = DisplayServer.GetScreenCount();
+        if (Visible && count > 1)
+        {
+            MoveTo((_screen + 1) % count);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        // Monitors get plugged in and out during booth setup; a hidden window still processes.
+        _sinceCheck += delta;
+        if (_sinceCheck >= ScreenCheckSeconds && _canvas?.Host is not null)
+        {
+            _sinceCheck = 0;
+            Place();
+        }
+    }
+
+    private void Place()
+    {
+        int count = DisplayServer.GetScreenCount();
+        if (count < 2 && !ForceShow)
+        {
+            Visible = false;
+            _screen = -1;
+            return;
+        }
+
+        if (Visible && _screen < count)
+        {
+            return;
+        }
+
+        if (count < 2)
+        {
+            Size = new Vector2I(960, 540);
+            Position = DisplayServer.ScreenGetPosition(0) + new Vector2I(40, 80);
+            _screen = 0;
+            Visible = true;
+            return;
+        }
+
+        int main = DisplayServer.WindowGetCurrentScreen();
+        Visible = true;
+        MoveTo((main + 1) % count);
+    }
+
+    // Borderless at the monitor's own rectangle: covers it without exclusive fullscreen's focus grab.
+    private void MoveTo(int screen)
+    {
+        _screen = screen;
+        Position = DisplayServer.ScreenGetPosition(screen);
+        Size = DisplayServer.ScreenGetSize(screen);
+    }
+
+    private sealed partial class BoardCanvas : Control
+    {
+        public IGameHost? Host;
+        public SessionView? View;
+        public int Rank;
+        public double SinceUpdate = 1;
+
+        public override void _Ready()
+        {
+            UiFactory.FullRect(this);
+            MouseFilter = MouseFilterEnum.Ignore;
+        }
+
+        public override void _Process(double delta)
+        {
+            if (SinceUpdate < 1)
+            {
+                SinceUpdate += delta;
+                QueueRedraw();
+            }
+        }
+
+        public override void _Draw()
+        {
+            if (Host is null)
+            {
+                return;
+            }
+
+            ScreenKit.Backdrop(this);
+            ScreenKit.Text(this, Strings.Get(Strings.UiBoardTitle), 960, 100, 100, Palette.Gold, font: ScreenKit.Heavy);
+            if (View is { Phase: Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve } view)
+            {
+                string now = Strings.Format(Strings.UiBoardNow, ("n", (view.RoundIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                ScreenKit.Panel(this, new Rect2(560, 165, 800, 70), ScreenKit.Fade(Palette.SkyBlue, 0.25f), Palette.SkyBlue);
+                ScreenKit.Text(this, now, 960, 200, 44, Palette.CloudWhite, 760);
+            }
+
+            int rows = Host.Config.DisplayTopN;
+            float pop = (float)Math.Clamp(SinceUpdate / 0.6, 0, 1);
+            var voice = LeaderboardModel.Top(Host.Board, false, Host.Config);
+            var keyboard = LeaderboardModel.Top(Host.Board, true, Host.Config);
+            bool split = keyboard.Count > 0;
+            bool keyboardPlayer = View?.KeyboardMode ?? false;
+            var area = split ? new Rect2(60, 260, 1100, 710) : new Rect2(310, 260, 1300, 710);
+            BoardPainter.Table(this, voice, rows, area, keyboardPlayer ? 0 : Rank, pop);
+            if (split)
+            {
+                ScreenKit.Text(this, Strings.Get(Strings.UiBoardKeyboard), 1530, 230, 34, Palette.SkyBlue, 660);
+                BoardPainter.Table(this, keyboard, rows, new Rect2(1200, 260, 660, 710), keyboardPlayer ? Rank : 0, pop);
+            }
+
+            BoardPainter.AllTime(this, Host.Board.AllTimeBest, 960, 1025);
+        }
+    }
+}
