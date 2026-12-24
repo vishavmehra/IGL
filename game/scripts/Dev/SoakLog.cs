@@ -12,6 +12,7 @@ namespace IGL.Game.Dev;
 public sealed partial class SoakLog : Node
 {
     private const double Slack = 3;
+    private const double SlowMs = 50;   // about three dropped frames: a player can see it
 
     private Balance _cfg = new();
     private string _file = "";
@@ -19,6 +20,10 @@ public sealed partial class SoakLog : Node
     private double _minute;
     private double _sum;
     private double _worst;
+    private Phase _worstPhase;
+    private double _worstInRound;
+    private Phase _worstRoundPhase;
+    private int _slowInRound;
     private int _frames;
     private int _minutes;
     private int _sessionsAtMinute;
@@ -47,7 +52,15 @@ public sealed partial class SoakLog : Node
         }
     }
 
-    public void SessionDone() => Sessions++;
+    public void SessionDone()
+    {
+        // Memory settles during the first session (assets, glyphs), so growth counts from its end.
+        if (++Sessions == 1)
+        {
+            _firstManaged = GC.GetTotalMemory(false) / 1048576.0;
+            _firstStatic = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1048576.0;
+        }
+    }
 
     public void Watch(Phase phase, double dt)
     {
@@ -81,7 +94,26 @@ public sealed partial class SoakLog : Node
         _lastUsec = now;
         _frames++;
         _sum += ms;
-        _worst = Math.Max(_worst, ms);
+        if (ms > _worst)
+        {
+            _worst = ms;
+            _worstPhase = _phase;
+        }
+
+        if (_phase is Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve)
+        {
+            if (ms > _worstInRound)
+            {
+                _worstInRound = ms;
+                _worstRoundPhase = _phase;
+            }
+
+            if (ms > SlowMs)
+            {
+                _slowInRound++;
+                Line(string.Format(CultureInfo.InvariantCulture, "SLOW {0:F1} ms in {1} {2:F2} s", ms, _phase, _inPhase));
+            }
+        }
         _minute += ms / 1000;
         if (_minute >= 60)
         {
@@ -98,22 +130,20 @@ public sealed partial class SoakLog : Node
 
         var managed = GC.GetTotalMemory(false) / 1048576.0;
         var native = Performance.GetMonitor(Performance.Monitor.MemoryStatic) / 1048576.0;
-        if (_firstManaged < 0)
-        {
-            _firstManaged = managed;
-            _firstStatic = native;
-        }
-
+        var growth = _firstManaged < 0 ? "n/a (first session not finished)"
+            : string.Format(CultureInfo.InvariantCulture, "{0:F1}/{1:F1} MB", managed - _firstManaged, native - _firstStatic);
         _minutes++;
         Line(string.Format(CultureInfo.InvariantCulture,
-            "MINUTE {0} ({1:F0} s): sessions +{2} total {3}; frames {4}; longest {5:F1} ms; average {6:F2} ms; "
-            + "managed {7:F1} MB; static {8:F1} MB; growth {9:F1}/{10:F1} MB; nodes {11}; stuck {12}",
-            _minutes, _minute, Sessions - _sessionsAtMinute, Sessions, _frames, _worst, _sum / _frames,
-            managed, native, managed - _firstManaged, native - _firstStatic,
+            "MINUTE {0} ({1:F0} s): sessions +{2} total {3}; frames {4}; longest {5:F1} ms in {6}; "
+            + "longest in a round {7:F1} ms in {8}, {9} over 50 ms; average {10:F2} ms; "
+            + "managed {11:F1} MB; static {12:F1} MB; growth {13}; nodes {14}; stuck {15}",
+            _minutes, _minute, Sessions - _sessionsAtMinute, Sessions, _frames, _worst, _worstPhase,
+            _worstInRound, _worstRoundPhase, _slowInRound, _sum / _frames,
+            managed, native, growth,
             (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), Stuck));
         _sessionsAtMinute = Sessions;
-        _minute = _sum = _worst = 0;
-        _frames = 0;
+        _minute = _sum = _worst = _worstInRound = 0;
+        _frames = _slowInRound = 0;
     }
 
     private double Limit(Phase phase) => phase switch
