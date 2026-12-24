@@ -37,6 +37,7 @@ public sealed partial class AutoPlayer : Node, IGameView
     private bool _ordered;
     private bool _finished;
     private bool _checking;
+    private bool _problemShown;
 
     private string Persona => _options.Auto == "cycle" ? Cycle[_log.Sessions % Cycle.Length] : _options.Auto;
 
@@ -165,6 +166,11 @@ public sealed partial class AutoPlayer : Node, IGameView
     private void Act(SessionView view)
     {
         var persona = Persona;
+        if (view.Phase == Phase.Attract && _inPhase > 2 && !_problemShown && _host.StorageProblem is { } problem)
+        {
+            ShowProblem(problem);
+        }
+
         switch (view.Phase)
         {
             case Phase.Attract when _inPhase > (_options.Shots.Length > 0 ? 6 : 1) && _clock >= _nextPress:
@@ -182,6 +188,17 @@ public sealed partial class AutoPlayer : Node, IGameView
                 TypeInitials(persona);
                 break;
         }
+    }
+
+    // Opens the staff screen once so the warning can be seen and photographed.
+    private void ShowProblem(string problem)
+    {
+        _problemShown = true;
+        _log.Line("PROBLEM " + problem);
+        _nextPress = _clock + 4;
+        _keys.Tap(Key.M, shift: true, ctrl: true);
+        After(1, () => _shots.Request("staff_storage_problem", 0.1));
+        After(2, () => _keys.Tap(Key.M, shift: true, ctrl: true));
     }
 
     private void Press(double cooldown)
