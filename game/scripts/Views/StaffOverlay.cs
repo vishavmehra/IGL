@@ -37,6 +37,12 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     public void OnEvent(GameEvent e)
     {
+        if (e is ResetCompleted)
+        {
+            _staffOpen = false;
+            _confirmLeft = 0;
+            QueueRedraw();
+        }
     }
 
     public void Refresh(SessionView view)
@@ -148,7 +154,12 @@ public sealed partial class StaffOverlay : Control, IGameView
             ScreenKit.Text(this, rows[i], 960, 290 + i * 66, 40, Palette.CloudWhite, 1300);
         }
 
-        if (!_host!.VoiceAvailable)
+        if (_host!.StorageProblem is { } problem)
+        {
+            ScreenKit.Text(this, problem, 960, 860, 40, Palette.SignalRed, 1300);
+        }
+
+        if (!_host.VoiceAvailable)
         {
             ScreenKit.Text(this, Strings.Get(Strings.StaffMicMissing), 960, 930, 40, Palette.SignalRed, 1300);
         }
