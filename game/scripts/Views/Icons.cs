@@ -5,11 +5,12 @@ namespace IGL.Game.Views;
 /// <summary>Shapes drawn in code. Each meaning has its own shape, so it survives colour blindness.</summary>
 public static class Icons
 {
+    /// <summary>Points down, the same shape as the arena's marker: the briefing teaches this symbol.</summary>
     public static void Enemy(CanvasItem canvas, Vector2 at, float size)
     {
-        Vector2[] tri = { at + new Vector2(0, -size), at + new Vector2(size * 0.85f, size * 0.7f), at + new Vector2(-size * 0.85f, size * 0.7f) };
+        Vector2[] tri = { at + new Vector2(-size, -size * 0.85f), at + new Vector2(size, -size * 0.85f), at + new Vector2(0, size * 1.05f) };
         canvas.DrawColoredPolygon(tri, Palette.SignalRed);
-        canvas.DrawPolyline(new[] { tri[0], tri[1], tri[2], tri[0] }, Palette.CloudWhite, Mathf.Max(2, size / 14), true);
+        canvas.DrawPolyline(new[] { tri[0], tri[1], tri[2], tri[0] }, Palette.CloudWhite, Mathf.Max(2, size / 8), true);
     }
 
     public static void Friendly(CanvasItem canvas, Vector2 at, float size)
