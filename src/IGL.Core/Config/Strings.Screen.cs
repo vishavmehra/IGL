@@ -45,6 +45,37 @@ public static partial class Strings
 
     public const string UiAttractPromptKeys = "UI_ATTRACT_PROMPT_KEYS";
 
+    public const string HintSayZoneKeys = "HINT_SAY_ZONE_KEYS";
+
+    public const string HintGiveOrderKeys = "HINT_GIVE_ORDER_KEYS";
+
+    public const string HintCountsKeys = "HINT_COUNTS_KEYS";
+
+    public const string UiBriefKey1 = "UI_BRIEF_KEY1";
+
+    public const string UiBriefKey2 = "UI_BRIEF_KEY2";
+
+    public const string UiBriefKey3 = "UI_BRIEF_KEY3";
+
+    public const string UiBriefKeys = "UI_BRIEF_KEYS";
+
+    public const string UiKeysZones = "UI_KEYS_ZONES";
+
+    public const string UiKeysCounts = "UI_KEYS_COUNTS";
+
+    public const string UiKeysOrders1 = "UI_KEYS_ORDERS_1";
+
+    public const string UiKeysOrders2 = "UI_KEYS_ORDERS_2";
+
+    /// <summary>The keyboard wording of a hint, or the ID itself when it reads the same either way.</summary>
+    public static string ForKeyboard(string id) => id switch
+    {
+        HintSayZone => HintSayZoneKeys,
+        HintGiveOrder => HintGiveOrderKeys,
+        HintCounts => HintCountsKeys,
+        _ => id,
+    };
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -87,6 +118,17 @@ public static partial class Strings
             [HintCounts] = "Say how many: \"TWO B MAIN\"",
             [HintFake] = "Blue = your team. Don't call them!",
             [UiAttractPromptKeys] = "PRESS SPACE TO START",
+            [HintSayZoneKeys] = "Press the zone number: 1 is A LONG",
+            [HintGiveOrderKeys] = "Send your squad: press Q for ROTATE A",
+            [HintCountsKeys] = "2 enemies: Shift+number · 3: Ctrl+number",
+            [UiBriefKey1] = "SHIFT + 7",
+            [UiBriefKey2] = "Q",
+            [UiBriefKey3] = "E",
+            [UiBriefKeys] = "Number = call a zone · Q to T = orders",
+            [UiKeysZones] = "1-9: call that zone",
+            [UiKeysCounts] = "Shift = 2 enemies · Ctrl = 3",
+            [UiKeysOrders1] = "Q rotate A · W rotate B · E hold",
+            [UiKeysOrders2] = "R push mid · T fall back",
         })
         {
             table.Add(id, text);
