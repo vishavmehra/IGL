@@ -140,31 +140,34 @@ public static class ScreenKit
         return width <= maxWidth ? size : (int)(size * maxWidth / width);
     }
 
-    /// <summary>
-    /// THE ONE BACKGROUND HOOK of the full screens. A dusk stand-in until the 3D table lands;
-    /// then this body becomes only the darkening veils over it.
-    /// </summary>
-    public static void Backdrop(CanvasItem canvas)
-    {
-        double time = Motion.Reduced ? 0 : Time.GetTicksMsec() / 1000.0;
-        Bands(canvas, 0, 560, Palette.Navy, Palette.ZoneOutline);
-        Bands(canvas, 560, 800, Palette.ZoneOutline, new Color("6d5670"));
-        Bands(canvas, 800, Height, new Color("6d5670"), new Color("39406a"));
-        Glow(canvas, new Vector2(-40, 800), new Vector2(1500, 620), Fade(new Color("ffae66"), 0.55f));
-        for (int i = 0; i < 26; i++)
-        {
-            // Fixed pseudo-random places; only the drift moves.
-            float depth = (i * 0.618f) % 1f;
-            float x = (float)((((i * 487) + (time * (4 + (depth * 10)))) % (Width + 700)) - 350);
-            float y = 800 + (depth * 300) + (((i * 53) % 40) - 20);
-            var size = new Vector2(420 + (depth * 380), 110 + (depth * 120));
-            Glow(canvas, new Vector2(x, y), size, Fade(Palette.CloudWhite, 0.16f + (depth * 0.2f)));
+    private const string Blur = """
+        shader_type canvas_item;
+        uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;
+        uniform float lod = 2.2;
+        void fragment() {
+            COLOR = vec4(textureLod(screen, SCREEN_UV, lod).rgb, 1.0);
         }
+        """;
 
-        // The veil: the interface is read from the left, so that side is darkest.
+    /// <summary>
+    /// THE ONE BACKGROUND HOOK of the full screens. The 3D Sky Table is the background; this only
+    /// darkens the side the words are read from.
+    /// </summary>
+    public static void Backdrop(CanvasItem canvas, float veil = 0.7f) =>
         canvas.DrawPolygon(
-            new[] { Vector2.Zero, new Vector2(1300, 0), new Vector2(1300, Height), new Vector2(0, Height) },
-            new[] { Fade(Palette.Navy, 0.62f), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0.62f) });
+            new[] { Vector2.Zero, new Vector2(1250, 0), new Vector2(1250, Height), new Vector2(0, Height) },
+            new[] { Fade(Palette.Navy, veil), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0), Fade(Palette.Navy, veil) });
+
+    /// <summary>Throws everything behind a screen out of focus (the table behind result and board).</summary>
+    public static void Defocus(Control screen)
+    {
+        // VERIFY IN GODOT: hint_screen_texture with mipmaps reads the 3D table under this canvas item.
+        var glass = new ColorRect
+        {
+            Size = new Vector2(Width, Height), ShowBehindParent = true, MouseFilter = Control.MouseFilterEnum.Ignore,
+            Material = new ShaderMaterial { Shader = new Shader { Code = Blur } },
+        };
+        screen.AddChild(glass);
     }
 
     /// <summary>A vertical gradient strip across the canvas.</summary>

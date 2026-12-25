@@ -14,6 +14,12 @@ public sealed partial class LeaderboardShowView : ScreenView, IRankHighlight
     private int _rank;
     private int _score;
 
+    public override void _Ready()
+    {
+        base._Ready();
+        ScreenKit.Defocus(this);
+    }
+
     protected override bool Owns(Phase phase) => phase == Phase.LeaderboardShow;
 
     public void ClearHighlight() => _rank = 0;

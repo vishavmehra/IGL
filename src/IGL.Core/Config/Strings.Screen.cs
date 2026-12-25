@@ -8,7 +8,8 @@ public static partial class Strings
     public const string UiAttractPrompt = "UI_ATTRACT_PROMPT";
     public const string UiAttractTag = "UI_ATTRACT_TAG";
     public const string UiAttractBest = "UI_ATTRACT_BEST";
-    public const string UiAttractCredit = "UI_ATTRACT_CREDIT";
+    // Not shown until it is true: the docs require the credit to be accurate before it is on screen.
+    // public const string UiAttractCredit = "UI_ATTRACT_CREDIT";
     public const string UiCalibrate = "UI_CALIBRATE";
     public const string UiCalibrateLoud = "UI_CALIBRATE_LOUD";
     public const string UiBriefTitle = "UI_BRIEF_TITLE";
@@ -95,7 +96,7 @@ public static partial class Strings
             [UiAttractPrompt] = "HOLD THE BUTTON AND CALL IT",
             [UiAttractTag] = "BE THE IGL",
             [UiAttractBest] = "TODAY'S BEST: {score} — {initials}",
-            [UiAttractCredit] = "Built with JetBrains Rider",
+            // [UiAttractCredit] = "Built with JetBrains Rider", // not true yet, see the constant above
             [UiCalibrate] = "Stay quiet — tuning to the room…",
             [UiCalibrateLoud] = "Loud here! Keep the mic close to your mouth",
             [UiBriefTitle] = "YOU ARE THE IGL",

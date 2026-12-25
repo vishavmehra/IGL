@@ -69,15 +69,14 @@ public sealed partial class UiPreview : Node, IGameHost
             _canvas = sub;
         }
 
-        parent.AddChild(new Sky());
-        var voice = new IGL.Game.Audio.VoiceLinePlayer();
+                var voice = new IGL.Game.Audio.VoiceLinePlayer();
         parent.AddChild(voice);
         voice.Bind(this);
         _views.Add(voice);
         _staff = new StaffOverlay();
         foreach (var node in new Node[]
         {
-            new HudView(), new MicMeter(), new AttractView(), new BriefingView(), new ResultView(),
+            new ArenaView(), new EnemyView(), new SquadView(), new HudView(), new MicMeter(), new AttractView(), new BriefingView(), new ResultView(),
             new ReplayView(), new InitialsView(), new LeaderboardShowView(), _staff,
         })
         {
@@ -287,7 +286,7 @@ public sealed partial class UiPreview : Node, IGameHost
         _cases.Add(new("staff_confirm", State(Phase.Attract), 1.2, Before: _staff.RequestClear));
     }
 
-    private static SessionView State(Phase phase, double? left = null, ScoreSheet? score = null,
+    private SessionView State(Phase phase, double? left = null, ScoreSheet? score = null,
                                      ResultSummary? result = null, bool keyboard = false, int round = 0,
                                      double? hit = null, bool orders = false, bool hints = false, int delta = 0)
     {
@@ -297,7 +296,7 @@ public sealed partial class UiPreview : Node, IGameHost
             var given = new OrderId?[] { OrderId.ROTATE_A, OrderId.FALL_BACK, OrderId.PUSH_MID, null };
             for (int i = 0; i < 4; i++)
             {
-                bots.Add(new BotView((BotId)i, new ArenaPoint(0, 0), null, given[i], BotActivity.Holding));
+                bots.Add(new BotView((BotId)i, Arena.Center(ZoneId.A_SITE + (i % 2)), ZoneId.A_SITE + (i % 2), given[i], BotActivity.Holding));
             }
         }
 
@@ -326,20 +325,5 @@ public sealed partial class UiPreview : Node, IGameHost
 
         data.KeyboardEntries.AddRange(data.Entries.GetRange(2, 5));
         return data;
-    }
-
-    // What the interface must survive: the dusk stand-in with a very bright cloud under the HUD.
-    private sealed partial class Sky : Control
-    {
-        public override void _Ready() => UiFactory.FullRect(this);
-
-        public override void _Draw()
-        {
-            ScreenKit.Backdrop(this);
-            DrawColoredPolygon(new[] { new Vector2(360, 540), new Vector2(960, 230), new Vector2(1560, 540), new Vector2(960, 850) }, new Color("8b8790"));
-            ScreenKit.Glow(this, new Vector2(1650, 160), new Vector2(900, 500), Palette.CloudWhite);
-            ScreenKit.Glow(this, new Vector2(420, 930), new Vector2(1100, 520), Palette.CloudWhite);
-            ScreenKit.Glow(this, new Vector2(1180, 980), new Vector2(900, 420), Palette.CloudWhite);
-        }
     }
 }

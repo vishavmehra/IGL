@@ -102,29 +102,6 @@ internal static class Glyphs
         }
     }
 
-    /// <summary>The title as a medal: two ribbon tails, a toothed gold disc and one mark per round won.</summary>
-    public static void Medal(CanvasItem canvas, Vector2 at, float r, int stars)
-    {
-        ScreenKit.Glow(canvas, at, new Vector2(r * 4, r * 4), ScreenKit.Fade(Palette.Gold, 0.3f));
-        Poly(canvas, at, r, new Color("2a6cb4"), -0.75f, 0.3f, -0.15f, 0.6f, -0.5f, 1.8f, -0.72f, 1.45f, -1.1f, 1.55f);
-        Poly(canvas, at, r, new Color("1d4f86"), 0.75f, 0.3f, 0.15f, 0.6f, 0.5f, 1.8f, 0.72f, 1.45f, 1.1f, 1.55f);
-        var teeth = new Vector2[48];
-        for (int i = 0; i < teeth.Length; i++)
-        {
-            teeth[i] = at + (Vector2.Up.Rotated(i * Mathf.Tau / teeth.Length) * r * (i % 2 == 0 ? 1.08f : 0.98f));
-        }
-
-        canvas.DrawColoredPolygon(teeth, new Color("c98e1f"));
-        canvas.DrawCircle(at + new Vector2(-r * 0.04f, -r * 0.05f), r * 0.9f, Palette.Gold);
-        canvas.DrawCircle(at, r * 0.68f, new Color("e2a62d"));
-        canvas.DrawArc(at, r * 0.79f, Mathf.Pi * 0.8f, Mathf.Pi * 1.6f, 32, Palette.Warm, r * 0.05f, true);
-        int n = Math.Clamp(stars, 1, 3);
-        for (int i = 0; i < n; i++)
-        {
-            var p = at + new Vector2((i - ((n - 1) / 2f)) * r * 0.42f, n == 3 && i == 1 ? -r * 0.12f : 0);
-            Star(canvas, p, r * (n == 1 ? 0.42f : 0.22f), stars > 0 ? Palette.Navy : ScreenKit.Fade(Palette.Navy, 0.35f));
-        }
-    }
 
     public static void Star(CanvasItem canvas, Vector2 at, float r, Color colour)
     {

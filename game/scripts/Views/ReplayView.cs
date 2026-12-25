@@ -67,7 +67,7 @@ public sealed partial class ReplayView : ScreenView
 
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this);
+        ScreenKit.Backdrop(this, 0.45f);
         CallRecord? best = view.Result?.BestCall;
         PaintMap(host, best?.Said);
         const float x = ScreenKit.Margin;

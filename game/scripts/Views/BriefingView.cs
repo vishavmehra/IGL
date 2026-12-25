@@ -1,7 +1,11 @@
+using System.Collections.Generic;
 using Godot;
+using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Session;
+using IGL.Core.Squad;
 using IGL.Game.Bridge;
+using IGL.Game.Stage;
 
 namespace IGL.Game.Views;
 
@@ -9,14 +13,77 @@ namespace IGL.Game.Views;
 public sealed partial class BriefingView : ScreenView
 {
     private const double Stagger = 0.25;
-    private const float TileY = 560;
-    private const float SayY = 770;
+    private const float LensTop = 300;
+    private const float SayY = 800;
+
+    private static readonly Vector2 LensSize = new(640, 480);
+
+    private readonly TableLens?[] _lenses = new TableLens?[3];
+    private readonly List<Node3D> _pieces = new();
+    private bool _staged;
 
     protected override bool Owns(Phase phase) => phase == Phase.Briefing;
 
+    protected override void Entered()
+    {
+        Stage();
+        Show3D(true);
+    }
+
+    protected override void Left() => Show3D(false);
+
+    private void Show3D(bool on)
+    {
+        foreach (var piece in _pieces)
+        {
+            piece.Visible = on;
+        }
+
+        foreach (var lens in _lenses)
+        {
+            lens?.Live(on);
+        }
+    }
+
+    // Built on first showing: the table is raised by the arena view, which may bind after this one.
+    private void Stage()
+    {
+        if (_staged || SkyStage.Current is not { } stage)
+        {
+            return;
+        }
+
+        _staged = true;
+        ScreenKit.Defocus(this);
+        var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
+
+        // Two red pieces on B main, the squad arriving on A, two holding the middle.
+        Look(stage, 0, ZoneId.B_MAIN, (Pieces.Enemy(shader), -52), (Pieces.Enemy(shader), 52));
+        Look(stage, 1, ZoneId.A_SITE, (Pieces.Teammate(BotId.Nova, shader), -96), (Pieces.Teammate(BotId.Rook, shader), -32),
+            (Pieces.Teammate(BotId.Echo, shader), 32), (Pieces.Teammate(BotId.Vale, shader), 96));
+        Look(stage, 2, ZoneId.MID, (Pieces.Teammate(BotId.Rook, shader), -48), (Pieces.Teammate(BotId.Vale, shader), 48));
+    }
+
+    private void Look(SkyStage stage, int index, ZoneId zone, params (Node3D Piece, float Across)[] pieces)
+    {
+        var centre = ArenaLayout.ToGodot(stage.Arena.Center(zone));
+        foreach (var (piece, across) in pieces)
+        {
+            var spot = centre + new Vector2(across, 0);
+            piece.Position = SkyStage.To3D(spot, stage.Table.HeightAt(spot));
+            piece.Scale = Vector3.One * 1.45f;
+            AddChild(piece);
+            _pieces.Add(piece);
+        }
+
+        var lens = new TableLens(SkyStage.To3D(centre, stage.Table.HeightAt(centre) + 0.35f), 9.5f, LensSize);
+        _lenses[index] = lens;
+        AddChild(lens);
+    }
+
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this);
+        ScreenKit.Backdrop(this, 0.5f);
         const float x = ScreenKit.Margin;
         bool keys = view.KeyboardMode;
         ScreenKit.Over(this, Strings.Get(Strings.UiBriefTitle), x, 150, 176, Palette.CloudWhite, 1400, ScreenKit.Heavy);
@@ -49,42 +116,14 @@ public sealed partial class BriefingView : ScreenView
     private void Moment(int index, float t, bool keys)
     {
         float alpha = Motion.Out(t);
-        var at = new Vector2(360 + (index * 600), TileY + ((index - 1) * 24) + Motion.Rise(t));
-        var centre = at;
-        DrawSetTransform(centre, 0, new Vector2(1.1f, 1.1f));
-        at = Vector2.Zero;
-        Island(at, alpha);
-        var white = ScreenKit.Fade(Palette.CloudWhite, alpha);
-        switch (index)
+        var at = new Vector2(360 + (index * 600), 0);
+        if (_lenses[index] is { } lens)
         {
-            case 0: // cloud parts and two red figures stand there
-                Figure(at + new Vector2(-55, -16), Palette.SignalRed, alpha);
-                Figure(at + new Vector2(55, 8), Palette.SignalRed, alpha);
-                Icons.Enemy(this, at + new Vector2(-55, -170), 24);
-                Icons.Enemy(this, at + new Vector2(55, -146), 24);
-                ScreenKit.Glow(this, at + new Vector2(-230, 20), new Vector2(230, 110), ScreenKit.Fade(Palette.CloudWhite, 0.55f * alpha));
-                ScreenKit.Glow(this, at + new Vector2(230, -10), new Vector2(230, 110), ScreenKit.Fade(Palette.CloudWhite, 0.55f * alpha));
-                break;
-            case 1: // your piece walks
-                Figure(at + new Vector2(-110, 6), Palette.SkyBlue, alpha);
-                for (int i = 0; i < 4; i++)
-                {
-                    float phase = Motion.Reduced ? 1 : Mathf.PosMod((float)(Shown * 1.2) - (i * 0.25f), 1);
-                    var p = at + new Vector2(-40 + (i * 48), 4 - (i * 5));
-                    DrawPolyline(new[] { p + new Vector2(-10, -22), p + new Vector2(12, 0), p + new Vector2(-10, 22) },
-                        ScreenKit.Fade(Palette.SkyBlue, alpha * (0.35f + (0.65f * phase))), 11, true);
-                }
-
-                break;
-            default: // your piece stands behind a shield
-                Figure(at + new Vector2(0, 2), Palette.SkyBlue, alpha);
-                DrawArc(at + new Vector2(0, -10), 120, -0.2f, Mathf.Pi + 0.2f, 40, ScreenKit.Fade(Palette.Mint, alpha), 10, true);
-                Icons.Shield(this, at + new Vector2(96, -110), 36, ScreenKit.Fade(Palette.Mint, alpha));
-                break;
+            lens.Position = new Vector2(at.X - (LensSize.X / 2), LensTop + Motion.Rise(t));
+            lens.Modulate = new Color(1, 1, 1, alpha);
         }
 
-        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
-        at = centre;
+        var white = ScreenKit.Fade(Palette.CloudWhite, alpha);
         // All three captions share one baseline, however the islands step.
         float y = SayY;
         string say = Strings.Get(index switch { 0 => Strings.UiBriefEx1, 1 => Strings.UiBriefEx2, _ => Strings.UiBriefEx3 });
@@ -103,32 +142,5 @@ public sealed partial class BriefingView : ScreenView
             ScreenKit.Over(this, say, at.X, y + 14, 112, white, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
             ScreenKit.Over(this, note, at.X, y + 100, ScreenKit.Body, quiet, 500, align: HorizontalAlignment.Center);
         }
-    }
-
-    // A floating stone slab: the table in miniature.
-    private void Island(Vector2 at, float alpha)
-    {
-        ScreenKit.Glow(this, at + new Vector2(0, 90), new Vector2(560, 180), ScreenKit.Fade(Palette.Navy, 0.6f * alpha));
-        var side = ScreenKit.Fade(new Color("3b4060"), alpha);
-        var shade = ScreenKit.Fade(new Color("262b48"), alpha);
-        var top = ScreenKit.Fade(new Color("8b8790"), alpha);
-        DrawColoredPolygon(new[] { at + new Vector2(-220, 0), at + new Vector2(0, 68), at + new Vector2(0, 132), at + new Vector2(-150, 74) }, side);
-        DrawColoredPolygon(new[] { at + new Vector2(0, 68), at + new Vector2(220, 0), at + new Vector2(150, 74), at + new Vector2(0, 132) }, shade);
-        DrawColoredPolygon(new[] { at + new Vector2(-220, 0), at + new Vector2(0, -68), at + new Vector2(220, 0), at + new Vector2(0, 68) }, top);
-        DrawPolyline(new[] { at + new Vector2(-220, 0), at + new Vector2(0, -68), at + new Vector2(220, 0) }, ScreenKit.Fade(Palette.Warm, 0.7f * alpha), 2.5f, true);
-    }
-
-    // A painted game piece: base, body, head, with a long low-sun shadow.
-    private void Figure(Vector2 foot, Color colour, float alpha)
-    {
-        ScreenKit.Glow(this, foot + new Vector2(46, 8), new Vector2(150, 36), ScreenKit.Fade(Palette.Navy, 0.75f * alpha));
-        var dark = ScreenKit.Fade(colour.Darkened(0.35f), alpha);
-        var lit = ScreenKit.Fade(colour, alpha);
-        DrawColoredPolygon(new[] { foot + new Vector2(-34, 0), foot + new Vector2(-17, -12), foot + new Vector2(17, -12), foot + new Vector2(34, 0), foot + new Vector2(17, 12), foot + new Vector2(-17, 12) }, dark);
-        DrawColoredPolygon(new[] { foot + new Vector2(-28, 0), foot + new Vector2(-14, -66), foot + new Vector2(14, -66), foot + new Vector2(28, 0) }, dark);
-        DrawColoredPolygon(new[] { foot + new Vector2(-28, 0), foot + new Vector2(-14, -66), foot + new Vector2(2, -66), foot + new Vector2(2, 0) }, lit);
-        DrawCircle(foot + new Vector2(0, -84), 24, dark);
-        DrawCircle(foot + new Vector2(-4, -88), 18, lit);
-        DrawArc(foot + new Vector2(0, -84), 23, Mathf.Pi * 0.75f, Mathf.Pi * 1.5f, 16, ScreenKit.Fade(Palette.Warm, alpha), 3, true);
     }
 }

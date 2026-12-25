@@ -56,7 +56,7 @@ public partial class HudView
 
         bool timed = _tenths >= 0;
         // Ink light behind it instead of a plate.
-        ScreenKit.Glow(this, new Vector2(960, timed ? 56 : 20), new Vector2(880, timed ? 330 : 190), ScreenKit.Fade(Palette.Navy, 0.95f));
+        ScreenKit.Glow(this, new Vector2(960, timed ? 56 : 20), new Vector2(880, timed ? 330 : 190), ScreenKit.Fade(Palette.Navy, 0.62f));
         ScreenKit.Over(this, _round, 960, 38, 38, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
         if (!timed)
         {

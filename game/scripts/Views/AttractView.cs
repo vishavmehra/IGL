@@ -13,6 +13,11 @@ namespace IGL.Game.Views;
 public sealed partial class AttractView : ScreenView
 {
     private const double CaptionSeconds = 2.5;
+    private const float SidePixels = 540;
+    private const float FocalPixels = 2338.8f; // the stage camera's, 26 degrees high on 1080
+
+    // Set by the export (project setting); empty in a dev run without it.
+    private readonly string _version = ProjectSettings.GetSetting("application/config/version", "").AsString();
 
     private string? _caption;
     private double _captionUntil;
@@ -60,23 +65,33 @@ public sealed partial class AttractView : ScreenView
     {
         const float x = ScreenKit.Margin;
         ScreenKit.Over(this, "IGL", x - 8, 244, 440, Palette.CloudWhite, font: ScreenKit.Heavy);
-        DrawRect(new Rect2(x + 4, 420, 120, 10), Palette.Gold);
-        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 494, 96, Palette.Gold, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 480, ScreenKit.Title, Palette.Dim, font: ScreenKit.Heavy);
 
-        // The one action: the button and its words, alone at the bottom left.
+        // The second focus and the only action: the button and its words, two big lines.
         string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
         float left = x;
         if (keyboard)
         {
-            left += Glyphs.Cap(this, "Space", left, 930, 52) + 40;
+            left += Glyphs.Cap(this, "Space", left, 810, 56) + 44;
         }
         else
         {
-            Icons.TalkButton(this, new Vector2(left + 62, 930), 56, Shown);
-            left += 176;
+            Icons.TalkButton(this, new Vector2(left + 80, 810), 74, Shown);
+            left += 220;
         }
 
-        ScreenKit.Over(this, prompt, left, 930, 80, Palette.CloudWhite, 1400 - left, ScreenKit.Heavy);
+        int cut = prompt.IndexOf(" AND ", StringComparison.Ordinal);
+        string first = cut > 0 ? prompt[..cut] : prompt;
+        int size = ScreenKit.FitSize(ScreenKit.Heavy, first, 144, 1180 - left);
+        if (cut > 0)
+        {
+            ScreenKit.Over(this, first, left, 750, size, Palette.CloudWhite, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, prompt[(cut + 1)..], left, 750 + size, size, Palette.Gold, font: ScreenKit.Heavy);
+        }
+        else
+        {
+            ScreenKit.Over(this, first, left, 810, size, Palette.Gold, font: ScreenKit.Heavy);
+        }
 
         // A commander shout takes over the line under the action.
         if (_caption is not null && Shown < _captionUntil)
@@ -85,7 +100,24 @@ public sealed partial class AttractView : ScreenView
         }
 
         PaintGlimpse(host);
-        ScreenKit.Over(this, Strings.Get(Strings.UiAttractCredit), ScreenKit.Width - x, 1036, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+        if (_version.Length > 0)
+        {
+            ScreenKit.Over(this, _version, ScreenKit.Width - x, 1036, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+        }
+    }
+
+    // The table stands to the right of the title: the camera is slid sideways, not turned.
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        if (GetViewport().GetCamera3D() is not { } camera)
+        {
+            return;
+        }
+
+        bool aside = Visible && View?.Phase == Phase.Attract;
+        float wanted = aside ? -SidePixels * camera.GlobalPosition.Length() / FocalPixels : 0;
+        camera.HOffset = Motion.Reduced ? wanted : Mathf.Lerp(camera.HOffset, wanted, 1 - Mathf.Exp(-4 * (float)delta));
     }
 
     // The score to beat, standing on the right: the best huge, the next two quiet under it.
