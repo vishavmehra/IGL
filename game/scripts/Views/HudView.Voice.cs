@@ -11,7 +11,8 @@ namespace IGL.Game.Views;
 public partial class HudView
 {
     private const float StripLeft = 650;
-    private const float StripWidth = 600;
+    private const float StripWidth = 640;
+    private const float StripWideMost = 700; // never meets the squad or the hints
     private const float StripBottom = 1046;
     private const float KeysLeft = 718;
 
@@ -22,27 +23,19 @@ public partial class HudView
 
     private readonly Vector2[] _tick = new Vector2[3];
 
+    // One line of feedback at a time, always in the same calm place: what was heard, else who obeyed,
+    // else the waveform. In keyboard mode it takes the key help's place for that moment.
     private void DrawVoice()
     {
-        float words;
-        if (_keyboard)
+        bool heard = _heardLeft > 0 && !_talking;
+        bool order = !heard && _orderLeft > 0 && !_talking;
+        if (_keyboard && !heard && !order)
         {
             DrawKeys();
-            words = 772;
-        }
-        else
-        {
-            DrawWaveStrip();
-            words = 846;
+            return;
         }
 
-        DrawOrder(_heardLeft > 0 ? words - 98 : words + 30);
-
-        // While the button is held the strip is listening; old words step aside.
-        if (_heardLeft > 0 && !_talking)
-        {
-            DrawHeard(words);
-        }
+        DrawStrip(heard, order);
     }
 
     // Keys straight on the shade, in one left-aligned column: no box.
@@ -55,13 +48,30 @@ public partial class HudView
         }
     }
 
-    private void DrawWaveStrip()
+    private void DrawStrip(bool heard, bool order)
     {
         // The strip swells when it wakes: the button is felt even from the back of the queue.
         float t = Motion.Out(Motion.At(_time - _talkAt, 0, 0.25));
         float grow = Motion.Reduced ? (_talking ? 1 : 0) : _talking ? t : 1 - t;
-        float height = 84 + (52 * grow);
-        float width = StripWidth + (16 * grow);
+        float badge = heard && _mark != Mark.None ? 92 : 0;
+        float height = heard || order ? 124 : 84 + (40 * grow);
+        float width = StripWidth;
+        int size = 0;
+        float text = 0;
+        float lead = 0;
+        if (heard)
+        {
+            size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 96, StripWideMost - badge - 80);
+            text = ScreenKit.Measure(ScreenKit.Heavy, _heard, size);
+            width = Mathf.Max(StripWidth, text + badge + 96);
+        }
+        else if (order)
+        {
+            lead = _orderBot is null ? 0 : 84;
+            size = ScreenKit.FitSize(ScreenKit.Heavy, _order, 72, StripWideMost - lead - 80);
+            text = ScreenKit.Measure(ScreenKit.Heavy, _order, size);
+        }
+
         var strip = new Rect2(960 - (width / 2), StripBottom - height, width, height);
         if (grow > 0)
         {
@@ -70,6 +80,28 @@ public partial class HudView
 
         ScreenKit.Surface(this, strip, 0.95f, height / 2);
         float mid = strip.GetCenter().Y;
+        if (heard)
+        {
+            float rise = Motion.Rise(Motion.At(_time - _heardAt, 0, 0.25), 16);
+            float left = 960 - ((text + badge) / 2);
+            ScreenKit.Over(this, _heard, left, mid + rise, size, _unrecognised ? Palette.Dim : Palette.CloudWhite, font: ScreenKit.Heavy);
+            DrawBadge(new Vector2(left + text + 56, mid + rise));
+            return;
+        }
+
+        if (order)
+        {
+            float rise = Motion.Rise(Motion.At(_time - _orderAt, 0, 0.25), 16);
+            float left = 960 - ((text + lead) / 2);
+            if (_orderBot is { } bot)
+            {
+                Glyphs.Emblem(this, bot, new Vector2(left + 32, mid + rise), 36);
+            }
+
+            ScreenKit.Over(this, _order, left + lead, mid + rise, size, _orderOnTime ? Palette.SkyBlue : Palette.Gold, font: ScreenKit.Heavy);
+            return;
+        }
+
         var button = new Vector2(strip.Position.X + (height / 2), mid);
         DrawCircle(button, 32 + (8 * grow), _talking ? Palette.Gold : Palette.ZoneOutline);
         Microphone(button, _talking ? Palette.Navy : Palette.CloudWhite);
@@ -97,31 +129,20 @@ public partial class HudView
         DrawLine(at + new Vector2(0, 12), at + new Vector2(0, 20), colour, 3.5f);
     }
 
-    // The recognised words, set large straight over the scene.
-    private void DrawHeard(float y)
+    private void DrawBadge(Vector2 at)
     {
-        var tint = _mark switch
-        {
-            Mark.Good => Palette.Mint,
-            Mark.Close => Palette.Gold,
-            Mark.Bad => Palette.SignalRed,
-            _ => Palette.CloudWhite,
-        };
-        float badge = _mark == Mark.None ? 0 : 108;
-        float max = 880 - badge;
-        int size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 120, max);
-        float width = ScreenKit.Measure(ScreenKit.Heavy, _heard, size);
-        float left = 960 - ((width + badge) / 2);
-        float rise = Motion.Rise(Motion.At(_time - _heardAt, 0, 0.25), 24);
-        ScreenKit.Glow(this, new Vector2(960, y), new Vector2(width + badge + 420, 260), ScreenKit.Fade(Palette.Navy, 0.85f));
-        ScreenKit.Over(this, _heard, left, y + rise, size, _unrecognised ? Palette.Dim : Palette.CloudWhite, max, ScreenKit.Heavy);
         if (_mark == Mark.None)
         {
             return;
         }
 
+        var tint = _mark switch
+        {
+            Mark.Good => Palette.Mint,
+            Mark.Close => Palette.Gold,
+            _ => Palette.SignalRed,
+        };
         // A filled badge with a drawn shape: tick, wave ("about") or cross.
-        var at = new Vector2(left + width + 68, y + rise);
         DrawCircle(at, 40, tint);
         var ink = Palette.Navy;
         if (_mark == Mark.Bad)
@@ -147,26 +168,5 @@ public partial class HudView
             _tick[2] = at + new Vector2(19, -14);
             DrawPolyline(_tick, ink, 10, true);
         }
-    }
-
-    private void DrawOrder(float y)
-    {
-        if (_orderLeft <= 0)
-        {
-            return;
-        }
-
-        var colour = _orderOnTime ? Palette.SkyBlue : Palette.Gold;
-        float width = ScreenKit.Measure(ScreenKit.Heavy, _order, 44);
-        float lead = _orderBot is null ? 0 : 68;
-        float left = 960 - ((width + lead) / 2);
-        float rise = Motion.Rise(Motion.At(_time - _orderAt, 0, 0.25), 20);
-        ScreenKit.Surface(this, new Rect2(left - 26, y - 32 + rise, width + lead + 52, 64), 0.94f, 32);
-        if (_orderBot is { } bot)
-        {
-            Glyphs.Emblem(this, bot, new Vector2(left + 24, y + rise), 28);
-        }
-
-        ScreenKit.Text(this, _order, left + lead, y + rise, 44, colour, 700, ScreenKit.Heavy, HorizontalAlignment.Left);
     }
 }

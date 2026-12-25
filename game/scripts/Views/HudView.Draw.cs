@@ -32,18 +32,25 @@ public partial class HudView
         }
         else
         {
-            DrawTop();
-            DrawRoundResult();
+            // The result takes the top; the sites stay in view under it.
+            if (_resolving && _roundResult.Length > 0)
+            {
+                DrawRoundResult();
+            }
+            else
+            {
+                DrawTop();
+            }
         }
     }
 
     private void Shade()
     {
         var clear = ScreenKit.Fade(Palette.Navy, 0);
-        ScreenKit.Bands(this, 760, 900, clear, ScreenKit.Fade(Palette.Navy, 0.55f));
-        ScreenKit.Bands(this, 900, ScreenKit.Height, ScreenKit.Fade(Palette.Navy, 0.55f), ScreenKit.Fade(Palette.Navy, 0.9f));
-        ScreenKit.Glow(this, new Vector2(1920, 0), new Vector2(980, 520), ScreenKit.Fade(Palette.Navy, 0.85f));
-        ScreenKit.Glow(this, new Vector2(0, 0), new Vector2(1300, 380), ScreenKit.Fade(Palette.Navy, 0.6f));
+        ScreenKit.Bands(this, 760, 900, clear, ScreenKit.Fade(Palette.Navy, 0.35f));
+        ScreenKit.Bands(this, 900, ScreenKit.Height, ScreenKit.Fade(Palette.Navy, 0.35f), ScreenKit.Fade(Palette.Navy, 0.8f));
+        ScreenKit.Glow(this, new Vector2(1920, 0), new Vector2(980, 520), ScreenKit.Fade(Palette.Navy, 0.7f));
+        ScreenKit.Glow(this, new Vector2(0, 0), new Vector2(1300, 380), ScreenKit.Fade(Palette.Navy, 0.4f));
     }
 
     // Round and time to the hit are one hanging plate, the strongest thing at the top.
@@ -55,9 +62,9 @@ public partial class HudView
         }
 
         bool timed = _tenths >= 0;
-        // Ink light behind it instead of a plate.
-        ScreenKit.Glow(this, new Vector2(960, timed ? 56 : 20), new Vector2(880, timed ? 330 : 190), ScreenKit.Fade(Palette.Navy, 0.62f));
-        ScreenKit.Over(this, _round, 960, 38, 38, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
+        // Ink light behind it instead of a plate. Compact: the tower stands just below.
+        ScreenKit.Glow(this, new Vector2(960, 20), new Vector2(760, timed ? 260 : 170), ScreenKit.Fade(Palette.Navy, 0.6f));
+        ScreenKit.Over(this, _round, 960, 26, 32, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
         if (!timed)
         {
             return;
@@ -65,13 +72,13 @@ public partial class HudView
 
         bool close = _tenths <= 30;
         var colour = close ? Palette.SignalRed : Palette.Gold;
-        float width = ScreenKit.FiguresWidth(_hitIn, 124);
-        var clock = new Vector2(960 - (width / 2) - 16, 112);
+        float width = ScreenKit.FiguresWidth(_hitIn, 88);
+        var clock = new Vector2(960 - (width / 2) - 12, 80);
         float beat = close && !Motion.Reduced ? 1 + (0.18f * Mathf.Abs(Mathf.Sin((float)_time * Mathf.Pi))) : 1;
-        DrawArc(clock, 20 * beat, 0, Mathf.Tau, 40, colour, 5, true);
-        DrawLine(clock, clock + new Vector2(0, -12), colour, 5, true);
-        DrawLine(clock, clock + new Vector2(9, 0), colour, 5, true);
-        ScreenKit.Figures(this, _hitIn, 960 + 18, 112, 124, colour, HorizontalAlignment.Center);
+        DrawArc(clock, 15 * beat, 0, Mathf.Tau, 40, colour, 4, true);
+        DrawLine(clock, clock + new Vector2(0, -9), colour, 4, true);
+        DrawLine(clock, clock + new Vector2(7, 0), colour, 4, true);
+        ScreenKit.Figures(this, _hitIn, 960 + 14, 80, 88, colour, HorizontalAlignment.Center);
     }
 
     private void DrawScore()
@@ -150,7 +157,7 @@ public partial class HudView
             return;
         }
 
-        const float max = 560;
+        const float max = 520;
         float right = ScreenKit.Width - ScreenKit.Edge - 16;
         float width = Mathf.Min(ScreenKit.Measure(ScreenKit.Bold, hint, ScreenKit.Body), max);
         DrawRect(new Rect2(right - width - 24, y - 17, 5, 34), ScreenKit.Fade(Palette.Gold, alpha));
@@ -191,29 +198,25 @@ public partial class HudView
         float t = Motion.At(_time - _resolveAt, 0, 0.45);
         float alpha = Motion.Out(t);
         var colour = ScreenKit.Fade(_roundWon ? Palette.Mint : Palette.SignalRed, alpha);
-        var ink = ScreenKit.Fade(Palette.Navy, 0.9f * alpha);
-        var clear = ScreenKit.Fade(Palette.Navy, 0);
-        ScreenKit.Bands(this, 240, 360, clear, ink);
-        ScreenKit.Bands(this, 360, 640, ink, ink);
-        ScreenKit.Bands(this, 640, 760, ink, clear);
+        ScreenKit.Glow(this, new Vector2(960, 190), new Vector2(1500, 520), ScreenKit.Fade(Palette.Navy, 0.85f * alpha));
 
-        int size = Motion.Reduced ? 250 : (int)(250 * (1.18f - (0.18f * Motion.Land(t))));
+        int size = Motion.Reduced ? 180 : (int)(180 * (1.18f - (0.18f * Motion.Land(t))));
         float width = ScreenKit.Measure(ScreenKit.Heavy, _roundResult, size);
-        float left = 960 - ((width + 190) / 2);
-        var mark = new Vector2(left + 70, 462);
-        DrawArc(mark, 72, 0, Mathf.Tau, 48, colour, 10, true);
+        float left = 960 - ((width + 150) / 2);
+        var mark = new Vector2(left + 54, 170);
+        DrawArc(mark, 54, 0, Mathf.Tau, 48, colour, 10, true);
         // Shape first: a tick or a cross, so the colour is never the only message.
         if (_roundWon)
         {
-            Icons.Check(this, mark, 38, colour);
+            Icons.Check(this, mark, 28, colour);
         }
         else
         {
-            DrawLine(mark + new Vector2(-30, -30), mark + new Vector2(30, 30), colour, 14, true);
-            DrawLine(mark + new Vector2(-30, 30), mark + new Vector2(30, -30), colour, 14, true);
+            DrawLine(mark + new Vector2(-22, -22), mark + new Vector2(22, 22), colour, 14, true);
+            DrawLine(mark + new Vector2(-22, 22), mark + new Vector2(22, -22), colour, 14, true);
         }
 
-        ScreenKit.Text(this, _roundResult, left + 190, 462, size, colour, 1500, ScreenKit.Heavy, HorizontalAlignment.Left);
-        ScreenKit.Text(this, _roundScore, 960, 628, 56, ScreenKit.Fade(Palette.Gold, alpha));
+        ScreenKit.Text(this, _roundResult, left + 150, 170, size, colour, 1500, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Text(this, _roundScore, 960, 300, 56, ScreenKit.Fade(Palette.Gold, alpha));
     }
 }

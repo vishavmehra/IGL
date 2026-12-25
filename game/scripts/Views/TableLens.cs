@@ -13,7 +13,8 @@ public sealed partial class TableLens : TextureRect
         shader_type canvas_item;
         void fragment() {
             float r = length((UV - 0.5) * 2.0);
-            COLOR.a *= 1.0 - smoothstep(0.62, 1.0, r);
+            COLOR.rgb *= mix(1.0, 0.4, smoothstep(0.3, 0.85, r));
+            COLOR.a *= 1.0 - smoothstep(0.55, 0.98, r);
         }
         """;
 

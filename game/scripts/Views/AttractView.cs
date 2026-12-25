@@ -13,8 +13,11 @@ namespace IGL.Game.Views;
 public sealed partial class AttractView : ScreenView
 {
     private const double CaptionSeconds = 2.5;
-    private const float SidePixels = 540;
-    private const float FocalPixels = 2338.8f; // the stage camera's, 26 degrees high on 1080
+    private const float SidePixels = 390;
+    private const float WideFov = 36; // the whole table fits beside the title
+    private const float MatchFov = 26; // the stage's own
+    private const float LiftPixels = 70; // the leaderboard line runs under the table
+    private const float FocalPixels = 1662; // 540 / tan(WideFov / 2)
 
     // Set by the export (project setting); empty in a dev run without it.
     private readonly string _version = ProjectSettings.GetSetting("application/config/version", "").AsString();
@@ -65,18 +68,18 @@ public sealed partial class AttractView : ScreenView
     {
         const float x = ScreenKit.Margin;
         ScreenKit.Over(this, "IGL", x - 8, 244, 440, Palette.CloudWhite, font: ScreenKit.Heavy);
-        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 480, ScreenKit.Title, Palette.Dim, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 2, 486, 128, Palette.Gold, font: ScreenKit.Heavy);
 
         // The second focus and the only action: the button and its words, two big lines.
         string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
         float left = x;
         if (keyboard)
         {
-            left += Glyphs.Cap(this, "Space", left, 810, 56) + 44;
+            left += Glyphs.Cap(this, "Space", left, 750, 56) + 44;
         }
         else
         {
-            Icons.TalkButton(this, new Vector2(left + 80, 810), 74, Shown);
+            Icons.TalkButton(this, new Vector2(left + 80, 750), 74, Shown);
             left += 220;
         }
 
@@ -85,28 +88,28 @@ public sealed partial class AttractView : ScreenView
         int size = ScreenKit.FitSize(ScreenKit.Heavy, first, 144, 1180 - left);
         if (cut > 0)
         {
-            ScreenKit.Over(this, first, left, 750, size, Palette.CloudWhite, font: ScreenKit.Heavy);
-            ScreenKit.Over(this, prompt[(cut + 1)..], left, 750 + size, size, Palette.Gold, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, first, left, 690, size, Palette.CloudWhite, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, prompt[(cut + 1)..], left, 690 + size, size, Palette.Gold, font: ScreenKit.Heavy);
         }
         else
         {
-            ScreenKit.Over(this, first, left, 810, size, Palette.Gold, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, first, left, 750, size, Palette.Gold, font: ScreenKit.Heavy);
         }
 
         // A commander shout takes over the line under the action.
         if (_caption is not null && Shown < _captionUntil)
         {
-            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 1014, ScreenKit.Label, Palette.SkyBlue, 900);
+            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 596, ScreenKit.Label, Palette.SkyBlue, 700);
         }
 
         PaintGlimpse(host);
         if (_version.Length > 0)
         {
-            ScreenKit.Over(this, _version, ScreenKit.Width - x, 1036, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+            ScreenKit.Over(this, _version, ScreenKit.Width - x, 40, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
         }
     }
 
-    // The table stands to the right of the title: the camera is slid sideways, not turned.
+    // The table stands to the right of the title: the camera is widened and slid sideways, not turned.
     public override void _Process(double delta)
     {
         base._Process(delta);
@@ -117,10 +120,13 @@ public sealed partial class AttractView : ScreenView
 
         bool aside = Visible && View?.Phase == Phase.Attract;
         float wanted = aside ? -SidePixels * camera.GlobalPosition.Length() / FocalPixels : 0;
-        camera.HOffset = Motion.Reduced ? wanted : Mathf.Lerp(camera.HOffset, wanted, 1 - Mathf.Exp(-4 * (float)delta));
+        float weight = Motion.Reduced ? 1 : 1 - Mathf.Exp(-4 * (float)delta);
+        camera.Fov = Mathf.Lerp(camera.Fov, aside ? WideFov : MatchFov, weight);
+        camera.HOffset = Mathf.Lerp(camera.HOffset, wanted, weight);
+        camera.VOffset = Mathf.Lerp(camera.VOffset, aside ? -LiftPixels * camera.GlobalPosition.Length() / FocalPixels : 0, weight);
     }
 
-    // The score to beat, standing on the right: the best huge, the next two quiet under it.
+    // The score to beat, as one line along the bottom right: nothing lies over the table or the tower.
     private void PaintGlimpse(IGameHost host)
     {
         var top = LeaderboardModel.Top(host.Board, false, host.Config);
@@ -129,21 +135,21 @@ public sealed partial class AttractView : ScreenView
             return;
         }
 
-        const float right = ScreenKit.Width - ScreenKit.Margin;
-        const float left = 1310;
-        ScreenKit.Glow(this, new Vector2(1700, 200), new Vector2(1200, 700), ScreenKit.Fade(Palette.Navy, 0.8f));
+        float right = ScreenKit.Width - ScreenKit.Margin;
+        for (int i = Math.Min(top.Count, 3) - 1; i > 0; i--)
+        {
+            string entry = top[i].Initials + "  " + Number(top[i].Score);
+            ScreenKit.Over(this, entry, right, 1016, 48, Palette.CloudWhite, 320, ScreenKit.Heavy, HorizontalAlignment.Right);
+            right -= ScreenKit.Measure(ScreenKit.Heavy, entry, 48) + 14;
+            string place = (i + 1).ToString(CultureInfo.InvariantCulture);
+            ScreenKit.Over(this, place, right, 1018, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+            right -= ScreenKit.Measure(ScreenKit.Bold, place, ScreenKit.Small) + 48;
+        }
+
         string best = Strings.Format(Strings.UiAttractBest,
             ("score", Number(top[0].Score)), ("initials", top[0].Initials));
-        ScreenKit.Over(this, Strings.Get(Strings.UiBoardTitle), left, 96, ScreenKit.Small, Palette.Dim, right - left);
-        ScreenKit.Over(this, best, left, 166, 72, Palette.Gold, right - left, ScreenKit.Heavy);
-        for (int i = 1; i < Math.Min(top.Count, 3); i++)
-        {
-            float y = 186 + (i * 76);
-            DrawRect(new Rect2(left, y - 40, right - left, 2), ScreenKit.Fade(Palette.CloudWhite, 0.16f));
-            ScreenKit.Over(this, (i + 1).ToString(CultureInfo.InvariantCulture), left, y, 40, Palette.Dim, 40, ScreenKit.Heavy);
-            ScreenKit.Over(this, top[i].Initials, left + 56, y, 56, Palette.CloudWhite, 240, ScreenKit.Heavy);
-            ScreenKit.Over(this, Number(top[i].Score), right, y, 56, Palette.CloudWhite, 200, ScreenKit.Heavy, HorizontalAlignment.Right);
-        }
+        ScreenKit.Over(this, best, right, 1016, 56, Palette.Gold, 620, ScreenKit.Heavy, HorizontalAlignment.Right);
+        ScreenKit.Over(this, Strings.Get(Strings.UiBoardTitle), ScreenKit.Width - ScreenKit.Margin, 960, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
     }
 
     private static string Number(int score) => Math.Max(0, score).ToString("N0", CultureInfo.InvariantCulture);

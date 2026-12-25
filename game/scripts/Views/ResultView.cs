@@ -61,7 +61,7 @@ public sealed partial class ResultView : ScreenView
 
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this, 0.85f);
+        ScreenKit.Backdrop(this, 0.65f);
         if (view.Result is not { } result)
         {
             return;
@@ -80,7 +80,8 @@ public sealed partial class ResultView : ScreenView
         ScreenKit.Figures(this, score, x, 320, (int)(size * punch), Palette.Gold);
 
         PaintReward(result);
-        DrawRect(new Rect2(x, 884, ScreenKit.Width - (2 * x), 2), ScreenKit.Fade(Palette.CloudWhite, 0.2f));
+        DrawRect(new Rect2(x, 860, ScreenKit.Width - (2 * x), 2), ScreenKit.Fade(Palette.CloudWhite, 0.2f));
+        PaintLabels();
         PaintRounds(host.Config.RoundCount);
         PaintWhy(view);
         PaintBest(result);
@@ -106,15 +107,15 @@ public sealed partial class ResultView : ScreenView
         }
 
         float alpha = Motion.Out(t);
-        ScreenKit.Over(this, result.Title, x, 630 + Motion.Rise(t, 40), 180, ScreenKit.Fade(Palette.CloudWhite, alpha), 1100, ScreenKit.Heavy);
-        float y = 770;
+        ScreenKit.Over(this, result.Title, x, 600 + Motion.Rise(t, 40), 128, ScreenKit.Fade(Palette.CloudWhite, alpha), 1100, ScreenKit.Heavy);
+        float y = 724;
 
         // The slowest players are not told they beat nobody.
         if (result.FasterThanPct is { } pct && pct >= MinPercentile)
         {
             ScreenKit.Over(this, Strings.Format(Strings.UiResultPercentile, ("pct", pct.ToString(CultureInfo.InvariantCulture))),
-                x, y, 80, ScreenKit.Fade(Palette.Mint, alpha), 1100, ScreenKit.Heavy);
-            y += 66;
+                x, y, 64, ScreenKit.Fade(Palette.Mint, alpha), 1100, ScreenKit.Heavy);
+            y += 70;
         }
 
         string accuracy = Strings.Format(Strings.UiResultAccuracy, ("pct", result.AccuracyPct.ToString(CultureInfo.InvariantCulture)));
@@ -122,6 +123,15 @@ public sealed partial class ResultView : ScreenView
             ? Strings.Format(Strings.UiResultFastest, ("ms", ms.ToString(CultureInfo.InvariantCulture))) + "  \u00B7  " + accuracy
             : accuracy;
         ScreenKit.Over(this, stats, x, y, ScreenKit.Label, ScreenKit.Fade(Palette.CloudWhite, alpha), 1100);
+    }
+
+    // The row says what each figure is: a first-time player reads it without knowing the icons.
+    private void PaintLabels()
+    {
+        ScreenKit.Over(this, Strings.Get(Strings.UiResultRounds), Column, 904, ScreenKit.Small, Palette.Dim);
+        ScreenKit.Over(this, Strings.Get(Strings.UiResultCalls), 420, 904, ScreenKit.Small, Palette.Dim, 200);
+        ScreenKit.Over(this, Strings.Get(Strings.UiResultOrders), 650, 904, ScreenKit.Small, Palette.Dim, 200);
+        ScreenKit.Over(this, Strings.Get(Strings.UiResultRoundWins), 880, 904, ScreenKit.Small, Palette.Dim, 250);
     }
 
     // One mark per round: a tick if it was won, a cross if it was lost.
@@ -182,7 +192,7 @@ public sealed partial class ResultView : ScreenView
         }
 
         const float x = 1180;
-        ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), x, 914, ScreenKit.Small, Palette.Dim);
+        ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), x, 904, ScreenKit.Small, Palette.Dim);
         string words = CallText.Phrase(call);
         ScreenKit.Over(this, words, x, 978, 72, Palette.CloudWhite, 420, ScreenKit.Heavy);
         float after = x + Mathf.Min(ScreenKit.Measure(ScreenKit.Heavy, words, 72), 420) + 44;

@@ -153,7 +153,7 @@ public static class ScreenKit
     /// THE ONE BACKGROUND HOOK of the full screens. The 3D Sky Table is the background; this only
     /// darkens the side the words are read from.
     /// </summary>
-    public static void Backdrop(CanvasItem canvas, float veil = 0.7f) =>
+    public static void Backdrop(CanvasItem canvas, float veil = 0.55f) =>
         canvas.DrawPolygon(
             new[] { Vector2.Zero, new Vector2(1250, 0), new Vector2(1250, Height), new Vector2(0, Height) },
             new[] { Fade(Palette.Navy, veil), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0), Fade(Palette.Navy, veil) });
