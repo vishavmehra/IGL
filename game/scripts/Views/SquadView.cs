@@ -164,7 +164,7 @@ public partial class SquadView : Node2D, IGameView
             {
                 for (var b = a + 1; b < Bots; b++)
                 {
-                    if (_group[a] != a || _group[b] != b || !NameLine(a).Intersects(NameLine(b)))
+                    if (_group[a] != a || _group[b] != b || !Collide(a, b))
                     {
                         continue;
                     }
@@ -212,6 +212,21 @@ public partial class SquadView : Node2D, IGameView
                 x += MapDraw.Width(_names[next], NameSize) + NameGap;
             }
         }
+    }
+
+    /// <summary>Whether the two groups' lines cross, or either line covers a marker of the other group.</summary>
+    private bool Collide(int a, int b)
+    {
+        var first = NameLine(a);
+        var second = NameLine(b);
+        var hit = first.Intersects(second);
+        for (var i = 0; i < Bots; i++)
+        {
+            var marker = new Rect2(_shown[i] - new Vector2(18f, 18f), new Vector2(36f, 36f));
+            hit |= (_group[i] == a && second.Intersects(marker)) || (_group[i] == b && first.Intersects(marker));
+        }
+
+        return hit;
     }
 
     /// <summary>Where the call-signs of one group go: centred on its bots, below the lowest of them.</summary>

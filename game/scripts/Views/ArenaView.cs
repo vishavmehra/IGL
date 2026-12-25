@@ -116,8 +116,8 @@ public partial class ArenaView : Node2D, IGameView
     {
         Vector2[] rim =
         {
-            spawn + new Vector2(-150, -44), spawn + new Vector2(150, -44), spawn + new Vector2(205, 16),
-            spawn + new Vector2(150, 76), spawn + new Vector2(-150, 76), spawn + new Vector2(-205, 16),
+            spawn + new Vector2(-140, -44), spawn + new Vector2(140, -44), spawn + new Vector2(185, 16),
+            spawn + new Vector2(140, 76), spawn + new Vector2(-140, 76), spawn + new Vector2(-185, 16),
         };
         DrawColoredPolygon(rim, Palette.ZoneOutline.Darkened(0.3f));
         var edge = new Color(Palette.SkyBlue, 0.85f);

@@ -225,9 +225,16 @@ public partial class HudView
 
     private void DrawHints()
     {
-        // The key list owns the bottom right in keyboard mode, so hints move above the fallback spot.
-        DrawHint(_keyboard ? 940 : 1030, _hintFirst);
-        DrawHint(_keyboard ? 882 : 968, _hintSecond);
+        if (_keyboard)
+        {
+            // The key list owns the bottom right, and only one line fits between the heard panel
+            // and the bots on the fallback spot, so the newest hint takes it.
+            DrawHint(890, _hintFirst);
+            return;
+        }
+
+        DrawHint(1030, _hintFirst);
+        DrawHint(968, _hintSecond);
     }
 
     private void DrawHint(float baseline, string hint)

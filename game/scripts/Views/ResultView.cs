@@ -111,7 +111,7 @@ public sealed partial class ResultView : ScreenView
 
     private void PaintStats(ResultSummary result)
     {
-        float y = 680;
+        float y = 695;
         if (result.FastestMs is { } ms)
         {
             Stat(Strings.Format(Strings.UiResultFastest, ("ms", ms.ToString(CultureInfo.InvariantCulture))), y, 52);
