@@ -1,0 +1,133 @@
+"""Checks for the added effects and the music loops. They measure; they cannot listen."""
+import cmath
+import contextlib
+import io
+import math
+import sys
+import tempfile
+import unittest
+import wave
+from array import array
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import gen_sfx
+
+# Upper limits in seconds.
+MAX_EXTRA = {"s09_start_confirm": 0.2, "s10_hit_tick": 0.1}
+# name: (seconds, RMS low, RMS high), both in dBFS.
+LOOPS = {"s07_ambient_pad": (30.0, -25.0, -23.0), "s11_tension_layer": (15.0, -28.0, -25.0)}
+
+
+def read(path, rate):
+    with wave.open(str(path), "rb") as w:
+        assert (w.getnchannels(), w.getsampwidth(), w.getframerate()) == (1, 2, rate), path
+        pcm = array("h", w.readframes(w.getnframes()))
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    return pcm
+
+
+def db(value):
+    return 20 * math.log10(max(value, 1e-9) / 32767)
+
+
+def rms(samples):
+    return math.sqrt(sum(v * v for v in samples) / len(samples))
+
+
+def fft(values):
+    n = len(values)
+    if n == 1:
+        return values
+    even, odd = fft(values[0::2]), fft(values[1::2])
+    turned = [cmath.exp(-2j * math.pi * k / n) * odd[k] for k in range(n // 2)]
+    return [e + t for e, t in zip(even, turned)] + [e - t for e, t in zip(even, turned)]
+
+
+def high_share(samples, rate, above):
+    """Share of the energy above a frequency, under a Hann window."""
+    n = len(samples)
+    spectrum = fft([v * (0.5 - 0.5 * math.cos(2 * math.pi * i / n)) for i, v in enumerate(samples)])
+    power = [abs(x) ** 2 for x in spectrum[:n // 2]]
+    return sum(power[math.ceil(above * n / rate):]) / max(sum(power), 1e-9)
+
+
+class ExtraSfxTests(unittest.TestCase):
+    def test_committed_wavs(self):
+        self.assertEqual(set(gen_sfx.EXTRA_SFX), set(MAX_EXTRA))
+        for name, limit in MAX_EXTRA.items():
+            with self.subTest(name):
+                pcm = read(gen_sfx.OUT / f"{name}.wav", gen_sfx.RATE)
+                self.assertTrue(0 < len(pcm) / gen_sfx.RATE < limit)
+                peak = max(map(abs, pcm))
+                self.assertTrue(29000 < peak <= round(gen_sfx.PEAK * 32767), peak)
+                self.assertLess(max(abs(pcm[0]), abs(pcm[-1])), 100)
+
+
+class MusicTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.loops = {name: read(gen_sfx.MUSIC_OUT / f"{name}.wav", gen_sfx.MUSIC_RATE) for name in LOOPS}
+
+    def test_names_lengths_and_levels(self):
+        self.assertEqual(set(gen_sfx.MUSIC), set(LOOPS))
+        for name, (seconds, low, high) in LOOPS.items():
+            with self.subTest(name):
+                pcm = self.loops[name]
+                self.assertEqual(len(pcm), round(seconds * gen_sfx.MUSIC_RATE))
+                self.assertLessEqual(max(map(abs, pcm)), round(gen_sfx.MUSIC_PEAK * 32767))
+                self.assertTrue(low <= db(rms(pcm)) <= high, db(rms(pcm)))
+
+    def test_layers_stay_in_step(self):
+        self.assertEqual(len(self.loops["s07_ambient_pad"]) % len(self.loops["s11_tension_layer"]), 0)
+
+    def test_loop_point_does_not_jump(self):
+        for name, pcm in self.loops.items():
+            with self.subTest(name):
+                steps = [abs(b - a) for a, b in zip(pcm, pcm[1:])]
+                self.assertLessEqual(abs(pcm[0] - pcm[-1]), max(steps))
+                # The slope carries over too: a kink is a click as much as a step is.
+                bends = max(abs(pcm[i + 1] - 2 * pcm[i] + pcm[i - 1]) for i in range(1, len(pcm) - 1))
+                for i in (-1, 0):
+                    self.assertLessEqual(abs(pcm[i + 1] - 2 * pcm[i] + pcm[i - 1]), bends)
+
+    def test_no_broadband_click_or_gap_at_the_loop_point(self):
+        for name, pcm in self.loops.items():
+            with self.subTest(name):
+                seam = pcm[-1024:] + pcm[:1024]
+                self.assertLess(high_share(seam, gen_sfx.MUSIC_RATE, 4000), 0.001)
+                window = gen_sfx.MUSIC_RATE // 2
+                self.assertGreater(db(rms(pcm[-window:] + pcm[:window])), db(rms(pcm)) - 9)
+
+    def test_energy_stays_low_so_it_sits_under_speech_consonants(self):
+        for name, pcm in self.loops.items():
+            with self.subTest(name):
+                for start in range(0, len(pcm) - 4096, len(pcm) // 12):
+                    self.assertLess(high_share(pcm[start:start + 4096], gen_sfx.MUSIC_RATE, 3000), 0.01)
+
+    def test_download_stays_small(self):
+        files = [*gen_sfx.OUT.glob("*.wav"), *gen_sfx.MUSIC_OUT.glob("*.wav")]
+        self.assertLess(sum(f.stat().st_size for f in files), 6_000_000)
+
+    def test_import_settings_ask_for_an_uncompressed_loop(self):
+        for name in LOOPS:
+            with self.subTest(name):
+                text = (gen_sfx.MUSIC_OUT / f"{name}.wav.import").read_text(encoding="utf-8")
+                self.assertIn("edit/loop_mode=2", text)
+                self.assertIn("compress/mode=0", text)
+
+
+class DeterminismTests(unittest.TestCase):
+    def test_new_files_are_reproduced_byte_for_byte(self):
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            sfx, music = Path(tmp) / "sfx", Path(tmp) / "music"
+            gen_sfx.main(sfx, music)
+            pairs = [(sfx, gen_sfx.OUT, n) for n in MAX_EXTRA] + [(music, gen_sfx.MUSIC_OUT, n) for n in LOOPS]
+            for made, committed, name in pairs:
+                self.assertEqual((made / f"{name}.wav").read_bytes(),
+                                 (committed / f"{name}.wav").read_bytes(), name)
+
+
+if __name__ == "__main__":
+    unittest.main()
