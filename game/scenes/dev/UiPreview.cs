@@ -175,6 +175,7 @@ public sealed partial class UiPreview : Node, IGameHost
         _elapsed = 0;
         _speaking = false;
         _acted = false;
+        _loading = false;
         Input.ActionRelease("ptt");
         Board = c.Full ? _full : _empty;
         VoiceAvailable = c.Voice;
@@ -287,7 +288,7 @@ public sealed partial class UiPreview : Node, IGameHost
             Before: () => Emit(new LeaderboardUpdated(0, 23, 1240))));
         _cases.Add(new("board_empty", State(Phase.LeaderboardShow, 3), 1.2, Full: false));
         _cases.Add(new("staff", State(Phase.Attract), 1.2, Before: _staff.ToggleStaffScreen, After: null, Voice: false));
-        _cases.Add(new("attract_loading", State(Phase.Attract), 1.2, Before: () => _loading = true, After: () => _loading = false));
+        _cases.Add(new("attract_loading", State(Phase.Attract), 1.2, Before: () => _loading = true));
         _cases.Add(new("staff_slow", State(Phase.Attract), 1.2, Before: () =>
         {
             _staff.VoiceReason = () => Strings.Get(Strings.StaffSpeechSlow);
