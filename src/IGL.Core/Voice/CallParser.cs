@@ -28,7 +28,8 @@ public static class CallParser
         // Order words are blanked rather than removed, so their neighbours never join into a zone.
         var words = Synonyms.Tokenise(text).ToArray<string?>();
         var order = TakeOrders(words);
-        var zone = FindZone(words, 2) ?? FindZone(words, 1);
+        // A lone letter comes last: "at" is often heard as "a", as in "three a tower".
+        var zone = FindZone(words, 2) ?? FindZone(words, 1, loneLetters: false) ?? FindZone(words, 1);
         if (zone is null && order is null) return unrecognised;
 
         var count = zone is null ? null : FindCount(words);
@@ -56,14 +57,14 @@ public static class CallParser
         return chosen;
     }
 
-    private static ZoneId? FindZone(string?[] words, int length)
+    private static ZoneId? FindZone(string?[] words, int length, bool loneLetters = true)
     {
         for (var i = 0; i + length <= words.Length; i++)
         {
             foreach (var (phrase, zone) in Zones)
             {
                 if (phrase.Length != length || !Matches(words, i, phrase)) continue;
-                if (phrase is ["a"] or ["b"] && !IsBareSiteAllowed(words, i)) continue;
+                if (phrase is ["a"] or ["b"] && !(loneLetters && IsBareSiteAllowed(words, i))) continue;
                 return zone;
             }
         }
