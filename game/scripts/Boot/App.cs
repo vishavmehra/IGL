@@ -27,7 +27,9 @@ public sealed partial class App : Control
         GetTree().AutoAcceptQuit = false;
         RenderingServer.SetDefaultClearColor(Palette.Navy);
         var settings = Settings.Load();
-        var config = new Balance();
+        var config = settings.VadMarginOverrideDb is { } margin
+            ? new Balance { VadMarginDb = margin, VadLoudMarginDb = margin }
+            : new Balance();
         var day = new SystemDayProvider();
         var board = "leaderboard.json";
         var realVoice = true;
@@ -38,8 +40,8 @@ public sealed partial class App : Control
         if (dev is not null)
         {
             board = dev.Board;
-            realVoice = dev.Mic;
-            fakeVoice = dev.Voice && !dev.Mic;
+            realVoice = dev.Mic || dev.Wav.Length > 0;
+            fakeVoice = dev.Voice && !realVoice;
             logSessions = false;
             Settings.ReadOnly = true;
             settings = new Settings(false, false);
@@ -51,7 +53,12 @@ public sealed partial class App : Control
 #if DEBUG
         seed = DevOptions.Seed() ?? seed;   // --seed=<n> replays a session's rounds
 #endif
-        var speech = CreateSpeech(config, settings, realVoice, fakeVoice);
+        IAudioInput? input = null;
+#if DEBUG
+        var wav = dev is { Wav.Length: > 0 } ? new WavFeed(dev.Wav) : null;
+        input = wav;
+#endif
+        var speech = CreateSpeech(config, settings, realVoice, fakeVoice, input);
         var store = new JsonLeaderboardStore(
             ProjectSettings.GlobalizePath("user://" + board), day, config);
         var engine = new SessionEngine(
@@ -99,6 +106,7 @@ public sealed partial class App : Control
         {
             var auto = new AutoPlayer();
             auto.Setup(dev);
+            auto.UseVoice(speech as VoiceSpeechSource, wav);
             AddChild(auto);
             host.AddView(auto);
         }
@@ -118,12 +126,12 @@ public sealed partial class App : Control
     }
 
     // The real source goes into the tree at once: it opens the microphone there and then runs itself.
-    private ISpeechSource CreateSpeech(Balance config, Settings settings, bool real, bool fake)
+    private ISpeechSource CreateSpeech(Balance config, Settings settings, bool real, bool fake, IAudioInput? input)
     {
         if (real)
         {
             var source = new VoiceSpeechSource();
-            source.Setup(config, settings.MicDevice);
+            source.Setup(config, settings.MicDevice, input);
             AddChild(source);
             return source;
         }

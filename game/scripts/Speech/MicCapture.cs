@@ -6,7 +6,7 @@ using IGL.Game.Speech.Signal;
 namespace IGL.Game.Speech;
 
 /// <summary>The microphone as mono samples at the device rate. Its bus is muted: we never play it live.</summary>
-public sealed partial class MicCapture : Node
+public sealed partial class MicCapture : Node, IAudioInput
 {
     private const string BusName = "MicBus";
     private const string DefaultDevice = "Default";

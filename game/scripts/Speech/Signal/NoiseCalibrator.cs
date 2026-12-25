@@ -61,7 +61,7 @@ public sealed class NoiseCalibrator
             }
 
             _filled = 0;
-            _levels[_count++] = FrameDb(_frame);
+            _levels[_count++] = Levels.Db(_frame);
             if (_count == _levels.Length)
             {
                 Finish();
@@ -80,18 +80,5 @@ public sealed class NoiseCalibrator
         double median = _levels.Length % 2 == 1 ? _levels[mid] : (_levels[mid - 1] + _levels[mid]) / 2;
         FloorDb = Math.Max(median, MinFloorDb);
         Running = false;
-    }
-
-    // Same formula as Levels.Db (voice-pipeline.md 4).
-    private static double FrameDb(ReadOnlySpan<short> pcm)
-    {
-        double sum = 0;
-        foreach (short s in pcm)
-        {
-            double x = s / 32768.0;
-            sum += x * x;
-        }
-
-        return 10 * Math.Log10(sum / pcm.Length + 1e-10);
     }
 }

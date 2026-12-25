@@ -67,6 +67,7 @@ public sealed partial class AutoPlayer : Node, IGameView
 
     public void OnEvent(GameEvent e)
     {
+        HearVoice(e);
         switch (e)
         {
             case RevealShown r:
@@ -112,6 +113,8 @@ public sealed partial class AutoPlayer : Node, IGameView
     public void Refresh(SessionView view)
     {
         _view = view;
+        SpeakNext(view);
+        CheckReplay(view);
         _clock += Step;
         _inPhase += Step;
         _log.Watch(view.Phase, Step);
@@ -123,7 +126,7 @@ public sealed partial class AutoPlayer : Node, IGameView
 
         var minutes = _options.Minutes;
         var sessions = _options.Sessions > 0 ? _options.Sessions : minutes > 0 ? int.MaxValue : 1;
-        if (!_finished && _options.Auto != "check" && (_log.Sessions >= sessions || (minutes > 0 && _clock >= minutes * 60)))
+        if (!_finished && _options.Auto is not ("check" or "voice") && (_log.Sessions >= sessions || (minutes > 0 && _clock >= minutes * 60)))
         {
             Finish();
         }
@@ -133,12 +136,12 @@ public sealed partial class AutoPlayer : Node, IGameView
             _plan.Dequeue().Do();
         }
 
-        if (_options.Auto == "check")
+        if (_options.Auto is "check" or "voice")
         {
             if (!_checking)
             {
                 _checking = true;
-                _ = RunChecks();
+                _ = _options.Auto == "check" ? RunChecks() : RunVoiceChecks();
             }
         }
         else if (!_finished)
@@ -335,7 +338,7 @@ public sealed partial class AutoPlayer : Node, IGameView
             return;
         }
 
-        if (!_options.Voice)
+        if (!_options.Voice || _view.KeyboardMode)
         {
             _keys.Tap(Key.Key1 + (int)zone, shift: count == 2, ctrl: count >= 3);
             return;
@@ -352,7 +355,7 @@ public sealed partial class AutoPlayer : Node, IGameView
             return;
         }
 
-        if (!_options.Voice)
+        if (!_options.Voice || _view.KeyboardMode)
         {
             Key[] keys = { Key.Q, Key.W, Key.E, Key.R, Key.T };
             _keys.Tap(keys[(int)order]);
@@ -364,6 +367,12 @@ public sealed partial class AutoPlayer : Node, IGameView
 
     private void Say(string text)
     {
+        if (_feed is not null)
+        {
+            _toSay.Enqueue(text);   // one clip at a time, as one mouth does
+            return;
+        }
+
         _keys.Tap(Key.Space, ticks: 8);
         After(0.05, () =>
         {

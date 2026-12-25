@@ -27,6 +27,9 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
     /// <summary>Set by developer runs, which press staff keys and must not change the booth's choices.</summary>
     public static bool ReadOnly { get; set; }
 
+    /// <summary>Staff override for very loud halls: how far above the room a voice must be.</summary>
+    public double? VadMarginOverrideDb { get; init; }
+
     public static Settings Load(string path = DefaultPath)
     {
         bool booth = !OS.HasFeature("editor");   // VERIFY IN GODOT EXPORT: absent in exported builds
@@ -56,6 +59,7 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
             BoardScreen = screen.VariantType == Variant.Type.Int ? screen.AsInt32() : -1,
             ReducedMotion = Flag(file, "display", "reduced_motion", false),
             GameScreen = game.VariantType == Variant.Type.Int ? game.AsInt32() : -1,
+            VadMarginOverrideDb = Margin(file.GetValue("voice", "vad_margin_override_db", "")),
         };
     }
 
@@ -138,6 +142,12 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
         GD.PushWarning($"{path} is broken; using defaults.");
         return null;
     }
+
+    // Anything outside a plausible gap would leave the booth deaf or always "speaking": ignore it.
+    private static double? Margin(Variant value) =>
+        value.VariantType is Variant.Type.Int or Variant.Type.Float && value.AsDouble() is >= 3 and <= 40
+            ? value.AsDouble()
+            : null;
 
     private static bool Flag(ConfigFile file, string section, string key, bool fallback)
     {

@@ -29,6 +29,8 @@ public class FastPathTests
     [InlineData("hold mid")]
     [InlineData("rotate b two")]
     [InlineData("enemies hold")]
+    [InlineData("[unk] wait")]
+    [InlineData("hold [unk]")]
     public void Anything_else_waits_for_the_final(string text)
     {
         var path = new FastPath(0.15);
