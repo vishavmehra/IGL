@@ -47,6 +47,11 @@ public partial class HudView
             DrawHints();
             DrawVoice();
         }
+        else if (_heardLeft > 0 && _heardAt >= _resolveAt)
+        {
+            DrawTooLate();
+        }
+
         if (_intro)
         {
             DrawRoundTitle();

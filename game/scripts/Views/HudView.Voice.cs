@@ -127,6 +127,17 @@ public partial class HudView
         }
     }
 
+    // Spoken after the hit: shown so the player knows the mic worked, but small, dim and with no tick,
+    // above the round result and never in its place.
+    private void DrawTooLate()
+    {
+        int size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 48, 540);
+        float width = ScreenKit.Measure(ScreenKit.Heavy, _heard, size) + 72;
+        var strip = new Rect2(ScreenKit.Width - ScreenKit.Edge - width, 820, width, 76);
+        ScreenKit.Surface(this, strip, 0.9f, 38);
+        ScreenKit.Over(this, _heard, strip.Position.X + 36, strip.GetCenter().Y, size, Palette.Dim, font: ScreenKit.Heavy);
+    }
+
     // In the replay: a lit microphone says "this is your voice"; the bars move while it is heard.
     private void DrawOwnVoice()
     {

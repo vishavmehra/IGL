@@ -326,6 +326,13 @@ public sealed partial class UiPreview : Node, IGameHost
                 Before: () => Emit(new FightResolved(0, site, true, 0.6, 6))));
         }
 
+        foreach (var (name, won, text) in new[] { ("late_won", true, "two b main"), ("late_lost", false, "") })
+        {
+            _cases.Add(new(name, State(Phase.RoundResolve, score: sheet, round: 1, orders: true), 1.8,
+                Before: () => Emit(new RoundEnded(0, 0, won, 1014)),
+                After: () => Heard(text, null, text.Length == 0)));
+        }
+
         _cases.Add(new("replay_voice", State(Phase.RoundLive, hit: 6.1), 1.2, After: () =>
         {
             foreach (var hud in _views.OfType<HudView>())
