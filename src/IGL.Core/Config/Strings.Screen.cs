@@ -43,6 +43,8 @@ public static partial class Strings
     public const string HintCounts = "HINT_COUNTS";
     public const string HintFake = "HINT_FAKE";
 
+    public const string UiAttractPromptKeys = "UI_ATTRACT_PROMPT_KEYS";
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -84,6 +86,7 @@ public static partial class Strings
             [HintGiveOrder] = "Tell them where to go: \"ROTATE A\"",
             [HintCounts] = "Say how many: \"TWO B MAIN\"",
             [HintFake] = "Blue = your team. Don't call them!",
+            [UiAttractPromptKeys] = "PRESS SPACE TO START",
         })
         {
             table.Add(id, text);
