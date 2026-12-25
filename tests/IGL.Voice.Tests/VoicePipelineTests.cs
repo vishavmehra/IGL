@@ -226,7 +226,7 @@ public class VoicePipelineTests
         rig.Press();
         rig.Speak(0.3);
         rig.Worker.Partial(1, "rotate b");
-        rig.Speak(0.1);
+        rig.Speak(0.25);
         Assert.Empty(rig.Phrases);
         rig.Speak(0.1); // the worker sent the partial only once
         var early = Assert.Single(rig.Phrases);
@@ -255,7 +255,7 @@ public class VoicePipelineTests
         rig.Press();
         rig.Speak(0.3);
         rig.Worker.Partial(1, "rotate b");
-        rig.Speak(0.3);
+        rig.Speak(0.4);
         rig.Release();
         rig.Quiet(0.3);
         rig.Worker.Final(1, final, 0.6f);
