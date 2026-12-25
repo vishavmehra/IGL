@@ -76,6 +76,12 @@ public static partial class Strings
         _ => id,
     };
 
+    public const string UiInitialsHelpSave = "UI_INITIALS_HELP_SAVE";
+
+    public const string UiInitialsHelpSaveKeys = "UI_INITIALS_HELP_SAVE_KEYS";
+
+    public const string UiInitialsHelpWait = "UI_INITIALS_HELP_WAIT";
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -107,7 +113,7 @@ public static partial class Strings
             [UiResultPercentile] = "Faster than {pct}% of today's players",
             [UiReplayTitle] = "YOUR BEST CALL",
             [UiInitialsPrompt] = "ENTER YOUR INITIALS",
-            [UiInitialsHelp] = "Up/Down to change · Button for next · Wait to skip",
+            [UiInitialsHelp] = "Type, or Up/Down · Left/Right to move",
             [UiBoardTitle] = "TODAY'S TOP IGLS",
             [UiBoardNow] = "NOW PLAYING — ROUND {n}",
             [UiBoardKeyboard] = "KEYBOARD MODE",
@@ -129,6 +135,9 @@ public static partial class Strings
             [UiKeysCounts] = "Shift = 2 enemies · Ctrl = 3",
             [UiKeysOrders1] = "Q rotate A · W rotate B · E hold",
             [UiKeysOrders2] = "R push mid · T fall back",
+            [UiInitialsHelpSave] = "Button: next · Enter: save · Esc: skip",
+            [UiInitialsHelpSaveKeys] = "Space: next · Enter: save · Esc: skip",
+            [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
         })
         {
             table.Add(id, text);
