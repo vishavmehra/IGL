@@ -84,6 +84,8 @@ public static partial class Strings
 
     public const string UiRoundPoints = "UI_ROUND_POINTS";
 
+    public const string UiMapFallback = "UI_MAP_FALLBACK";
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -141,6 +143,7 @@ public static partial class Strings
             [UiInitialsHelpSaveKeys] = "Space: next · Enter: save · Esc: skip",
             [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
             [UiRoundPoints] = "Points earned: {points}",
+            [UiMapFallback] = "FALL BACK SPOT",
         })
         {
             table.Add(id, text);

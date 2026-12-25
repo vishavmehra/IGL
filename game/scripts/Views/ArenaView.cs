@@ -108,10 +108,26 @@ public partial class ArenaView : Node2D, IGameView
             }
         }
 
-        // Spawn pad.
-        var pad = new Rect2(spawn.X - 180, spawn.Y - 34, 360, 68);
-        DrawRect(pad, new Color(Palette.SkyBlue, 0.12f));
-        DrawRect(pad, new Color(Palette.SkyBlue, 0.6f), false, 3f);
+        DrawFallbackSpot(spawn);
+    }
+
+    // Shaped and named like a place on the map: a plain empty rectangle read as a text field.
+    private void DrawFallbackSpot(Vector2 spawn)
+    {
+        Vector2[] rim =
+        {
+            spawn + new Vector2(-150, -44), spawn + new Vector2(150, -44), spawn + new Vector2(205, 16),
+            spawn + new Vector2(150, 76), spawn + new Vector2(-150, 76), spawn + new Vector2(-205, 16),
+        };
+        DrawColoredPolygon(rim, Palette.ZoneOutline.Darkened(0.3f));
+        var edge = new Color(Palette.SkyBlue, 0.85f);
+        for (var i = 0; i < rim.Length; i++)
+        {
+            DrawDashedLine(rim[i], rim[(i + 1) % rim.Length], edge, 4f, 16f);
+        }
+
+        // Under the bots and their call-signs, which rest around the centre.
+        MapDraw.Centred(this, spawn + new Vector2(0, 54), Strings.Get(Strings.UiMapFallback), 26, Palette.CloudWhite);
     }
 
     private void DrawZone(int index)
