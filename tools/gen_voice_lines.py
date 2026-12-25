@@ -10,6 +10,15 @@ Environment:
   PIPER_EXE                 path to the piper executable (default: "piper" on PATH)
   PIPER_VOICE_<SPEAKER>     voice model (.onnx) for NOVA, ROOK, ECHO, VALE, COMMANDER
 
+Piper is the "piper-tts" package in a local virtual environment; it is never shipped or run by
+the game. Voices used for the committed WAVs (all from huggingface.co/rhasspy/piper-voices):
+
+  NOVA       en_US-kristin-medium  LibriVox recordings, public domain
+  ROOK       en_US-joe-medium      OHF-Voice/voice-datasets, CC0
+  ECHO       en_US-mike-medium     OHF-Voice/voice-datasets, CC0
+  VALE       en_GB-alba-medium     Edinburgh DataShare 10283/3270, CC BY 4.0 (attribute)
+  COMMANDER  en_US-norman-medium   LibriVox recordings, public domain
+
 Voice licences must be recorded in the asset ledger before any WAV is committed.
 """
 import argparse
@@ -30,6 +39,10 @@ MANIFEST = ROOT / "game" / "audio" / "voice" / "voice_manifest.json"
 VOICE_LINES = ROOT / "src" / "IGL.Core" / "Config" / "VoiceLines.cs"
 SAMPLE_RATE = 22050
 MAX_SECONDS = 1.6
+# A line that comes out too long is spoken again slightly faster; the text never changes.
+SPEED_STEPS = (1.0, 0.93, 0.86)
+LEVEL_TOLERANCE_DB = 1.0
+EDGE_LIMIT = 0.02               # a file that starts or ends louder than this clicks on playback
 LENGTH_SCALE = {"Nova": 0.9, "Rook": 1.0, "Echo": 0.95, "Vale": 1.05, "Commander": 0.95}
 # RMS, not LUFS: the standard library has no loudness meter, and on short speech RMS is close enough.
 TARGET_RMS = 10 ** (-18 / 20)
@@ -42,12 +55,10 @@ def voice_var(speaker):
     return f"PIPER_VOICE_{speaker.upper()}"
 
 
-def piper_command(exe, model, out, speaker):
-    # The text goes in on stdin.
-    # VERIFY IN PIPER: -m and -f are in the official CLI docs; text on stdin is documented
-    # there only for the prebuilt binary, not for the pip "piper" command.
-    # VERIFY IN PIPER: --length-scale is from the older Piper script; docs/CLI.md omits it.
-    return [exe, "-m", model, "-f", str(out), "--length-scale", str(LENGTH_SCALE[speaker])]
+def piper_command(exe, model, out, speaker, speed=1.0):
+    # The text goes in on stdin: piper-tts 1.9.2 reads it when no text argument or file is given.
+    return [exe, "-m", model, "-f", str(out), "--length-scale",
+            str(round(LENGTH_SCALE[speaker] * speed, 3))]
 
 
 def read_wav(path):
@@ -164,6 +175,18 @@ def check_wav(path):
     return round(seconds, 2)
 
 
+def check_sound(path):
+    """Raise ValueError if a finished line is off the common level or would click."""
+    samples = read_wav(path)[0]
+    level = 20 * math.log10(max(rms(samples), 1e-9) / TARGET_RMS)
+    if abs(level) > LEVEL_TOLERANCE_DB:
+        raise ValueError(f"level is {level:+.1f} dB from the common loudness")
+    if max(map(abs, samples)) > PEAK_CEILING + 1 / 32767:
+        raise ValueError("peaks above the ceiling")
+    if max(abs(samples[0]), abs(samples[-1])) > EDGE_LIMIT:
+        raise ValueError("starts or ends abruptly (click)")
+
+
 def core_lines(source):
     """id -> (speaker, text) as written in VoiceLines.cs."""
     found = re.findall(r'new\("(\w+)",\s*("\w+"|Commander),\s*VoiceEvent\.\w+,\s*"([^"]*)"\)',
@@ -190,11 +213,25 @@ def check(manifest=None, voice_lines=None):
         try:
             if check_wav(path) != line["durationSec"]:
                 problems.append(f"{line['id']}: durationSec in the manifest does not match the file")
+            check_sound(path)
         except (ValueError, wave.Error, EOFError) as error:
             problems.append(f"{line['id']}: {error}")
     wanted = {line["file"] for line in lines}
     problems += [f"extra file {p.name}" for p in sorted(manifest.parent.glob("*.wav")) if p.name not in wanted]
     return problems
+
+
+def speak(exe, model, line, raw, out):
+    """Synthesise and process one line, a little faster each time it comes out too long."""
+    for speed in SPEED_STEPS:
+        cmd = piper_command(exe, model, raw, line["speaker"], speed)
+        subprocess.run(cmd, input=line["caption"].encode("utf-8"), check=True,
+                       env={**os.environ, "PYTHONUTF8": "1"})
+        process(raw, out, line["speaker"])
+        if len(read_wav(out)[0]) <= MAX_SECONDS * SAMPLE_RATE:
+            if speed != 1.0:
+                print(f"{line['id']}: spoken at length scale x{speed} to fit")
+            return
 
 
 def write_manifest(data, path):
@@ -255,12 +292,9 @@ def main(argv=None):
             raw, out = Path(tmp) / "raw.wav", Path(tmp) / line["file"]
             try:
                 if args.source:
-                    raw = args.source / line["file"]
+                    process(args.source / line["file"], out, line["speaker"])
                 else:
-                    cmd = piper_command(exe, os.environ[voice_var(line["speaker"])], raw, line["speaker"])
-                    subprocess.run(cmd, input=line["caption"].encode("utf-8"), check=True,
-                                   env={**os.environ, "PYTHONUTF8": "1"})
-                process(raw, out, line["speaker"])
+                    speak(exe, os.environ[voice_var(line["speaker"])], line, raw, out)
                 line["durationSec"] = check_wav(out)
                 shutil.move(out, MANIFEST.parent / line["file"])
                 print(f"{line['id']}: {line['durationSec']} s")
