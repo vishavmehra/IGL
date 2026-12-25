@@ -1,11 +1,14 @@
 # Builds a release of IGL into the gitignored export/ folder.
-# Usage: .\tools\export.ps1 [-Platform windows|macos] [-Godot <path to the .NET console exe>]
+# Usage: .\tools\export.ps1 [-Platform windows|macos] [-Godot <path to the .NET console exe>] [-Soak]
+# -Soak makes a DEBUG build with the automatic player in export\soak, for tools\soak.ps1. It is not
+# a release: never zipped, and check_build.ps1 rejects it.
 # The speech model is taken from game\models (tools\fetch_model.ps1). A Windows build is checked by
 # check_build.ps1. A macOS build needs python, and must be signed again on a Mac (see the end).
 # Godot is taken from -Godot, then $env:GODOT, then PATH, then a winget install.
 param(
     [ValidateSet("windows", "macos")][string]$Platform = "windows",
-    [string]$Godot = $env:GODOT
+    [string]$Godot = $env:GODOT,
+    [switch]$Soak
 )
 $ErrorActionPreference = "Stop"
 
@@ -14,6 +17,14 @@ $project = Join-Path $root "game"
 $outDir = Join-Path $root "export\$Platform"
 $preset = @{ windows = "Windows Desktop"; macos = "macOS" }[$Platform]
 $out = Join-Path $outDir @{ windows = "IGL.exe"; macos = "IGL.zip" }[$Platform]
+$mode = "--export-release"
+if ($Soak) {
+    if ($Platform -ne "windows") { throw "-Soak is for Windows only." }
+    $outDir = Join-Path $root "export\soak"
+    $preset = "Windows Soak"
+    $out = Join-Path $outDir "IGL-soak.exe"
+    $mode = "--export-debug"
+}
 
 if (-not $Godot) {
     $found = Get-Command godot-mono, godot -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -170,7 +181,7 @@ catch {
     Write-Warning "Import failed, trying once more: $_"
     Invoke-Godot "Import" "--import"
 }
-Invoke-Godot "Export" "--export-release `"$preset`" `"$out`""
+Invoke-Godot "Export" "$mode `"$preset`" `"$out`""
 
 if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw "Export FAILED, missing or empty: $out" }
 
@@ -180,6 +191,16 @@ if ($Platform -eq "windows") {
         New-Item -ItemType Directory -Force (Join-Path $outDir "models") | Out-Null
         Copy-Item $model (Join-Path $outDir "models") -Recurse -Force
     }
+}
+if ($Soak) {
+    # The soak is meaningless without the automatic player, so prove DEBUG was defined in this export.
+    $dll = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes(
+        (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.dll")))
+    if (-not $dll.Contains("AutoPlayer")) { throw "Export FAILED: the soak build has no automatic player." }
+    "Debug build for tools\soak.ps1. Never release or copy it to a booth." |
+        Set-Content (Join-Path $outDir "SOAK-BUILD-NOT-FOR-RELEASE.txt")
+}
+elseif ($Platform -eq "windows") {
     Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
     Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt")
     & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)
