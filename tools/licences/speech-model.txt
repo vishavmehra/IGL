@@ -1,0 +1,6 @@
+Source: https://alphacephei.com/vosk/models
+Retrieved: 2026-12-26
+
+vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc (from the README inside the model).
+The page above lists this model under the licence "Apache 2.0". The download itself carries no
+licence text; the full Apache License 2.0 is in the vosk-api section of this file.
