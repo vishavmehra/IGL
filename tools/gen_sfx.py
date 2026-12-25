@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Synthesise the game's SFX (standard library only, deterministic).
+"""Synthesise the game's SFX and music (standard library only, deterministic).
 
-Writes 16-bit mono 44.1 kHz WAVs to game/audio/sfx/, each peak-normalised to
--1 dBFS. Relative loudness is set in the game, not baked into the files.
+Writes 16-bit mono WAVs: effects (44.1 kHz) to game/audio/sfx/, each peak-normalised
+to -1 dBFS, and music loops (22.05 kHz) to game/audio/music/, levelled by RMS with a
+peak ceiling. Relative loudness of effects is set in the game, not baked into the files.
 """
 import math
 import random
@@ -14,6 +15,11 @@ from pathlib import Path
 OUT = Path(__file__).resolve().parents[1] / "game" / "audio" / "sfx"
 RATE = 44100
 PEAK = 10 ** (-1 / 20)
+
+MUSIC_OUT = OUT.parent / "music"
+# Pads and pulses have nothing near 11 kHz, so half the rate halves the download.
+MUSIC_RATE = 22050
+MUSIC_PEAK = 10 ** (-6 / 20)
 
 
 def count(seconds):
@@ -114,28 +120,150 @@ SFX = {
 }
 
 
+def start_confirm():
+    # One rising glide, so it cannot be mistaken for the two-step "correct" chime.
+    low = tone(520, 0.12, attack=0.01, end_freq=780)
+    high = tone(1040, 0.12, attack=0.01, end_freq=1560, decay_power=3)
+    return mix((0.0, 1.0, low), (0.0, 0.25, high))
+
+
+def hit_tick():
+    # Pitched and longer than the count-up click: it has to carry over the round music.
+    return tone(990, 0.07, attack=0.002, decay_power=3)
+
+
+# Kept apart from SFX, whose names and limits an older test lists exactly.
+EXTRA_SFX = {
+    "s09_start_confirm": start_confirm,
+    "s10_hit_tick": hit_tick,
+}
+
+
+# Music. A loop is seamless because it is periodic: every oscillator completes a
+# whole number of cycles in the loop, and every envelope wraps round the end.
+
+def looped(freq, seconds):
+    """The nearest frequency with a whole number of cycles in the loop."""
+    return round(freq * seconds) / seconds
+
+
+def add_note(out, start, seconds, freq, gain, attack, decay):
+    """Add a decaying sine, wrapping whatever passes the end back to the start."""
+    first = round(start * MUSIC_RATE)
+    n = round(seconds * MUSIC_RATE)
+    a = max(round(attack * MUSIC_RATE), 1)
+    step = 2 * math.pi * freq / MUSIC_RATE
+    for i in range(n):
+        level = i / a if i < a else math.exp(-(i - a) / (decay * MUSIC_RATE))
+        # The last tenth is faded so the cut-off tail cannot click.
+        level *= min(1.0, (n - 1 - i) / (n / 10))
+        out[(first + i) % len(out)] += gain * level * math.sin(step * i)
+
+
+def ambient_pad(seconds=30.0):
+    """Four open chords that cross-fade into each other, with a few soft bell notes."""
+    chords = ((146.83, 220.00, 329.63, 369.99),   # D
+              (123.47, 185.00, 293.66, 440.00),   # B minor
+              (98.00, 146.83, 246.94, 440.00),    # G
+              (110.00, 164.81, 246.94, 293.66))   # A suspended
+    n = round(seconds * MUSIC_RATE)
+    out = [0.0] * n
+    part = n // len(chords)
+    fade = round(2.5 * MUSIC_RATE)
+    for c, chord in enumerate(chords):
+        voices = []
+        for k, freq in enumerate(chord):
+            base = looped(freq, seconds)
+            # A second oscillator a few cycles per loop away gives the slow movement.
+            voices.append((base, 1.0 / (1 + 0.3 * k)))
+            voices.append((base + (2 + k) / seconds, 0.6 / (1 + 0.3 * k)))
+            voices.append((2 * base, 0.12 / (1 + k)))
+        steps = [(2 * math.pi * f / MUSIC_RATE, g) for f, g in voices]
+        for j in range(part + fade):
+            # Rising and falling halves of neighbouring chords add up to one.
+            if j < fade:
+                level = math.sin(math.pi / 2 * j / fade) ** 2
+            elif j >= part:
+                level = math.cos(math.pi / 2 * (j - part) / fade) ** 2
+            else:
+                level = 1.0
+            i = (c * part - fade // 2 + j) % n
+            v = 0.0
+            for step, gain in steps:
+                v += gain * math.sin(step * i)
+            out[i] += level * v
+    rng = random.Random(12)
+    bells = (587.33, 659.25, 739.99, 880.00, 987.77)
+    for b in range(10):
+        start = 3.0 * b + 1.5 * rng.random()
+        add_note(out, start, 2.5, bells[int(rng.random() * len(bells))], 0.45, 0.02, 0.6)
+    return out
+
+
+def tension_layer(seconds=15.0):
+    """A low pulse on every beat (80 per minute) and a faint off-beat tick, to sit over the pad."""
+    n = round(seconds * MUSIC_RATE)
+    drone = 2 * math.pi * looped(73.42, seconds) / MUSIC_RATE
+    swell = 2 * math.pi * (2 / seconds) / MUSIC_RATE
+    out = [0.18 * (0.6 - 0.4 * math.cos(swell * i)) * math.sin(drone * i) for i in range(n)]
+    beat = 0.75
+    for b in range(round(seconds / beat)):
+        root = 55.00 if b % 8 >= 6 else 73.42
+        add_note(out, b * beat, 0.6, root, 1.0, 0.012, 0.14)
+        add_note(out, b * beat, 0.4, 2 * root, 0.35, 0.012, 0.09)
+        add_note(out, (b + 0.5) * beat, 0.08, 880.00, 0.08, 0.004, 0.015)
+    return out
+
+
+# name: (generator, target RMS in dBFS)
+MUSIC = {
+    "s07_ambient_pad": (ambient_pad, -24.0),
+    "s11_tension_layer": (tension_layer, -26.0),
+}
+
+
 def render(name):
     """Return the sound as peak-normalised 16-bit samples."""
-    samples = SFX[name]()
+    samples = (SFX.get(name) or EXTRA_SFX[name])()
     scale = PEAK * 32767 / max(abs(v) for v in samples)
     return array("h", (round(v * scale) for v in samples))
 
 
-def main(out_dir=OUT):
+def render_music(name):
+    """Return a loop at its target RMS, turned down if that would pass the peak ceiling."""
+    make, target = MUSIC[name]
+    samples = make()
+    rms = math.sqrt(sum(v * v for v in samples) / len(samples))
+    scale = 32767 * min(10 ** (target / 20) / rms, MUSIC_PEAK / max(abs(v) for v in samples))
+    return array("h", (round(v * scale) for v in samples))
+
+
+def write(path, pcm, rate):
+    peak = 20 * math.log10(max(map(abs, pcm)) / 32767)
+    rms = 10 * math.log10(sum(v * v for v in pcm) / len(pcm) / 32767 ** 2)
+    print(f"{path.name}: {len(pcm) / rate:.3f} s, peak {peak:.2f} dBFS, RMS {rms:.1f} dBFS, "
+          f"first {pcm[0]}, last {pcm[-1]}")
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(pcm.tobytes())
+
+
+def main(out_dir=OUT, music_dir=None):
+    # Music is written only for the real tree or when a folder is named, so that a
+    # caller redirecting the effects never drops files beside its folder.
+    if music_dir is None and out_dir == OUT:
+        music_dir = MUSIC_OUT
     out_dir.mkdir(parents=True, exist_ok=True)
-    for name in SFX:
-        pcm = render(name)
-        peak = 20 * math.log10(max(map(abs, pcm)) / 32767)
-        rms = 10 * math.log10(sum(v * v for v in pcm) / len(pcm) / 32767 ** 2)
-        print(f"{name}.wav: {len(pcm) / RATE:.3f} s, peak {peak:.2f} dBFS, RMS {rms:.1f} dBFS, "
-              f"first {pcm[0]}, last {pcm[-1]}")
-        if sys.byteorder == "big":
-            pcm.byteswap()
-        with wave.open(str(out_dir / f"{name}.wav"), "wb") as w:
-            w.setnchannels(1)
-            w.setsampwidth(2)
-            w.setframerate(RATE)
-            w.writeframes(pcm.tobytes())
+    for name in (*SFX, *EXTRA_SFX):
+        write(out_dir / f"{name}.wav", render(name), RATE)
+    if music_dir is not None:
+        music_dir.mkdir(parents=True, exist_ok=True)
+        for name in MUSIC:
+            write(music_dir / f"{name}.wav", render_music(name), MUSIC_RATE)
 
 
 if __name__ == "__main__":
