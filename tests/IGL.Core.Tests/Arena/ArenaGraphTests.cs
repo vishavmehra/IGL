@@ -11,7 +11,7 @@ public class ArenaGraphTests
     {
         (ZoneId.A_LONG, ZoneId.A_SITE), (ZoneId.A_SHORT, ZoneId.A_SITE), (ZoneId.A_SHORT, ZoneId.MID),
         (ZoneId.MID, ZoneId.TOWER), (ZoneId.MID, ZoneId.GARDEN), (ZoneId.GARDEN, ZoneId.B_SITE),
-        (ZoneId.B_MAIN, ZoneId.B_SITE), (ZoneId.VENT, ZoneId.B_SITE),
+        (ZoneId.B_MAIN, ZoneId.B_SITE), (ZoneId.VENT, ZoneId.B_SITE), (ZoneId.GARDEN, ZoneId.VENT),
     };
 
     private static IEnumerable<ArenaPoint> Places() => Zones.Select(Graph.Center).Append(Graph.DefenderSpawn);

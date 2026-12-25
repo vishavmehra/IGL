@@ -1,5 +1,7 @@
 # Builds a release of IGL into the gitignored export/ folder.
 # Usage: .\tools\export.ps1 [-Platform windows|macos] [-Godot <path to the .NET console exe>]
+# The speech model is taken from game\models (tools\fetch_model.ps1). A Windows build is checked by
+# check_build.ps1. A macOS build needs python, and must be signed again on a Mac (see the end).
 # Godot is taken from -Godot, then $env:GODOT, then PATH, then a winget install.
 param(
     [ValidateSet("windows", "macos")][string]$Platform = "windows",
@@ -17,12 +19,18 @@ if (-not $Godot) {
     $found = Get-Command godot-mono, godot -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($found) { $Godot = $found.Source }
 }
-if (-not $Godot) {
+if (-not $Godot -and $env:LOCALAPPDATA) {
     $winget = Join-Path $env:LOCALAPPDATA "Microsoft\WinGet\Packages\GodotEngine.GodotEngine.Mono_*\*\Godot_v*_mono_win64_console.exe"
     $Godot = Get-ChildItem $winget -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime | Select-Object -Last 1 -ExpandProperty FullName
 }
 if (-not $Godot -or -not (Test-Path $Godot)) { throw "Godot .NET not found. Pass -Godot or set `$env:GODOT." }
+
+# A compiler server started by the export outlives it and holds Godot's console wrapper open, so this
+# script would hang for as long as the server lives. Build without any.
+$env:UseSharedCompilation = "false"
+$env:MSBUILDDISABLENODEREUSE = "1"
+$env:DOTNET_CLI_USE_MSBUILD_SERVER = "0"
 
 # Godot can exit 0 after a failed build or export, so its output is checked too.
 function Invoke-Godot([string]$step, [string]$arguments) {
@@ -47,44 +55,186 @@ function Invoke-Godot([string]$step, [string]$arguments) {
     }
 }
 
+# Licence texts are copied from what is really shipped or installed, never retyped. Anything that
+# cannot be confirmed that way says VERIFY in the file and is warned about here.
+function Write-ThirdParty([string]$file) {
+    $nuget = $env:NUGET_PACKAGES
+    if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
+    $engine = [IO.Path]::GetTempFileName()
+    try {
+        Invoke-Godot "Licence texts" "--script `"$(Join-Path $PSScriptRoot "godot_licenses.gd")`" -- `"$engine`""
+        $godotText = Get-Content $engine -Raw -Encoding UTF8
+    }
+    finally { Remove-Item $engine -ErrorAction SilentlyContinue }
+    $apache = [regex]::Match($godotText, "(?s)---- Apache-2\.0 ----\s*(.*?)(?=\r?\n---- |\z)").Groups[1].Value
+    if (-not $apache) { throw "Export FAILED: the engine gave no Apache-2.0 text." }
+
+    $runtime = (Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw |
+        ConvertFrom-Json).runtimeOptions
+    $version = @($runtime.includedFrameworks + $runtime.framework | Where-Object { $_ })[0].version
+    $pack = Join-Path $nuget "microsoft.netcore.app.runtime.win-x64\$version"
+    $dotnet = foreach ($name in "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT") {
+        $source = Join-Path $pack $name
+        if (-not (Test-Path $source)) { throw "Export FAILED: $source is missing." }
+        Get-Content $source -Raw -Encoding UTF8
+    }
+
+    $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
+        "1. Godot Engine (IGL.exe, GodotSharp.dll) - MIT, with the notices of its components",
+        "2. .NET runtime $version (data folder) - MIT, with its notices",
+        "3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0 (stated by the NuGet package)",
+        "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0",
+        "   VERIFY: the model download carries no licence text; Apache-2.0 is what alphacephei.com lists.",
+        "5. libgcc_s_seh-1.dll, libstdc++-6.dll (GCC runtime) and libwinpthread-1.dll (mingw-w64), shipped",
+        "   inside the Vosk package, which includes no licence text for them.",
+        "   VERIFY: GCC runtime libraries are GPL-3.0 with the GCC Runtime Library Exception 3.1;",
+        "   winpthreads is under the MIT and BSD style licences of the mingw-w64 project.")
+    $fonts = @(Get-ChildItem (Join-Path $project "fonts") -Filter *.ttf -ErrorAction SilentlyContinue)
+    $number = 6
+    foreach ($font in $fonts) {
+        $licence = Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt"
+        if (-not (Test-Path $licence)) { throw "Export FAILED: font $($font.Name) has no $($font.BaseName)-OFL.txt." }
+        $text += "$number. Font $($font.BaseName) - SIL Open Font License 1.1"
+        $number++
+    }
+    $text += "", "==================== Godot Engine ====================", "", $godotText
+    $text += "", "==================== .NET runtime ====================", "", $dotnet
+    $text += "", "==================== Apache License 2.0 (Vosk and the speech model) ====================", "", $apache
+    foreach ($font in $fonts) {
+        $text += "", "==================== Font $($font.BaseName) ====================", ""
+        $text += Get-Content (Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt") -Raw -Encoding UTF8
+    }
+    $text | Set-Content $file -Encoding UTF8
+    Write-Warning "THIRD-PARTY.txt has VERIFY notes (speech model and MinGW DLL licences): check before release."
+}
+
+# One folder "IGL" inside the zip. Written entry by entry: PowerShell 5.1's own zip helpers write
+# backslashes into the names.
+function New-ReleaseZip {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $setting = Select-String -Path (Join-Path $project "project.godot") -Pattern '^config/version="(.+)"'
+    $version = if ($setting) { $setting.Matches[0].Groups[1].Value } else { "dev" }
+    $zip = Join-Path $root "export\IGL-$version-windows-x64.zip"
+    Remove-Item (Join-Path $root "export\IGL-*-windows-x64.zip") -ErrorAction SilentlyContinue
+    $archive = [IO.Compression.ZipFile]::Open($zip, "Create")
+    try {
+        foreach ($item in Get-ChildItem $outDir -Recurse -File) {
+            $name = "IGL/" + $item.FullName.Substring($outDir.Length + 1).Replace('\', '/')
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $item.FullName, $name, "Optimal")
+        }
+    }
+    finally { $archive.Dispose() }
+
+    $size = (Get-Item $zip).Length / 1MB
+    Write-Host ("Zip: {0} - {1:N1} MB" -f $zip, $size)
+    Write-Host "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
+    if ($size -gt 150) {
+        $reader = [IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            $largest = $reader.Entries | Sort-Object CompressedLength -Descending | Select-Object -First 5 |
+                ForEach-Object { "  {0:N1} MB packed  {1}" -f ($_.CompressedLength / 1MB), $_.FullName }
+        }
+        finally { $reader.Dispose() }
+        Write-Warning ("Over the 150 MB budget. Largest:`n" + ($largest -join "`n"))
+    }
+}
+
 # Only this script writes here; an old build must never pass for a new one.
 if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Force $outDir | Out-Null
 # Stops the Godot editor from importing build output.
 New-Item -ItemType File -Force (Join-Path $root "export\.gdignore") | Out-Null
 
-Invoke-Godot "Import" "--import"
-Invoke-Godot "Export" "--export-release `"$preset`" `"$out`""
-
-if ($Platform -eq "windows") {
-    $data = Join-Path $outDir "data_IGL.Game_windows_x86_64"
-    $expected = $out, (Join-Path $outDir "IGL.pck"), (Join-Path $data "IGL.Game.dll"),
-        (Join-Path $data "IGL.Core.dll"), (Join-Path $data "coreclr.dll")
+$modelName = "vosk-model-small-en-us-0.15"
+$model = Join-Path $project "models\$modelName"
+$hasModel = Test-Path $model
+if ($hasModel) {
+    # Without this Godot imports the model and packs a second copy into the .pck.
+    $ignore = Join-Path $project "models\.gdignore"
+    if (-not (Test-Path $ignore)) { New-Item -ItemType File $ignore | Out-Null }
 }
 else {
-    $expected = @($out)
+    Write-Warning "No speech model in game\models (tools\fetch_model.ps1); this build has none."
 }
-$missing = @($expected | Where-Object { -not (Test-Path $_) -or (Get-Item $_).Length -eq 0 })
-if ($missing.Count -gt 0) { throw "Export FAILED, missing or empty: $($missing -join ', ')" }
+
+# The first import of a fresh checkout has crashed (access violation); the second one finishes it.
+try { Invoke-Godot "Import" "--import" }
+catch {
+    Write-Warning "Import failed, trying once more: $_"
+    Invoke-Godot "Import" "--import"
+}
+Invoke-Godot "Export" "--export-release `"$preset`" `"$out`""
+
+if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw "Export FAILED, missing or empty: $out" }
 
 if ($Platform -eq "windows") {
-    $pck = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $outDir "IGL.pck")))
-    if (-not $pck.Contains('"VL_CALL_OK_NOVA"')) { throw "Export FAILED: voice_manifest.json is not in IGL.pck." }
-    if ($pck.Contains("scenes/dev/") -or $pck.Contains("scripts/Dev/")) { throw "Export FAILED: dev files are in IGL.pck." }
-    $dll = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes((Join-Path $data "IGL.Game.dll")))
-    foreach ($name in "DevSpeechBox", "ArenaPreview", "ScreensPreview", "AutoPlayer", "FakeSpeechSource", "SoakLog") {
-        if ($dll.Contains($name)) { throw "Export FAILED: debug-only type $name is in IGL.Game.dll." }
-    }
-
     # Vosk needs a real folder, so the model sits beside the program, not inside the .pck.
-    $model = Join-Path $project "models\vosk-model-small-en-us-0.15"
-    if (Test-Path $model) {
+    if ($hasModel) {
         New-Item -ItemType Directory -Force (Join-Path $outDir "models") | Out-Null
         Copy-Item $model (Join-Path $outDir "models") -Recurse -Force
     }
-    else {
-        Write-Warning "No speech model in game\models (tools\fetch_model.ps1); this build has none."
-    }
+    Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
+    Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt")
+    & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)
+    if ($LASTEXITCODE -ne 0) { throw "Export FAILED: check_build.ps1 reported problems (above)." }
+    New-ReleaseZip
+}
+else {
+    $nuget = $env:NUGET_PACKAGES
+    if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
+    $dylib = Join-Path $nuget "vosk/0.3.38/build/lib/osx-universal/libvosk.dylib"
+    if (-not (Test-Path $dylib)) { throw "Export FAILED: $dylib is missing (restore the Vosk package)." }
+    $python = Get-Command python3, python -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $python) { throw "Export FAILED: python is needed to finish the macOS zip." }
+
+    # The Vosk package copies the libraries of the BUILDING machine, so a zip made on Windows holds
+    # Windows DLLs and no dylib. Python, because .NET Framework loses the Unix permissions of a zip.
+    # The model goes to Resources (where Apple wants data) with a link beside the executable, which is
+    # where the game looks: IGL.app/Contents/MacOS/models.
+    # VERIFY IN GODOT: on a Mac, that the re-signed app loads libvosk.dylib and finds the model.
+    $finish = @'
+import os, sys, zipfile
+source, dylib, model = sys.argv[1:4]
+windows = {"libvosk.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"}
+
+def entry(name, mode):
+    info = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+    info.create_system = 3
+    info.external_attr = mode << 16
+    info.compress_type = zipfile.ZIP_DEFLATED
+    return info
+
+with zipfile.ZipFile(source) as old, zipfile.ZipFile(source + ".new", "w", zipfile.ZIP_DEFLATED) as new:
+    names = set(old.namelist())
+    app = next(n for n in names if n.endswith("/Contents/Info.plist")).split("/")[0]
+    folders = sorted({n.rsplit("/", 1)[0] for n in names if "/data_" in n and n.endswith("/IGL.Game.dll")})
+    if not folders:
+        sys.exit("no .NET data folder in the macOS zip")
+    for info in old.infolist():
+        if info.filename.rsplit("/", 1)[-1] not in windows:
+            new.writestr(info, old.read(info))
+    for folder in folders:
+        if folder + "/libvosk.dylib" not in names:
+            with open(dylib, "rb") as f:
+                new.writestr(entry(folder + "/libvosk.dylib", 0o100755), f.read())
+    if model != "-":
+        for root, _, files in os.walk(model):
+            for file in files:
+                full = os.path.join(root, file)
+                relative = os.path.relpath(full, model).replace(os.sep, "/")
+                target = app + "/Contents/Resources/models/" + os.path.basename(model) + "/" + relative
+                with open(full, "rb") as f:
+                    new.writestr(entry(target, 0o100644), f.read())
+        new.writestr(entry(app + "/Contents/MacOS/models", 0o120755), "../Resources/models")
+os.replace(source + ".new", source)
+print("macOS zip finished: libvosk.dylib in", len(folders), "data folders")
+'@
+    $modelArgument = if ($hasModel) { $model } else { "-" }
+    $finish | & $python.Source -I - $out $dylib $modelArgument
+    if ($LASTEXITCODE -ne 0) { throw "Export FAILED: could not finish the macOS zip." }
+    Write-Warning ("The files added above break the app signature. On a Mac, in the unzipped folder, run:`n" +
+        "  codesign --force --sign - IGL.app/Contents/Resources/data_*/libvosk.dylib`n" +
+        "  codesign --force --sign - --preserve-metadata=entitlements,flags IGL.app")
 }
 
 $bytes = (Get-ChildItem $outDir -Recurse -File | Measure-Object Length -Sum).Sum

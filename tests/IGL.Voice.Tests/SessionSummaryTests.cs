@@ -58,6 +58,7 @@ public class SessionSummaryTests
         Assert.Equal("2027-01-20T14:03:11+05:30", json.GetProperty("time").GetString());
         Assert.Equal(450, json.GetProperty("score").GetInt32());
         Assert.Equal(1, json.GetProperty("roundsWon").GetInt32());
+        Assert.Equal("[true,false]", json.GetProperty("roundWins").GetRawText());
         Assert.Equal("voice", json.GetProperty("mode").GetString());
         Assert.Equal(92.3, json.GetProperty("durationSec").GetDouble());
         Assert.Equal(3, json.GetProperty("heard").GetInt32());

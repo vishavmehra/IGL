@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "seed": 7,
-  "balanceHash": "F08C1A1DDA9CA759",
+  "balanceHash": "A90A5090995C609C",
   "step": 0.0625,
   "inputs": [
     {
@@ -33,7 +33,7 @@
     "31.5 PhaseChanged RoundIntro -> RoundLive",
     "34 RevealShown id=2 zone=MID count=1 friendly=no window=1.3733 shownAt=34",
     "35.375 RevealHidden id=2",
-    "37.5 RevealShown id=3 zone=B_MAIN count=1 friendly=no window=1.3733 shownAt=37.49",
+    "37.5 RevealShown id=3 zone=B_MAIN count=2 friendly=no window=1.3733 shownAt=37.49",
     "38.875 RevealHidden id=3",
     "41 RevealShown id=4 zone=VENT count=1 friendly=no window=1.3733 shownAt=40.98",
     "42.375 RevealHidden id=4",

@@ -1,0 +1,51 @@
+IGL - HOW TO PLAY
+
+You are the in-game leader. Say where the enemies are and where your squad
+should go. Four teammates obey you. It takes about 90 seconds.
+Windows 10 or 11 (64-bit). No internet needed.
+
+START
+  1. Unzip the whole folder. Keep the files together.
+  2. Run IGL.exe. If Windows warns about an unknown publisher, choose
+     "More info" and then "Run anyway".
+  3. Plug in a headset. Press Space to start.
+
+TALK
+  Hold Space, speak, let go. (PageUp, PageDown, F13-F15 and a gamepad's A or
+  shoulder buttons work too.) Say calls in English, short and clear.
+
+  Where the enemies are (a number is optional):
+      "two a long"    "one mid"    "three b site"    "vent"
+  Places: a long, a short, a site, mid, tower, garden, b main, b site, vent.
+
+  What the squad should do:
+      "rotate a"    "rotate b"    "hold"    "push mid"    "fall back"
+
+NO MICROPHONE, OR NOT ABLE TO SPEAK
+  Press Ctrl+Shift+K for keyboard mode. It also starts by itself when no
+  microphone is found. Space still starts the game.
+  Calls:   1 A LONG, 2 A SHORT, 3 A SITE, 4 MID, 5 TOWER, 6 GARDEN,
+           7 B MAIN, 8 B SITE, 9 VENT
+           Shift + number = two enemies, Ctrl + number = three.
+  Orders:  Q rotate A, W rotate B, E hold, R push mid, T fall back
+
+YOUR NAME ON THE BOARD
+  Type your initials, or use the arrow keys. Enter saves, Esc skips.
+
+FULLSCREEN
+  F11 switches between fullscreen and a window.
+
+STAFF KEYS
+  Ctrl+Shift+M   key list and microphone panel
+  Ctrl+Shift+D   next microphone
+  Ctrl+Shift+S   move the leaderboard window to the next screen
+  Ctrl+Shift+R   reset to the start screen
+  Ctrl+Shift+K   keyboard mode on or off
+  Ctrl+Shift+I   remove the last leaderboard entry
+  Ctrl+Shift+L   clear today's board (press twice)
+  Ctrl+Shift+Q   quit (press twice). Alt+F4 is blocked on purpose.
+
+WHERE YOUR DATA IS
+  Leaderboard:  %APPDATA%\Godot\app_userdata\IGL\leaderboard.json
+  Session log:  %APPDATA%\Godot\app_userdata\IGL\sessions.log
+  Your voice is kept in memory only. It is never saved or sent.

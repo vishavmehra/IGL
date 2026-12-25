@@ -12,6 +12,7 @@ using IGL.Game.Bridge;
 using IGL.Game.Dev;
 #endif
 using IGL.Game.Fx;
+using IGL.Game.Playback;
 using IGL.Game.Speech;
 using IGL.Game.Views;
 
@@ -40,14 +41,21 @@ public sealed partial class App : Control
             realVoice = dev.Mic;
             fakeVoice = dev.Voice && !dev.Mic;
             logSessions = false;
+            Settings.ReadOnly = true;
             settings = new Settings(false, false);
         }
+#endif
+        // Before any view is built: the board window places itself around the game's monitor.
+        StaffHotkeys.RestoreGameScreen(settings.GameScreen);
+        var seed = (ulong)DateTime.UtcNow.Ticks;
+#if DEBUG
+        seed = DevOptions.Seed() ?? seed;   // --seed=<n> replays a session's rounds
 #endif
         var speech = CreateSpeech(config, settings, realVoice, fakeVoice);
         var store = new JsonLeaderboardStore(
             ProjectSettings.GlobalizePath("user://" + board), day, config);
         var engine = new SessionEngine(
-            config, new SeededRngFactory(), store, day, (ulong)DateTime.UtcNow.Ticks);
+            config, new SeededRngFactory(), store, day, seed);
 
         var host = new CoreHost();
         host.Setup(engine, config, store, speech);
@@ -70,12 +78,23 @@ public sealed partial class App : Control
         }
 
         AddChild(host);
-        foreach (var view in views.Concat(nodes))
+        // The arena views and HUD are fed through the live/replay/demo switch instead of by the host.
+        var stage = views.Where(v => v is ArenaView or EnemyView or SquadView or ImpactFx).ToArray();
+        var hud = views.OfType<HudView>().FirstOrDefault();
+        var feed = new StageFeed(stage, hud, () => speech.Replay, host.Dispatch);
+        AddChild(feed);
+        host.AddView(feed);
+
+        foreach (var view in views.Where(v => !stage.Contains(v) && v != (IGameView?)hud).Concat(nodes))
         {
             host.AddView(view);
         }
 
 #if DEBUG
+        var overlay = new DebugOverlay();
+        overlay.Setup(seed, speech as IMicMonitor);
+        AddChild(overlay);
+        host.AddView(overlay);
         if (dev is not null)
         {
             var auto = new AutoPlayer();

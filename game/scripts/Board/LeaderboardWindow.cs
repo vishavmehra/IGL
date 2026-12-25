@@ -21,6 +21,8 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
     private double _sinceCheck;
     private int _screen = -1;
     private int _count;
+    private IGameHost? _host;
+    private (LeaderboardData? Board, string Day, int Round, bool Keyboard) _drawn;
 
     /// <summary>Developer preview only: open the window even with a single display.</summary>
     public bool ForceShow { get; set; }
@@ -49,6 +51,7 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
 
     public void Bind(IGameHost host)
     {
+        _host = host;
         _canvas!.Host = host;
         Place();
     }
@@ -58,6 +61,7 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
         if (_canvas is not null)
         {
             _canvas.Rank = 0;
+            _canvas.QueueRedraw();   // staff just changed the board
         }
     }
 
@@ -72,45 +76,62 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
         {
             _canvas.Rank = updated.Rank;
             _canvas.SinceUpdate = 0;
+            _canvas.QueueRedraw();
         }
         else if (e is PhaseChanged { To: Phase.Calibrate })
         {
             _canvas.Rank = 0;
+            _canvas.QueueRedraw();
         }
     }
 
     public void Refresh(SessionView view)
     {
-        if (_canvas is not null)
+        if (_canvas is null || _host is null)
         {
-            _canvas.View = view;
+            return;
+        }
+
+        _canvas.View = view;
+
+        // Only what the table is drawn from. The store hands out a new object after a save and rolls
+        // the same one over at midnight; the pop animation redraws itself.
+        var board = _host.Board;
+        int round = view.Phase is Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve ? view.RoundIndex : -1;
+        var now = (board, board.Day, round, view.KeyboardMode);
+        if (now != _drawn)
+        {
+            _drawn = now;
             _canvas.QueueRedraw();
         }
     }
 
-    /// <summary>Staff hotkey: move the board to the next monitor and remember it.</summary>
+    /// <summary>
+    /// Staff hotkey. Two monitors: the game and the board change places. More: the board moves on.
+    /// Both choices are remembered.
+    /// </summary>
     public void NextScreen()
     {
         int count = DisplayServer.GetScreenCount();
-        if (Visible && count > 1)
+        if (!Visible || count < 2)
         {
-            int before = _screen;
-            MoveTo(Choose(_screen + 1, DisplayServer.WindowGetCurrentScreen(), count));
-            // With two monitors there is nowhere else to go, and nothing was chosen.
-            if (_screen != before)
-            {
-                BoardScreen = _screen;
-                Settings.SaveBoardScreen(_screen);
-            }
+            return;
         }
+
+        int main = DisplayServer.WindowGetCurrentScreen();
+        var (game, board) = ScreenPlan.Next(main, _screen, count);
+        if (game != main)
+        {
+            DisplayServer.WindowSetCurrentScreen(game);   // VERIFY IN GODOT: with two monitors
+            Settings.SaveGameScreen(game);
+        }
+
+        MoveTo(board);
+        BoardScreen = board;
+        Settings.SaveBoardScreen(board);
     }
 
-    /// <summary>The wanted monitor, or the one after it when that is the game's own.</summary>
-    public static int Choose(int wanted, int main, int count)
-    {
-        int screen = ((wanted % count) + count) % count;
-        return count > 1 && screen == main ? (screen + 1) % count : screen;
-    }
+    public static int Choose(int wanted, int main, int count) => ScreenPlan.Choose(wanted, main, count);
 
     public override void _Process(double delta)
     {
@@ -150,7 +171,7 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
         int main = DisplayServer.WindowGetCurrentScreen();
         int wanted = BoardScreen >= 0 && BoardScreen < count ? BoardScreen
             : _screen >= 0 && _screen < count ? _screen : main + 1;
-        int target = Choose(wanted, main, count);
+        int target = ScreenPlan.Choose(wanted, main, count);
         if (Visible && target == _screen && Position == DisplayServer.ScreenGetPosition(target)
             && Size == DisplayServer.ScreenGetSize(target))
         {

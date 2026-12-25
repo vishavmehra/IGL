@@ -48,7 +48,11 @@ public sealed partial class AttractView : ScreenView
 
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this);
+        if (view.Phase != Phase.Attract)
+        {
+            ScreenKit.Backdrop(this);   // attract leaves the arena and its demo round visible
+        }
+
         if (view.Phase == Phase.Reset)
         {
             return;   // the empty sky for its second
