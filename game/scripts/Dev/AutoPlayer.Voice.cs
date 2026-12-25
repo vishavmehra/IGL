@@ -359,7 +359,9 @@ public sealed partial class AutoPlayer
         await Seconds(2);
         Check("silent tap gives nothing", _heard == heard && _voice!.LastHeard.Length == 0, $"'{_voice!.LastHeard}'");
 
-        foreach (var clip in _feed!.Clips.Where(c => c.Parsed.Unrecognised && c.Phrase == "-").Take(3))
+        var nonsense = _feed!.Clips.Where(c => c.Nonsense && c.Parsed.Unrecognised).Take(3).ToList();
+        Check("the clip set has nonsense to try", nonsense.Count == 3, $"{nonsense.Count} clips");
+        foreach (var clip in nonsense)
         {
             await DriveTo(Phase.RoundLive);
             var unrecognised = _unrecognised;

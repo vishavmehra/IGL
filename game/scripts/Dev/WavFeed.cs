@@ -11,7 +11,7 @@ using IGL.Game.Speech;
 namespace IGL.Game.Dev;
 
 /// <summary>One clip of the speech evaluation, cut to its speech. Start and End are 16 kHz samples.</summary>
-public sealed record WavClip(string File, string Phrase, ParsedUtterance Parsed, short[] Pcm, int Start, int End);
+public sealed record WavClip(string File, string Phrase, ParsedUtterance Parsed, short[] Pcm, int Start, int End, bool Nonsense);
 
 /// <summary>
 /// Plays recorded clips as if they were the microphone: in real time, at a device rate, over faint room
@@ -39,7 +39,7 @@ public sealed class WavFeed : IAudioInput
         Clips = System.IO.File.ReadAllLines(Path.Combine(folder, "expected.tsv"))
             .Where(line => line.Contains('\t') && !line.StartsWith('#'))
             .Select(line => line.Split('\t'))
-            .Select(f => Load(folder, f[0], f[1], balance))
+            .Select(f => Load(folder, f[0], f[1], balance, f.Length > 2 && f[2] == "nonsense"))
             .ToList();
     }
 
@@ -122,7 +122,7 @@ public sealed class WavFeed : IAudioInput
 
     private static double Now() => Time.GetTicksUsec() / 1e6;
 
-    private static WavClip Load(string folder, string file, string phrase, Balance balance)
+    private static WavClip Load(string folder, string file, string phrase, Balance balance, bool nonsense)
     {
         var pcm = ReadPcm(Path.Combine(folder, file));
         int first = -1, end = 0;
@@ -137,7 +137,7 @@ public sealed class WavFeed : IAudioInput
 
         first = Math.Max(0, first);
         var parsed = CallParser.Parse(phrase == "-" ? "" : phrase, 1f, balance);
-        return new WavClip(file, phrase, parsed, pcm, first, end);
+        return new WavClip(file, phrase, parsed, pcm, first, end, nonsense);
     }
 
     // Plain RIFF: walk the chunks to "data". The evaluation set is 16 kHz mono 16-bit, nothing else.
