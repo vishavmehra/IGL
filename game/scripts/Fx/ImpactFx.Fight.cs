@@ -14,7 +14,7 @@ public sealed partial class ImpactFx
     private const int Tracers = 12;
     private const int Shards = 16;
     private const float SiteReach = 200f; // a bot this close to the site centre is in the fight
-    private const float MarkDrop = 150f;  // plane units towards the viewer, below the pieces
+    private const float MarkAside = 250f; // plane units beside the site, clear of pieces and name
 
     private const int Raiders = 3;
     private const int Puffs = 10;
@@ -35,7 +35,7 @@ public sealed partial class ImpactFx
 
     private void BuildFight()
     {
-        var bolt = new BoxMesh { Size = new Vector3(1f, 0.06f, 0.06f) };
+        var bolt = new BoxMesh { Size = new Vector3(1f, 0.1f, 0.1f) };
         var stone = GD.Load<Shader>("res://art/shaders/stone.gdshader");
         for (var i = 0; i < Raiders; i++)
         {
@@ -162,17 +162,17 @@ public sealed partial class ImpactFx
             }
 
             var from = centre.Lerp(Approach(i), 0.8f) + new Vector2((i - 1) * 46f, 0);
-            var line = centre + new Vector2((i - 1) * 96f, -92f - (i % 2 * 24f));
+            var line = centre + new Vector2((i - 1) * 96f, -176f - (i % 2 * 26f));
             var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.07f)) / 0.5f);
             var after = ReducedMotion ? (_fightAge > WashAt ? 1f : 0f) : EaseOut((_fightAge - WashAt - 0.1f) / 0.55f);
-            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 90f, 40f);
+            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 118f, -112f);
             var plane = from.Lerp(line, rush).Lerp(end, after);
             var hop = ReducedMotion || rush >= 1f ? 0f : Mathf.Abs(Mathf.Sin(_fightAge * 17f + i)) * 0.14f;
             raider.Position = Ground(plane, hop);
             var away = plane.DirectionTo(centre);
             var toppled = _held && !ReducedMotion ? after : 0f;
             raider.Rotation = new Vector3(-1.25f * toppled, Mathf.Atan2(away.X, away.Y), 0f);
-            raider.Scale = Vector3.One * 1.35f * (_held ? 1f - (after * 0.55f) : 1f);
+            raider.Scale = Vector3.One * 1.45f * (_held ? 1f - (after * 0.55f) : 1f);
         }
     }
 
@@ -277,7 +277,7 @@ public sealed partial class ImpactFx
 
         var alpha = Mathf.Clamp(Mathf.Min(age / 0.25f, (FightSeconds - WashAt - age) / 0.4f), 0f, 1f);
         var edge = new Color(_held ? Palette.Mint : Palette.SignalRed, alpha);
-        var mark = _stage.ScreenOf(Site + new Vector2(0, MarkDrop), 0.3f);
+        var mark = _stage.ScreenOf(Site + new Vector2(Site.X < 960f ? -MarkAside : MarkAside, -40f), 0.6f);
         DrawCircle(mark, 46f, new Color(Palette.Navy, alpha * 0.94f));
         DrawArc(mark, 46f, 0f, Mathf.Tau, 48, edge, 5f, true);
         if (_held)

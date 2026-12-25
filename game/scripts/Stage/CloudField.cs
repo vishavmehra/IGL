@@ -77,15 +77,31 @@ internal sealed partial class CloudField : Node3D
             VertexColorIsSrgb = true, DisableFog = true,
         };
         var kit = new MeshKit();
+        var seed = 0;
         foreach (var (x, y, z, s) in islands)
         {
             var at = new Vector3(x, y, z);
-            // Paler and warmer the further and the nearer the sun: haze, not black card.
-            var rock = new Color("3c4072").Lerp(new Color("7a5a78"), Mathf.Clamp(-(x + z) / 24f, 0f, 1f));
-            kit.Lathe(at, new[] { new Vector2(0, -1.7f * s), new Vector2(0.45f * s, -0.8f * s), new Vector2(0.9f * s, -0.15f * s), new Vector2(s, 0) }, 7, rock, x);
-            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0, 0.06f) }, 7, rock.Lightened(0.22f), x);
-            kit.Lathe(at + new Vector3(0.2f * s, 0, -0.1f), new[] { new Vector2(0.2f * s, 0), new Vector2(0.17f * s, 0.6f * s), new Vector2(0, 0.95f * s) }, 6, rock.Lightened(0.08f));
-            kit.Lathe(at + new Vector3(-0.35f * s, 0, 0.2f), new[] { new Vector2(0.15f * s, 0), new Vector2(0, 0.5f * s) }, 6, rock.Lightened(0.12f));
+            // Darker than the air behind them, warmer towards the sun.
+            var sunward = Mathf.Clamp(-(x + z) / 24f, 0f, 1f);
+            var rock = new Color("2c2f5c").Lerp(new Color("5a3f66"), sunward);
+            var crown = new Color("6c5f8c").Lerp(new Color("d08a72"), sunward);
+            kit.Lathe(at, new[] { new Vector2(0.62f * s, -0.55f * s), new Vector2(0.92f * s, -0.2f * s), new Vector2(s, 0) }, 11, rock, x);
+            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0.9f * s, 0.07f * s), new Vector2(0, 0.1f * s) }, 11, crown, x);
+            // Hanging crags of several lengths.
+            for (var i = 0; i < 6; i++, seed++)
+            {
+                var r = Mathf.PosMod(Mathf.Sin(seed * 57.31f) * 913.7f, 1f);
+                var turn = i * Mathf.Tau / 6f;
+                var off = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * s * (i == 0 ? 0f : 0.48f);
+                var length = s * (i == 0 ? 1.7f : 0.45f + (r * 0.8f));
+                kit.Lathe(at + off + new Vector3(0, (-0.4f * s) - length, 0), new[] { new Vector2(0, 0), new Vector2(0.16f * s, length * 0.55f), new Vector2(0.34f * s, length) }, 6, rock.Darkened(r * 0.18f), r * 6f);
+            }
+
+            var keep = at + new Vector3(0.2f * s, 0, -0.1f);
+            kit.Lathe(keep, new[] { new Vector2(0.17f * s, 0), new Vector2(0.14f * s, 0.55f * s), new Vector2(0.2f * s, 0.6f * s) }, 8, rock.Lightened(0.1f));
+            kit.Lathe(keep + new Vector3(0, 0.6f * s, 0), new[] { new Vector2(0.2f * s, 0), new Vector2(0, 0.4f * s) }, 8, crown.Darkened(0.2f));
+            kit.Box(keep + new Vector3(0, 0.36f * s, 0.17f * s), new Vector3(0.07f, 0.12f, 0.04f) * s, new Color("ffc98a"));
+            kit.Box(at + new Vector3(-0.45f * s, 0.2f * s, 0.15f), new Vector3(0.3f, 0.24f, 0.26f) * s, rock.Lightened(0.14f), x);
         }
 
         AddChild(new MeshInstance3D { Mesh = kit.Commit(haze), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });

@@ -50,7 +50,7 @@ void fragment() {
 	// Strata on the cliff faces.
 	float strata = vnoise(vec2(wpos.y * 9.0, (wpos.x + wpos.z) * 0.8));
 	base *= mix(1.0, 0.62 + strata * 0.7, (1.0 - step(0.5, abs(wnrm.y))) * step(wpos.y, -0.16));
-	float depth = smoothstep(-0.3, -2.4, wpos.y);
+	float depth = smoothstep(-0.8, -3.1, wpos.y);
 	float away = smoothstep(1.3, 2.9, min(distance(wpos.xz, focus_a.xz), distance(wpos.xz, focus_b.xz)));
 	float lit = 1.0 - focus * away * 0.62;
 	vec3 pool = vec3(0.0);
@@ -67,5 +67,5 @@ void fragment() {
 	METALLIC = metal;
 	SPECULAR = 0.3;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) * lit + vec3(0.040, 0.066, 0.150) * depth + base * glow + (pool * 3.2 * base + edge_light * base * 3.0) * (1.0 - min(glow, 1.0)) * lit;
+	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) * lit + vec3(0.052, 0.050, 0.120) * depth + base * glow + (pool * 3.2 * base + edge_light * base * 3.0) * (1.0 - min(glow, 1.0)) * lit;
 }

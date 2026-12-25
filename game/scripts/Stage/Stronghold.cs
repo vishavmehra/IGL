@@ -186,7 +186,7 @@ internal sealed partial class Stronghold : Node3D
             null => new Color("6e7690"),
             _ => new Color("7d7f8c"),
         };
-        var rock = new Color("4a5070");
+        var rock = new Color("5a5468");
         var deck = MeshKit.Inset(outline, 0.03f);
         _stone.Slab(deck, height - 0.22f, height, 0.05f, cap, cap.Darkened(0.28f));
 
@@ -227,7 +227,7 @@ internal sealed partial class Stronghold : Node3D
             var edge = outline[(i / 2) % outline.Length].Lerp(outline[((i / 2) + 1) % outline.Length], 0.25f + (r * 0.5f));
             var at = centre.Lerp(edge, 0.55f + (r2 * 0.4f));
             var top = height - 0.3f;
-            var long_ = 0.5f + (r2 * 1.3f);
+            var long_ = 0.35f + (r2 * 0.85f);
             _stone.Lathe(new Vector3(at.X, top - long_, at.Y), new[] { new Vector2(0, 0), new Vector2(0.13f + (r * 0.14f), long_ * 0.6f), new Vector2(0.24f + (r * 0.2f), long_) },
                 5, rock.Darkened(r * 0.2f), r * 6f);
         }
