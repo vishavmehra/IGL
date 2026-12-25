@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Infra;
@@ -9,6 +11,7 @@ using IGL.Game.Bridge;
 #if DEBUG
 using IGL.Game.Dev;
 #endif
+using IGL.Game.Fx;
 using IGL.Game.Speech;
 using IGL.Game.Views;
 
@@ -26,16 +29,21 @@ public sealed partial class App : Control
         var config = new Balance();
         var day = new SystemDayProvider();
         var board = "leaderboard.json";
-        ISpeechSource speech = new OfflineSpeechSource();
+        var realVoice = true;
+        var fakeVoice = false;
+        var logSessions = true;
 #if DEBUG
-        var dev = DevOptions.Parse();   // the automatic player; it never gets the real board
+        var dev = DevOptions.Parse();   // the automatic player; it never gets the real board or log
         if (dev is not null)
         {
             board = dev.Board;
-            speech = dev.Voice ? new FakeSpeechSource() : speech;
+            realVoice = dev.Mic;
+            fakeVoice = dev.Voice && !dev.Mic;
+            logSessions = false;
             settings = new Settings(false, false);
         }
 #endif
+        var speech = CreateSpeech(config, settings, realVoice, fakeVoice);
         var store = new JsonLeaderboardStore(
             ProjectSettings.GlobalizePath("user://" + board), day, config);
         var engine = new SessionEngine(
@@ -44,36 +52,29 @@ public sealed partial class App : Control
         var host = new CoreHost();
         host.Setup(engine, config, store, speech);
 
-        // Child order is draw order: map, actors, HUD, full screens, staff.
-        IGameView[] views =
-        {
-            new ArenaView(), new EnemyView(), new SquadView(), new HudView(),
-            new AttractView(), new BriefingView(), new ResultView(), new ReplayView(),
-            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), new LeaderboardWindow(),
-        };
-        foreach (var view in views)
-        {
-            var node = (Node)view;
-            if (node is Control control)
-            {
-                UiFactory.FullRect(control);
-            }
-
-            AddChild(node);
-        }
+        var views = CreateViews(speech as IMicMonitor, settings);
+        AddViews(views);
 
         var voice = new VoiceLinePlayer();
         var sfx = new SfxPlayer();
-        AddChild(voice);
-        AddChild(sfx);
+        var music = new MusicPlayer();
+        var nodes = new List<IGameView> { voice, sfx, music };
+        if (logSessions)
+        {
+            nodes.Add(new SessionLog());
+        }
+
+        foreach (var node in nodes)
+        {
+            AddChild((Node)node);
+        }
+
         AddChild(host);
-        foreach (var view in views)
+        foreach (var view in views.Concat(nodes))
         {
             host.AddView(view);
         }
 
-        host.AddView(voice);
-        host.AddView(sfx);
 #if DEBUG
         if (dev is not null)
         {
@@ -84,9 +85,75 @@ public sealed partial class App : Control
         }
 #endif
 
+        AddControls(host, speech, sfx, music);
+
+        if (settings.KeyboardMode && speech.Available)
+        {
+            host.Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
+        }
+
+        if (settings.Fullscreen)
+        {
+            StaffHotkeys.ToggleFullscreen();
+        }
+    }
+
+    // The real source goes into the tree at once: it opens the microphone there and then runs itself.
+    private ISpeechSource CreateSpeech(Balance config, Settings settings, bool real, bool fake)
+    {
+        if (real)
+        {
+            var source = new VoiceSpeechSource();
+            source.Setup(config, settings.MicDevice);
+            AddChild(source);
+            return source;
+        }
+
+#if DEBUG
+        if (fake)
+        {
+            return new FakeSpeechSource();
+        }
+#endif
+        return new OfflineSpeechSource();
+    }
+
+    // In draw order: map, actors, effects, HUD, full screens, staff.
+    private static IGameView[] CreateViews(IMicMonitor? mic, Settings settings)
+    {
+        var meter = new MicMeter();
+        meter.Setup(mic);
+        var panel = new MicPanel();
+        panel.Setup(mic);
+        return new IGameView[]
+        {
+            new ArenaView(), new EnemyView(), new SquadView(),
+            new ImpactFx { ReducedMotion = settings.ReducedMotion }, new HudView(), meter,
+            new AttractView(), new BriefingView(), new ResultView(), new ReplayView(),
+            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), panel, new LeaderboardWindow(),
+        };
+    }
+
+    private void AddViews(IGameView[] views)
+    {
+        foreach (var view in views)
+        {
+            var node = (Node)view;
+            if (node is Control control)
+            {
+                UiFactory.FullRect(control);
+            }
+
+            AddChild(node);
+        }
+    }
+
+    private void AddControls(CoreHost host, ISpeechSource speech, SfxPlayer sfx, MusicPlayer music)
+    {
         var input = new PlayerInput();
         input.Setup(host, speech);
         input.TalkingChanged += sfx.SetDucked;
+        input.TalkingChanged += music.SetDucked;
         AddChild(input);
 
         var staff = new StaffHotkeys();
@@ -98,15 +165,5 @@ public sealed partial class App : Control
         box.Setup(host);
         AddChild(box);
 #endif
-
-        if (settings.KeyboardMode && speech.Available)
-        {
-            host.Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
-        }
-
-        if (settings.Fullscreen)
-        {
-            StaffHotkeys.ToggleFullscreen();
-        }
     }
 }

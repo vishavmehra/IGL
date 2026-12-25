@@ -7,9 +7,10 @@ namespace IGL.Game.Dev;
 /// <summary>
 /// User arguments (after --) for the automatic player. Example:
 /// -- --auto=cycle --minutes=10. Any of them moves the leaderboard to a separate file.
+/// --voice=1 fakes a working recogniser; --mic=1 runs the real one while the player injects the words.
 /// </summary>
 public sealed record DevOptions(string Auto, double Minutes, int Sessions, string Shots, string Log,
-                                string Board, bool Voice)
+                                string Board, bool Voice, bool Mic)
 {
     public static DevOptions? Parse()
     {
@@ -30,8 +31,10 @@ public sealed record DevOptions(string Auto, double Minutes, int Sessions, strin
             board = "leaderboard_auto.json";
         }
 
+        // The player presses no keys for calls in voice mode, which the real source needs too.
+        var mic = Value("mic") == "1";
         return new DevOptions(auto, minutes, sessions, Value("shots"), Value("log"), board,
-                              Value("voice") == "1");
+                              mic || Value("voice") == "1", mic);
     }
 
     private static string Value(string name)
