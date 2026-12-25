@@ -12,6 +12,7 @@ using IGL.Game.Bridge;
 using IGL.Game.Dev;
 #endif
 using IGL.Game.Fx;
+using IGL.Game.Playback;
 using IGL.Game.Speech;
 using IGL.Game.Views;
 
@@ -70,7 +71,14 @@ public sealed partial class App : Control
         }
 
         AddChild(host);
-        foreach (var view in views.Concat(nodes))
+        // The arena views and HUD are fed through the live/replay/demo switch instead of by the host.
+        var stage = views.Where(v => v is ArenaView or EnemyView or SquadView or ImpactFx).ToArray();
+        var hud = views.OfType<HudView>().FirstOrDefault();
+        var feed = new StageFeed(stage, hud, () => speech.Replay, host.Dispatch);
+        AddChild(feed);
+        host.AddView(feed);
+
+        foreach (var view in views.Where(v => !stage.Contains(v) && v != (IGameView?)hud).Concat(nodes))
         {
             host.AddView(view);
         }

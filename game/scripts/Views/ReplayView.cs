@@ -66,14 +66,12 @@ public sealed partial class ReplayView : ScreenView
 
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this);
+        // No backdrop or schematic: Playback/StageFeed replays the moment on the arena underneath.
         CallRecord? best = view.Result?.BestCall;
         if (best is not null)
         {
             ScreenKit.Text(this, Strings.Get(Strings.UiReplayTitle), 960, 110, 96, Palette.Gold, font: ScreenKit.Heavy);
         }
-
-        PaintMap(host, best?.Said);
 
         if (best is null)
         {

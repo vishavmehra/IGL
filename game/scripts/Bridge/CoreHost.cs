@@ -5,7 +5,6 @@ using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
-using IGL.Game.Audio;
 using IGL.Game.Board;
 using IGL.Game.Speech;
 using InputEvent = IGL.Core.Session.InputEvent;   // Godot has its own InputEvent
@@ -19,7 +18,6 @@ public sealed partial class CoreHost : Node, IGameHost
 
     private readonly List<IGameView> _views = new();
     private readonly HashSet<(IGameView?, Type)> _logged = new();
-    private readonly AttractCommander _commander = new();
     private List<InputEvent> _queue = new();
     private List<InputEvent> _spare = new();
     private SessionEngine _engine = null!;
@@ -35,7 +33,8 @@ public sealed partial class CoreHost : Node, IGameHost
 
     public bool VoiceAvailable => _speech.Available;
 
-    public IReplayAudioSource? ReplayAudio => _speech.Replay;
+    // Playback/StageFeed plays the recording, in step with the replay; a view must not play it again.
+    public IReplayAudioSource? ReplayAudio => null;
 
     public string? StorageProblem => _store.Problem;
 
@@ -144,11 +143,6 @@ public sealed partial class CoreHost : Node, IGameHost
             Dispatch(e);
         }
 
-        if (_commander.Next(view) is { } line)
-        {
-            Dispatch(line);
-        }
-
         foreach (var target in _views)
         {
             try
@@ -168,7 +162,8 @@ public sealed partial class CoreHost : Node, IGameHost
         }
     }
 
-    private void Dispatch(GameEvent e)
+    /// <summary>Hands an event to every view; also how Playback/StageFeed gets a line heard.</summary>
+    public void Dispatch(GameEvent e)
     {
         foreach (var target in _views)
         {
