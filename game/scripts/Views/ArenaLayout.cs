@@ -21,7 +21,7 @@ internal static class ArenaLayout
             new(1288, 462), 0.6f, 42, false),
         new(Poly(1500, 120, 1680, 120, 1680, 540, 1500, 540), new(1590, 140), 0.55f, 46, false),
         new(Poly(1382, 590, 1712, 590, 1712, 845, 1382, 845), new(1602, 852), -0.42f, 68, true),
-        new(Poly(1722, 410, 1800, 410, 1800, 650, 1722, 650), new(1761, 398), 0.8f, 40, false),
+        new(Poly(1722, 410, 1800, 410, 1800, 650, 1722, 650), new(1761, 374), 0.8f, 40, false),
     };
 
     public static Vector2 ToGodot(ArenaPoint p) => new((float)p.X, (float)p.Y);

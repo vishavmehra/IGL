@@ -322,7 +322,7 @@ public sealed partial class UiPreview : Node, IGameHost
         // The fight camera at full lean: names must stay out from under the score and the clock.
         foreach (var (name, site) in new[] { ("fight_a", ZoneId.A_SITE), ("fight_b", ZoneId.B_SITE) })
         {
-            _cases.Add(new(name, State(Phase.RoundLive, hit: 0.1, score: sheet, round: 2), 4,
+            _cases.Add(new(name, State(Phase.RoundLive, hit: 0.1, score: sheet, round: 2), 1.5,
                 Before: () => Emit(new FightResolved(0, site, true, 0.6, 6))));
         }
 
