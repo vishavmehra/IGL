@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using IGL.Core.Arena;
 using IGL.Core.Config;
@@ -177,6 +178,11 @@ public sealed partial class UiPreview : Node, IGameHost
         _speaking = false;
         _acted = false;
         _loading = false;
+        foreach (var hud in _views.OfType<HudView>())
+        {
+            (hud.Replaying, hud.VoicePlaying) = (false, false);
+        }
+
         Input.ActionRelease("ptt");
         Board = c.Full ? _full : _empty;
         VoiceAvailable = c.Voice;
@@ -320,6 +326,15 @@ public sealed partial class UiPreview : Node, IGameHost
                 Before: () => Emit(new FightResolved(0, site, true, 0.6, 6))));
         }
 
+        _cases.Add(new("replay_voice", State(Phase.RoundLive, hit: 6.1), 1.2, After: () =>
+        {
+            foreach (var hud in _views.OfType<HudView>())
+            {
+                (hud.Replaying, hud.VoicePlaying) = (true, true);
+            }
+
+            Heard("three mid", CallVerdict.Correct);
+        }));
         _cases.Add(new("staff_confirm", State(Phase.Attract), 1.2, Before: _staff.RequestClear));
     }
 

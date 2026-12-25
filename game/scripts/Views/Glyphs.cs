@@ -11,7 +11,7 @@ internal static class Glyphs
     private static readonly HashSet<string> Keys = new(StringComparer.Ordinal)
     {
         "1-9", "Shift", "Ctrl", "Space", "Enter", "Esc", "Button", "Up/Down", "Left/Right",
-        "Q", "W", "E", "R", "T", "L", "I", "M", "D", "K", "S",
+        "Q", "W", "E", "R", "T", "L", "I", "M", "D", "K", "S", "F11",
     };
 
     /// <summary>A keyboard key with its name; returns its width. y is the middle.</summary>

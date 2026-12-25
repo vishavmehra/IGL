@@ -27,7 +27,8 @@ public partial class HudView
     // else the waveform. In keyboard mode it takes the key help's place for that moment.
     private void DrawVoice()
     {
-        if (Replaying && VoicePlaying)
+        // In voice mode every replayed word is the player's own, so it keeps the microphone beside it.
+        if (Replaying && !_keyboard && (VoicePlaying || (_heardLeft > 0 && !_unrecognised)))
         {
             DrawOwnVoice();
             return;
@@ -126,13 +127,13 @@ public partial class HudView
         }
     }
 
-    // In the replay: a lit microphone with moving bars says "this is your voice", beside the words.
+    // In the replay: a lit microphone says "this is your voice"; the bars move while it is heard.
     private void DrawOwnVoice()
     {
         bool words = _heardLeft > 0 && !_unrecognised;
         int size = words ? ScreenKit.FitSize(ScreenKit.Heavy, _heard, 84, StripWideMost - 200) : 0;
         float text = words ? ScreenKit.Measure(ScreenKit.Heavy, _heard, size) : 0;
-        float width = Mathf.Max(StripWidth, text + 228);
+        float width = Mathf.Max(StripWidth, text + 320);
         var strip = new Rect2(960 - (width / 2), StripBottom - 124, width, 124);
         ScreenKit.Surface(this, strip, 0.95f, 62);
         float mid = strip.GetCenter().Y;
@@ -146,14 +147,16 @@ public partial class HudView
         float from = strip.Position.X + 122;
         for (var i = 0; i < bars; i++)
         {
-            float phase = Motion.Reduced ? i : (float)(_time * 9) + i;
+            float phase = Motion.Reduced || !VoicePlaying ? i + 1 : (float)(_time * 9) + i;
             float h = 12 + (42 * Mathf.Abs(Mathf.Sin(phase * 0.9f) * Mathf.Sin((phase * 0.37f) + 1)));
             DrawRect(new Rect2(from + (i * step), mid - (h / 2), step - 3.5f, h), Palette.Gold);
         }
 
         if (words)
         {
-            ScreenKit.Over(this, _heard, from + (bars * step) + 24, mid, size, Palette.CloudWhite, font: ScreenKit.Heavy);
+            float left = from + (bars * step) + 24;
+            ScreenKit.Over(this, _heard, left, mid, size, Palette.CloudWhite, font: ScreenKit.Heavy);
+            DrawBadge(new Vector2(left + text + 56, mid));
         }
     }
 
