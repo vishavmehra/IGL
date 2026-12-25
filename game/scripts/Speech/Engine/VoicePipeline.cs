@@ -62,7 +62,7 @@ public sealed class VoicePipeline
         _replay = replay;
         _calibrator = new NoiseCalibrator(config);
         _clip = new ClipMeter(config.ClipFraction);
-        _fastPath = new FastPath(config.FastPathStableSeconds, config.FastPathRotateStableSeconds);
+        _fastPath = new FastPath(config.FastPathStableSeconds);
         _talkVad = new Vad(config);
         _idleVad = new Vad(config);
     }

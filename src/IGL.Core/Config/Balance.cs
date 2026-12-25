@@ -47,8 +47,7 @@ public sealed class Balance
     public double VadLoudMarginDb { get; init; } = 18;            // margin above CalibrationLoudFloorDb
     public double NoOnsetSeconds { get; init; } = 0.10;           // assumed onset for a quiet talker
     public double VoiceTailSeconds { get; init; } = 0.12;         // keep listening so the last word is not cut
-    public double FastPathStableSeconds { get; init; } = 0.15;
-    public double FastPathRotateStableSeconds { get; init; } = 0.30; // a false "rotate b" held 0.21 s
+    public double FastPathStableSeconds { get; init; } = 0.30;     // false partials held 0.21-0.23 s
     public double WorkerStallSeconds { get; init; } = 2.0;
     public double ClipFraction { get; init; } = 0.01;
     public double ReplayBufferSeconds { get; init; } = 90;
