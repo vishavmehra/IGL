@@ -8,6 +8,7 @@ using IGL.Core.Session;
 using IGL.Game.Audio;
 using IGL.Game.Board;
 using IGL.Game.Speech;
+using IGL.Game.Speech.Signal;
 using InputEvent = IGL.Core.Session.InputEvent;   // Godot has its own InputEvent
 
 namespace IGL.Game.Bridge;
@@ -20,6 +21,7 @@ public sealed partial class CoreHost : Node, IGameHost
     private readonly List<IGameView> _views = new();
     private readonly HashSet<(IGameView?, Type)> _logged = new();
     private readonly AttractCommander _commander = new();
+    private readonly KeyboardFallback _fallback = new();
     private List<InputEvent> _queue = new();
     private List<InputEvent> _spare = new();
     private SessionEngine _engine = null!;
@@ -161,8 +163,7 @@ public sealed partial class CoreHost : Node, IGameHost
             }
         }
 
-        // Without a recogniser the keyboard is the only way to play, even if staff toggle it off.
-        if (!_speech.Available && !view.KeyboardMode)
+        if (_fallback.Update(_speech.Available, view.KeyboardMode, view.Phase == Phase.Attract))
         {
             Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
         }

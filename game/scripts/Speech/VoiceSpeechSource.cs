@@ -17,17 +17,15 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
 {
     private const string Model = "models/vosk-model-small-en-us-0.15";
 
-    // Voice off is permanent, so a device list that is briefly empty (start-up, replug) must not decide it.
-    private const double NoDeviceSeconds = 3.0;
-
     // Frames arrive every few milliseconds; a second without any means nothing is being heard.
     private const double AudioFreshSeconds = 1.0;
 
     private const string ModelMissingText = "Speech model not found. Fetch the model, then restart the game.";
     private const string EngineFailedText = "Speech recognition failed. Restart the game.";
-    private const string DeviceLostText = "Voice is off: no microphone was found. Plug it in and restart the game.";
+    private const string DeviceLostText = "Voice is off: no microphone was found. Plug it in.";
 
-    private readonly MicCapture _mic = new();
+    private readonly DeviceRecovery _recovery = new();
+    private IAudioInput _mic = null!;
     private SpeechWorker _worker = null!;
     private VoicePipeline _pipeline = null!;
     private ReplayAudioBuffer _buffer = null!;
@@ -36,13 +34,15 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private string _micDevice = "";
     private double _rate;
     private double _heardAt = double.NegativeInfinity;
-    private double? _noDeviceSince;
-    private bool _noDevice;
+    private double _startedAt;
+    private bool _readyLogged;
     private bool _modelMissing;
 
-    /// <summary>Call once, before the node enters the tree.</summary>
-    public void Setup(Balance config, string micDevice)
+    /// <summary>Call once, before the node enters the tree. No input means the real microphone.</summary>
+    public void Setup(Balance config, string micDevice, IAudioInput? input = null)
     {
+        _mic = input ?? new MicCapture();
+        _startedAt = Now();
         _micDevice = micDevice;
         string path = ModelPath();
         _modelMissing = !DirAccess.DirExistsAbsolute(path);
@@ -57,7 +57,10 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _buffer = new ReplayAudioBuffer(config.ReplayBufferSeconds);
         _pipeline = new VoicePipeline(config, _worker, _buffer);
         _replay = new ReplayAudioSource(_buffer);
-        AddChild(_mic);
+        if (_mic is Node node)
+        {
+            AddChild(node);
+        }
     }
 
     // The microphone child is ready before this runs, so it can be opened here.
@@ -74,11 +77,21 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
             ResetResampler();
         }
 
+#if DEBUG
+        var began = Time.GetTicksUsec();
+#endif
         Pump();
         double now = Now();
         _pipeline.Update(now);
-        _worker.Watch(now);
         WatchDevice(now);
+        if (!_readyLogged && _worker.State == WorkerState.Ready)
+        {
+            _readyLogged = true;
+            GD.Print($"Speech ready after {now - _startedAt:F1} s");
+        }
+#if DEBUG
+        WorstFrameMs = Math.Max(WorstFrameMs, (Time.GetTicksUsec() - began) / 1000.0);
+#endif
     }
 
     public override void _ExitTree()
@@ -88,7 +101,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _worker.Dispose();   // joins with a time limit, so quitting cannot hang on the recogniser
     }
 
-    public bool Available => !_modelMissing && !_noDevice && _worker.State != WorkerState.Failed;
+    public bool Available => !_modelMissing && !_recovery.Gone && _worker.State != WorkerState.Failed;
 
     public IReplayAudioSource? Replay => _replay;
 
@@ -98,7 +111,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     public string? Problem =>
         _modelMissing ? ModelMissingText
         : _worker.State == WorkerState.Failed ? _worker.Problem ?? EngineFailedText
-        : _mic.Problem ?? (_noDevice ? DeviceLostText : null);
+        : _mic.Problem ?? (_recovery.Gone ? DeviceLostText : null);
 
     public string Device => _mic.Device;
 
@@ -116,6 +129,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
 
     public void SelectDevice(string device)
     {
+        _micDevice = device;
         _mic.Select(device);
         ResetResampler();
         _heardAt = double.NegativeInfinity;
@@ -217,27 +231,38 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     // Silence can clear by itself and only shows in Problem; having no input device at all ends voice.
     private void WatchDevice(double now)
     {
-        if (_mic.Problem is null || HasNamedDevice())
-        {
-            _noDeviceSince = null;
-            return;
-        }
-
-        _noDeviceSince ??= now;
-        _noDevice |= now - _noDeviceSince >= NoDeviceSeconds;
-    }
-
-    // "Default" is listed even with nothing plugged in.
-    private bool HasNamedDevice()
-    {
+        bool anyNamed = false;
+        bool wanted = _micDevice is "" or "Default";
         foreach (var name in _mic.Devices)
         {
-            if (name != "Default")
-            {
-                return true;
-            }
+            anyNamed |= name != "Default";   // "Default" is listed even with nothing plugged in
+            wanted |= name == _micDevice;
         }
 
-        return false;
+        if (_recovery.Update(now, _mic.Problem is not null, anyNamed, wanted))
+        {
+            _mic.Select(_micDevice);
+            ResetResampler();
+        }
     }
+#if DEBUG
+
+    /// <summary>Longest main-thread cost of one frame of voice, for the automatic player.</summary>
+    public double WorstFrameMs { get; set; }
+
+    /// <summary>Non-zero samples still held for the replay.</summary>
+    public int BufferedSamples
+    {
+        get
+        {
+            int held = 0;
+            foreach (short sample in _buffer.Storage)
+            {
+                held += sample != 0 ? 1 : 0;
+            }
+
+            return held;
+        }
+    }
+#endif
 }
