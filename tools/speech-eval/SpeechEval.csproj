@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Dev-only and deliberately outside IGL.sln: it needs a local speech model to do anything. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>IGL.SpeechEval</RootNamespace>
+    <!-- Program sets the invariant culture for the whole run. -->
+    <NoWarn>CA1305</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Vosk" Version="0.3.38" />
+    <ProjectReference Include="../../src/IGL.Core/IGL.Core.csproj" />
+  </ItemGroup>
+  <!-- The game's own recogniser, compiled from source, so the numbers describe the shipped code. -->
+  <ItemGroup>
+    <Compile Include="../../game/scripts/Speech/Engine/IRecognizer.cs" Link="Game/IRecognizer.cs" />
+    <Compile Include="../../game/scripts/Speech/Vosk/VoskEngine.cs" Link="Game/VoskEngine.cs" />
+  </ItemGroup>
+</Project>
