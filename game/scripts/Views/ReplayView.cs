@@ -77,8 +77,8 @@ public sealed partial class ReplayView : ScreenView
 
         if (best is null)
         {
-            // Nothing to replay: say what the game asks for, not praise for a call never made.
-            Caption(Strings.Get(Strings.UiBriefLine), Palette.SkyBlue);
+            // Nothing to replay: encourage, without praise for a call never made.
+            Caption(Strings.Get(Strings.UiReplayNoCall), Palette.SkyBlue);
         }
         else if (Shown % LoopSeconds >= AnswerAt)
         {

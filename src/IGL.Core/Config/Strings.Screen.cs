@@ -86,6 +86,8 @@ public static partial class Strings
 
     public const string UiMapFallback = "UI_MAP_FALLBACK";
 
+    public const string UiReplayNoCall = "UI_REPLAY_NO_CALL";
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -144,6 +146,7 @@ public static partial class Strings
             [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
             [UiRoundPoints] = "Points earned: {points}",
             [UiMapFallback] = "FALL BACK SPOT",
+            [UiReplayNoCall] = "Next time, call what you see!",
         })
         {
             table.Add(id, text);

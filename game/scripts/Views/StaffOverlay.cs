@@ -178,7 +178,7 @@ public sealed partial class StaffOverlay : Control, IGameView
                     && !r.StartsWith("K ", System.StringComparison.Ordinal)
                     // The board may not use the game's monitor, so moving it needs a third one.
                     && (DisplayServer.GetScreenCount() > 2 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
-        .Select(r => r.StartsWith("M ", System.StringComparison.Ordinal) ? "M show or hide this list" : r)
+        .Select(r => r.StartsWith("M ", System.StringComparison.Ordinal) ? Strings.Get(Strings.StaffListKey) : r)
         .ToArray();
 
     private void PaintConfirm()
