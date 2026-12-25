@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Godot;
+using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 
 namespace IGL.Game.Views;
@@ -9,48 +10,63 @@ namespace IGL.Game.Views;
 /// <summary>The top-N table, shared by the in-flow screen and the second-monitor window.</summary>
 public static class BoardPainter
 {
-    /// <summary>Rows fill the given width; highlightRank is 1-based, 0 for none.</summary>
+    /// <summary>The board's title, one word to a line, the last one in gold.</summary>
+    public static void Heading(CanvasItem canvas, float x, float y)
+    {
+        string[] words = Strings.Get(Strings.UiBoardTitle).Split(' ');
+        for (int i = 0; i < words.Length; i++)
+        {
+            ScreenKit.Over(canvas, words[i], x, y + (i * 182), 190, i == words.Length - 1 ? Palette.Gold : Palette.CloudWhite, 600, ScreenKit.Heavy);
+        }
+    }
+
+    /// <summary>Rows fill the given area; highlightRank is 1-based, 0 for none.</summary>
     public static void Table(CanvasItem canvas, IReadOnlyList<LeaderboardEntry> entries, int rows,
                              Rect2 area, int highlightRank, float pop = 1)
     {
         float rowHeight = area.Size.Y / rows;
         float w = area.Size.X;
         float x = area.Position.X;
-        int size = (int)(rowHeight * 0.62f);
+        int size = (int)Math.Min(rowHeight * 0.76f, w * 0.085f);
+        int titleSize = Math.Max(ScreenKit.Small, (int)(size * 0.4f));
+        ScreenKit.Surface(canvas, area.Grow(20), 0.86f, 28);
         for (int i = 0; i < rows; i++)
         {
-            float y = area.Position.Y + i * rowHeight;
-            float mid = y + rowHeight / 2 - 3;
+            float y = area.Position.Y + (i * rowHeight);
+            float mid = y + (rowHeight / 2);
             bool mine = i + 1 == highlightRank;
-            var rect = new Rect2(x, y, w, rowHeight - 6);
+            var ink = Palette.CloudWhite;
+            var gold = Palette.Gold;
             if (mine)
             {
-                // The newest score grows into place, so the eye finds it.
-                rect = rect.Grow(14 * (1 - pop));
-                canvas.DrawRect(rect, ScreenKit.Fade(Palette.Gold, 0.28f));
-                canvas.DrawRect(rect, Palette.Gold, false, 4);
+                // Your row is a solid gold bar that grows into place, so the eye finds it.
+                // Wider than the table, never taller: it must not cover its neighbours.
+                var bar = new Rect2(x - (40 * pop), y + 2, w + (80 * pop), rowHeight - 4);
+                ScreenKit.Surface(canvas, bar, 1, 16, Palette.Gold);
+                ink = gold = Palette.Navy;
             }
-            else
+            else if (i > 0 && i != highlightRank)
             {
-                canvas.DrawRect(rect, ScreenKit.Fade(Palette.ZoneOutline, i % 2 == 0 ? 0.7f : 0.4f));
+                canvas.DrawRect(new Rect2(x + 20, y, w - 40, 1), ScreenKit.Fade(Palette.CloudWhite, 0.1f));
             }
 
-            Color rankColour = i < 3 ? Palette.Gold : ScreenKit.Fade(Palette.CloudWhite, 0.7f);
-            ScreenKit.Text(canvas, (i + 1).ToString(CultureInfo.InvariantCulture), x + w * 0.06f, mid, size, rankColour, w * 0.09f);
+            var rankColour = mine ? Palette.Navy : i < 3 ? Palette.Gold : Palette.Dim;
+            ScreenKit.Text(canvas, (i + 1).ToString(CultureInfo.InvariantCulture), x + (w * 0.075f), mid, (int)(size * 0.8f), rankColour, w * 0.09f, ScreenKit.Heavy, HorizontalAlignment.Right);
             if (i >= entries.Count)
             {
-                canvas.DrawLine(new Vector2(x + w * 0.14f, mid), new Vector2(x + w * 0.28f, mid), ScreenKit.Fade(Palette.CloudWhite, 0.3f), 4);
+                canvas.DrawRect(new Rect2(x + (w * 0.13f), mid - 2, w * 0.1f, 4), ScreenKit.Fade(Palette.CloudWhite, 0.2f));
                 continue;
             }
 
             LeaderboardEntry e = entries[i];
-            ScreenKit.Text(canvas, e.Initials, x + w * 0.13f, mid, size, Palette.CloudWhite, w * 0.24f, ScreenKit.Heavy, HorizontalAlignment.Left);
-            ScreenKit.Text(canvas, e.Title, x + w * 0.40f, mid, (int)(size * 0.7f), ScreenKit.Fade(Palette.CloudWhite, 0.75f), w * 0.36f, align: HorizontalAlignment.Left);
-            ScreenKit.Text(canvas, Math.Max(0, e.Score).ToString("N0", CultureInfo.InvariantCulture), x + w * 0.97f, mid, size, Palette.Gold, w * 0.2f, align: HorizontalAlignment.Right);
+            ScreenKit.Text(canvas, e.Initials, x + (w * 0.13f), mid, size, ink, w * 0.26f, ScreenKit.Heavy, HorizontalAlignment.Left);
+            ScreenKit.Text(canvas, e.Title, x + (w * 0.42f), mid, titleSize, mine ? Palette.Navy : Palette.Dim, w * 0.34f, align: HorizontalAlignment.Left);
+            ScreenKit.Text(canvas, Math.Max(0, e.Score).ToString("N0", CultureInfo.InvariantCulture), x + (w * 0.965f), mid, size, gold, w * 0.2f, ScreenKit.Heavy, HorizontalAlignment.Right);
         }
     }
 
-    public static void AllTime(CanvasItem canvas, AllTimeBest? best, float centreX, float y)
+    /// <summary>The all-time best, crown first, starting at x.</summary>
+    public static void AllTime(CanvasItem canvas, AllTimeBest? best, float x, float y)
     {
         if (best is null)
         {
@@ -58,8 +74,7 @@ public static class BoardPainter
         }
 
         string text = best.Initials + "  " + Math.Max(0, best.Score).ToString("N0", CultureInfo.InvariantCulture);
-        float half = ScreenKit.Measure(ScreenKit.Bold, text, 44) / 2;
-        Icons.Crown(canvas, new Vector2(centreX - half - 50, y), 28, Palette.Gold);
-        ScreenKit.Text(canvas, text, centreX, y, 44, Palette.Gold, 700);
+        Icons.Crown(canvas, new Vector2(x + 30, y), 28, Palette.Gold);
+        ScreenKit.Over(canvas, text, x + 82, y, 56, Palette.Gold, 520, ScreenKit.Heavy);
     }
 }

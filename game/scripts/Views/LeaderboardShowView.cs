@@ -14,6 +14,12 @@ public sealed partial class LeaderboardShowView : ScreenView, IRankHighlight
     private int _rank;
     private int _score;
 
+    public override void _Ready()
+    {
+        base._Ready();
+        ScreenKit.Defocus(this);
+    }
+
     protected override bool Owns(Phase phase) => phase == Phase.LeaderboardShow;
 
     public void ClearHighlight() => _rank = 0;
@@ -34,24 +40,20 @@ public sealed partial class LeaderboardShowView : ScreenView, IRankHighlight
     protected override void Paint(IGameHost host, SessionView view)
     {
         ScreenKit.Backdrop(this);
-        ScreenKit.Text(this, Strings.Get(Strings.UiBoardTitle), 960, 105, 90, Palette.Gold, font: ScreenKit.Heavy);
-        if (view.KeyboardMode)
-        {
-            ScreenKit.Text(this, Strings.Get(Strings.UiBoardKeyboard), 960, 180, 36, Palette.SkyBlue);
-        }
-
+        const float x = ScreenKit.Margin;
+        BoardPainter.Heading(this, x, 210);
         int rows = host.Config.DisplayTopN;
         var top = LeaderboardModel.Top(host.Board, view.KeyboardMode, host.Config);
-        float pop = (float)Math.Clamp(Shown / 0.5, 0, 1);
-        BoardPainter.Table(this, top, rows, new Rect2(310, 215, 1300, 690), _rank, pop);
+        float pop = Motion.Reduced ? 1 : Motion.Out(Motion.At(Shown, 0.1, 0.45));
+        BoardPainter.Table(this, top, rows, new Rect2(760, 60, 1070, 960), _rank, pop);
 
         if (_rank > rows)
         {
             // Off the visible table: still tell the player where they landed.
-            ScreenKit.Text(this, "#" + _rank.ToString(CultureInfo.InvariantCulture) + "   "
-                + Math.Max(0, _score).ToString("N0", CultureInfo.InvariantCulture), 960, 945, 44, Palette.Gold);
+            ScreenKit.Over(this, "#" + _rank.ToString(CultureInfo.InvariantCulture), x, 752, 150, Palette.Gold, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, Math.Max(0, _score).ToString("N0", CultureInfo.InvariantCulture), x, 880, 80, Palette.CloudWhite, font: ScreenKit.Heavy);
         }
 
-        BoardPainter.AllTime(this, host.Board.AllTimeBest, 960, 1015);
+        BoardPainter.AllTime(this, host.Board.AllTimeBest, x, 1010);
     }
 }

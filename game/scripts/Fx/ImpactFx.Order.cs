@@ -3,40 +3,57 @@ using Godot;
 using IGL.Core.Arena;
 using IGL.Core.Session;
 using IGL.Core.Squad;
+using IGL.Game.Stage;
 using IGL.Game.Views;
 
 namespace IGL.Game.Fx;
 
-/// <summary>"They obeyed me": a ping on every teammate, then a sweep along each planned route.</summary>
+/// <summary>"They obeyed me": a ping on every teammate, then a sweep of light along each route.</summary>
 public sealed partial class ImpactFx
 {
     private const float OrderSeconds = 1.5f;
     private const float SweepSeconds = 0.55f; // the whole route is shown well within one second
     private const float TailShare = 0.45f;
     private const int Bots = 4;
-    private const int Waypoints = 16;
     private const int SpawnBit = 1 << 9;
 
-    private static readonly Rect2 SpawnPad = new(780, 946, 360, 68); // as ArenaView draws it
-
     private readonly Vector2[] _bots = new Vector2[Bots];
-    private readonly Vector2[,] _route = new Vector2[Bots, Waypoints];
-    private readonly float[,] _along = new float[Bots, Waypoints]; // distance from the start
-    private readonly int[] _length = new int[Bots];
-    private readonly Vector2[][] _rims = new Vector2[9][];
+    private readonly GroundFx.Ribbon[] _routes = new GroundFx.Ribbon[Bots];
+    private readonly GroundFx.Ribbon[] _heads = new GroundFx.Ribbon[Bots];
+    private readonly GroundFx.Disc[] _pings = new GroundFx.Disc[Bots];
+    private readonly GroundFx.Ribbon[] _goals = new GroundFx.Ribbon[10];
+    private readonly bool[] _planned = new bool[Bots];
     private int _botCount;
     private int _destinations; // one bit per zone, plus SpawnBit
     private float _orderAge = OrderSeconds;
 
-    private void BuildRims()
+    private void BuildOrder()
     {
-        for (var i = 0; i < _rims.Length; i++)
+        for (var i = 0; i < Bots; i++)
         {
-            var outline = ArenaLayout.Zones[i].Outline;
-            _rims[i] = new Vector2[outline.Length + 1];
-            outline.CopyTo(_rims[i], 0);
-            _rims[i][outline.Length] = outline[0];
+            _routes[i] = _stage.Ground.NewRibbon();
+            _routes[i].Style(Palette.SkyBlue);
+            _heads[i] = _stage.Ground.NewRibbon();
+            _heads[i].Style(Palette.SkyBlue, tip: 0.8f);
+            _pings[i] = _stage.Ground.NewDisc();
+            _pings[i].Style(Palette.CloudWhite, 0.14f);
         }
+
+        for (var i = 0; i < _goals.Length; i++)
+        {
+            _goals[i] = Loop(i < 9 ? ArenaLayout.Zones[i].Outline : Stronghold.Spawn, 0.16f);
+            _goals[i].Style(Palette.SkyBlue);
+        }
+    }
+
+    private GroundFx.Ribbon Loop(Vector2[] outline, float width)
+    {
+        var path = new Vector2[outline.Length + 1];
+        outline.CopyTo(path, 0);
+        path[outline.Length] = outline[0];
+        var ribbon = _stage.Ground.NewRibbon();
+        ribbon.Lay(path, width, 0.05f);
+        return ribbon;
     }
 
     private void RememberBots(SessionView view)
@@ -51,7 +68,7 @@ public sealed partial class ImpactFx
     /// <summary>Also covers a repeated order or a hold, which may move nobody.</summary>
     private void Acknowledge()
     {
-        System.Array.Clear(_length);
+        System.Array.Clear(_planned);
         _destinations = 0;
         _orderAge = 0f;
         Wake();
@@ -63,107 +80,58 @@ public sealed partial class ImpactFx
         foreach (var plan in plans)
         {
             var bot = (int)plan.Bot;
-            var count = Mathf.Min(plan.Path.Count, Waypoints);
-            _length[bot] = count;
-            for (var i = 0; i < count; i++)
+            var path = new Vector2[plan.Path.Count];
+            for (var i = 0; i < path.Length; i++)
             {
-                _route[bot, i] = ArenaLayout.ToGodot(plan.Path[i]);
-                _along[bot, i] = i == 0 ? 0f : _along[bot, i - 1] + _route[bot, i - 1].DistanceTo(_route[bot, i]);
+                path[i] = ArenaLayout.ToGodot(plan.Path[i]);
             }
 
+            _routes[bot].Lay(path, 0.09f, 0.045f);
+            _heads[bot].Lay(path, 0.24f, 0.055f);
+            _planned[bot] = _routes[bot].Length > 0f;
             _destinations |= plan.Destination is { } zone ? 1 << (int)zone : SpawnBit;
         }
     }
 
-    private void DrawOrder()
+    private void ShowOrder()
     {
-        if (_orderAge >= OrderSeconds)
-        {
-            return;
-        }
-
-        var alpha = Fade(_orderAge, OrderSeconds);
-        var head = ReducedMotion ? 1f : Mathf.Clamp(_orderAge / SweepSeconds, 0f, 1f);
-        head = Mathf.SmoothStep(0f, 1f, head);
-
-        for (var i = 0; i < _botCount; i++)
+        var on = _orderAge < OrderSeconds;
+        var alpha = on ? Fade(_orderAge, OrderSeconds) : 0f;
+        var head = ReducedMotion ? 1f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp(_orderAge / SweepSeconds, 0f, 1f));
+        for (var i = 0; i < Bots; i++)
         {
             // One ring per teammate: "heard you".
             var ping = ReducedMotion ? 1f : EaseOut(_orderAge / 0.3f);
-            var fade = Mathf.Clamp(1f - (_orderAge / 0.7f), 0f, 1f);
-            DrawArc(_bots[i], Mathf.Lerp(20f, 44f, ping), 0f, Mathf.Tau, 40, new Color(Palette.CloudWhite, fade), 4f, true);
-        }
+            var fade = on && i < _botCount ? Mathf.Clamp(1f - (_orderAge / 0.7f), 0f, 1f) : 0f;
+            _pings[i].Show(Ground(_bots[i], 0.05f), Mathf.Lerp(0.25f, 0.7f, ping), fade);
 
-        for (var bot = 0; bot < Bots; bot++)
-        {
-            var count = _length[bot];
-            if (count < 2)
+            if (!on || !_planned[i])
             {
+                _routes[i].Visible = false;
+                _heads[i].Visible = false;
                 continue;
             }
 
-            var total = _along[bot, count - 1];
+            var total = _routes[i].Length;
             var front = total * head;
-            DrawRoute(bot, 0f, front, new Color(Palette.SkyBlue, alpha * 0.55f), 5f);
-            if (ReducedMotion || _orderAge >= SweepSeconds)
-            {
-                continue;
-            }
-
-            var back = Mathf.Max(0f, front - (total * TailShare));
-            DrawRoute(bot, back, front, new Color(Palette.SkyBlue, alpha), 12f);
-            DrawRoute(bot, Mathf.Max(back, front - 60f), front, new Color(Palette.CloudWhite, alpha), 8f);
+            _routes[i].Show(0f, front, alpha * 0.6f);
+            var sweeping = !ReducedMotion && _orderAge < SweepSeconds + 0.1f;
+            _heads[i].Show(Mathf.Max(0f, front - (total * TailShare)), front, sweeping ? alpha : 0f);
         }
 
-        // Destinations close in as the sweep lands.
+        // Destinations light up as the sweep lands.
         var landed = ReducedMotion ? alpha : alpha * Mathf.Clamp((_orderAge - (SweepSeconds * 0.6f)) / 0.2f, 0f, 1f);
-        if (landed <= 0f)
+        for (var i = 0; i < _goals.Length; i++)
         {
-            return;
-        }
-
-        var grow = ReducedMotion ? 0f : 1f - EaseOut((_orderAge - (SweepSeconds * 0.6f)) / 0.35f);
-        var colour = new Color(Palette.SkyBlue, landed);
-        for (var i = 0; i < _rims.Length; i++)
-        {
-            if ((_destinations & (1 << i)) != 0)
+            var bit = i < 9 ? 1 << i : SpawnBit;
+            if (landed > 0f && (_destinations & bit) != 0)
             {
-                DrawZoneRim(i, 1f + (grow * 0.12f), colour, 8f);
+                _goals[i].Show(0f, _goals[i].Length, landed);
+            }
+            else
+            {
+                _goals[i].Visible = false;
             }
         }
-
-        if ((_destinations & SpawnBit) != 0)
-        {
-            DrawRect(SpawnPad.Grow(grow * 20f), colour, false, 8f);
-        }
-    }
-
-    private void DrawRoute(int bot, float from, float to, Color colour, float width)
-    {
-        for (var i = 1; i < _length[bot]; i++)
-        {
-            var start = _along[bot, i - 1];
-            var end = _along[bot, i];
-            if (end <= from || start >= to || end <= start)
-            {
-                continue;
-            }
-
-            var a = _route[bot, i - 1];
-            var b = _route[bot, i];
-            DrawLine(
-                a.Lerp(b, Mathf.Clamp((from - start) / (end - start), 0f, 1f)),
-                a.Lerp(b, Mathf.Clamp((to - start) / (end - start), 0f, 1f)),
-                colour, width, true);
-        }
-    }
-
-    /// <summary>A zone's outline scaled about its middle. Leaves the draw transform reset.</summary>
-    private void DrawZoneRim(int zone, float scale, Color colour, float width)
-    {
-        var centre = ArenaLayout.ToGodot(_arena!.Center((ZoneId)zone));
-        DrawSetTransform(centre * (1f - scale), 0f, new Vector2(scale, scale));
-        DrawPolyline(_rims[zone], colour, width, true);
-        DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 }

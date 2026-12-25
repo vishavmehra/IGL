@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using Godot;
+using IGL.Core.Config;
 using IGL.Core.Session;
 using IGL.Game.Bridge;
 using IGL.Game.Speech;
@@ -212,9 +213,10 @@ public sealed partial class MicPanel : Control, IGameView
     private void ShowDevice(string device, int index, int count)
     {
         _count = count;
-        _position = count == 0 ? "No microphone listed"
-            : index < 0 ? $"Microphone (not in the list of {count})"
-            : $"Microphone {index + 1} of {count}";
+        string n = count.ToString(CultureInfo.InvariantCulture);
+        _position = count == 0 ? Strings.Get(Strings.MicNoneListed)
+            : index < 0 ? Strings.Format(Strings.MicNotListed, ("n", n))
+            : Strings.Format(Strings.MicPosition, ("i", (index + 1).ToString(CultureInfo.InvariantCulture)), ("n", n));
         if (device == _device)
         {
             return;
@@ -254,38 +256,40 @@ public sealed partial class MicPanel : Control, IGameView
         }
 
         _clipLeft = _mic.Clipping ? ClipHoldSeconds : Math.Max(0, _clipLeft - delta);
-        Cache(ref _levelDb, ref _levelText, _mic.LevelDb, "Level now: ");
-        Cache(ref _floorDb, ref _floorText, _mic.FloorDb, "room ");
-        Cache(ref _speechDb, ref _speechText, MicMeter.ThresholdDb(_mic, _host?.Config), "speech above ");
+        Cache(ref _levelDb, ref _levelText, _mic.LevelDb, Strings.MicLevel);
+        Cache(ref _floorDb, ref _floorText, _mic.FloorDb, Strings.MicRoom);
+        Cache(ref _speechDb, ref _speechText, MicMeter.ThresholdDb(_mic, _host?.Config), Strings.MicSpeechAbove);
         if (_mic.LastHeard != _heard || _heardText.Length == 0)
         {
             _heard = _mic.LastHeard;
-            _heardText = _heard.Length == 0 ? "nothing yet" : "\u201C" + _heard + "\u201D";
+            _heardText = _heard.Length == 0 ? Strings.Get(Strings.MicNothingYet) : "\u201C" + _heard + "\u201D";
         }
     }
 
-    private static void Cache(ref int shown, ref string text, double db, string label)
+    private static void Cache(ref int shown, ref string text, double db, string id)
     {
         int value = double.IsFinite(db) ? (int)Math.Round(db) : -999;
         if (value != shown)
         {
             shown = value;
-            text = label + (value == -999 ? "silent" : value.ToString(CultureInfo.InvariantCulture) + " dB");
+            string reading = value == -999 ? Strings.Get(Strings.MicSilent)
+                : Strings.Format(Strings.MicDecibels, ("n", value.ToString(CultureInfo.InvariantCulture)));
+            text = Strings.Format(id, ("db", reading));
         }
     }
 
     private void PaintToast()
     {
         ScreenKit.Panel(this, new Rect2(460, 130, 1000, 150), Palette.Navy, Palette.Gold, 5, 24);
-        ScreenKit.Text(this, _count == 0 ? "No microphone found" : _position, 960, 175, 40, Palette.Gold, 950);
-        ScreenKit.Text(this, _count == 0 ? "Check the headset plug" : _device, 960, 235, 44, Palette.CloudWhite, 950);
+        ScreenKit.Text(this, _count == 0 ? Strings.Get(Strings.MicNoneFound) : _position, 960, 175, 40, Palette.Gold, 950);
+        ScreenKit.Text(this, _count == 0 ? Strings.Get(Strings.MicCheckPlug) : _device, 960, 235, 44, Palette.CloudWhite, 950);
     }
 
     private void PaintPanel()
     {
         ScreenKit.Panel(this, new Rect2(Left, 90, Wide, 740), Palette.Navy, Palette.SkyBlue, 5, 30);
-        ScreenKit.Text(this, "MIC TEST", Middle, 140, 54, Palette.Gold, Wide - 50, ScreenKit.Heavy);
-        ScreenKit.Text(this, _position, Middle, 198, 30, MapDraw.Dim, Wide - 50);
+        ScreenKit.Text(this, Strings.Get(Strings.MicTitle), Middle, 140, 54, Palette.Gold, Wide - 50, ScreenKit.Heavy);
+        ScreenKit.Text(this, _position, Middle, 198, 30, Palette.Dim, Wide - 50);
         bool two = _nameSecond.Length > 0;
         ScreenKit.Text(this, _nameFirst, Middle, two ? 238 : 256, 34, Palette.CloudWhite, Wide - 50);
         if (two)
@@ -296,12 +300,12 @@ public sealed partial class MicPanel : Control, IGameView
         if (_mic is not null)
         {
             PaintLevel(_mic);
-            ScreenKit.Text(this, "Last heard", Middle, 510, 28, MapDraw.Dim);
+            ScreenKit.Text(this, Strings.Get(Strings.MicLastHeard), Middle, 510, 28, Palette.Dim);
             ScreenKit.Text(this, _heardText, Middle, 552, 42, Palette.CloudWhite, Wide - 50);
         }
 
         PaintStatus();
-        ScreenKit.Text(this, "Ctrl+Shift+ D next mic \u00B7 M close", Middle, 800, 26, MapDraw.Dim, Wide - 50);
+        ScreenKit.Text(this, Strings.Get(Strings.MicKeys), Middle, 800, ScreenKit.Small, Palette.Dim, Wide - 50);
     }
 
     private void PaintLevel(IMicMonitor mic)
@@ -335,7 +339,7 @@ public sealed partial class MicPanel : Control, IGameView
         float y = 612;
         if (_mic is null)
         {
-            Warn("No microphone in this mode", ref y);
+            Warn(Strings.Get(Strings.MicNoneInMode), ref y);
         }
         else
         {
@@ -345,17 +349,17 @@ public sealed partial class MicPanel : Control, IGameView
             }
             else if (!_mic.Working)
             {
-                Warn("Waiting for audio", ref y);
+                Warn(Strings.Get(Strings.MicWaiting), ref y);
             }
 
             if (_mic.RoomTooLoud)
             {
-                Warn("Room too loud: mic close to the mouth", ref y);
+                Warn(Strings.Get(Strings.MicRoomLoud), ref y);
             }
 
             if (_clipLeft > 0)
             {
-                Warn("Clipping: move the mic away a little", ref y);
+                Warn(Strings.Get(Strings.MicClippingStaff), ref y);
             }
         }
 
@@ -363,11 +367,11 @@ public sealed partial class MicPanel : Control, IGameView
         if (y == 612)
         {
             DrawPolyline(new Vector2[] { new(Middle - 138, 632), new(Middle - 124, 646), new(Middle - 98, 616) }, Palette.Mint, 8, true);
-            ScreenKit.Text(this, "Mic is working", Middle + 30, 632, 34, Palette.Mint);
+            ScreenKit.Text(this, Strings.Get(Strings.MicWorking), Middle + 30, 632, 34, Palette.Mint);
         }
 
-        ScreenKit.Text(this, broken ? "Check the headset plug," : "Hold the button and say:", Middle, 716, 32, Palette.CloudWhite, Wide - 50);
-        ScreenKit.Text(this, broken ? "then Ctrl+Shift+D" : "two b main", Middle, 758, 44, Palette.Gold, Wide - 50, ScreenKit.Heavy);
+        ScreenKit.Text(this, Strings.Get(broken ? Strings.MicCheckThen : Strings.MicHoldAndSay), Middle, 716, 32, Palette.CloudWhite, Wide - 50);
+        ScreenKit.Text(this, Strings.Get(broken ? Strings.MicThenKey : Strings.MicSample), Middle, 758, 44, Palette.Gold, Wide - 50, ScreenKit.Heavy);
     }
 
     private void Warn(string text, ref float y)

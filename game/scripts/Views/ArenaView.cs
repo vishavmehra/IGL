@@ -1,174 +1,117 @@
+using System.Globalization;
 using Godot;
 using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Session;
 using IGL.Game.Bridge;
+using IGL.Game.Stage;
 
 namespace IGL.Game.Views;
 
-/// <summary>The static tactical board. Drawn once; Godot keeps the commands until the next redraw.</summary>
+/// <summary>Raises the Sky Table and floats the zone names over it.</summary>
 public partial class ArenaView : Node2D, IGameView
 {
     private const int Zones = 9;
+    private const float PushSeconds = 8f; // the camera starts leaning in this long before the hit
 
     private readonly string[] _names = new string[Zones];
-    private readonly Vector2[][] _rims = new Vector2[Zones][];
-    private ArenaGraph? _arena;
     private readonly string[] _keys = new string[Zones];
+    private string _fallback = "";
+    private SkyStage _stage = null!;
+    private int _drawn = -1;
     private bool _keyboard;
+    private bool _labels;
+    private Vector2 _pushTarget = new(960, 560);
 
     public void Bind(IGameHost host)
     {
-        _arena = host.Arena;
         ZIndex = -2;
+        _stage = SkyStage.Ensure(this);
+        _fallback = Strings.Get(Strings.UiMapFallback);
         for (var i = 0; i < Zones; i++)
         {
             _names[i] = Strings.Get("ZONE_" + (ZoneId)i);
             // PlayerInput maps keys 1-9 to zones in ZoneId order.
-            _keys[i] = (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
-            var outline = ArenaLayout.Zones[i].Outline;
-            _rims[i] = new Vector2[outline.Length + 1];
-            outline.CopyTo(_rims[i], 0);
-            _rims[i][outline.Length] = outline[0];
+            _keys[i] = (i + 1).ToString(CultureInfo.InvariantCulture);
         }
-
-        QueueRedraw();
     }
 
     public void OnEvent(GameEvent e)
     {
+        switch (e)
+        {
+            case FightResolved fight:
+                _pushTarget = ArenaLayout.ToGodot(_stage.Arena.Center(fight.Site));
+                break;
+            case PhaseChanged { To: Phase.RoundIntro }:
+            case ResetCompleted:
+                _pushTarget = new Vector2(960, 560);
+                break;
+        }
     }
 
     public void Refresh(SessionView view)
     {
-        if (view.KeyboardMode != _keyboard)
+        var match = MapDraw.InMatch(view.Phase);
+        _stage.SetPhaseMood(match ? StageMood.Match
+            : view.Phase == Phase.Attract ? StageMood.Attract : StageMood.Backdrop);
+        var push = view.Phase == Phase.RoundResolve ? 1f
+            : view.HitIn is { } left ? 1f - ((float)left / PushSeconds) : 0f;
+        _stage.Push(_pushTarget, push);
+        if (view.KeyboardMode != _keyboard || match != _labels)
         {
-            _keyboard = view.KeyboardMode;
+            (_keyboard, _labels) = (view.KeyboardMode, match);
+            QueueRedraw();
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        if (_drawn != _stage.Version)
+        {
             QueueRedraw();
         }
     }
 
     public override void _Draw()
     {
-        if (_arena is null)
+        _drawn = _stage.Version;
+        if (!_labels)
         {
             return;
         }
 
-        DrawBoard();
-        DrawRoutes(_arena);
         for (var i = 0; i < Zones; i++)
         {
-            DrawZone(i);
-        }
-    }
-
-    private void DrawBoard()
-    {
-        DrawRect(new Rect2(0, 0, 1920, 1080), Palette.Navy);
-        var grid = new Color(Palette.ZoneOutline, 0.28f);
-        for (var x = 60; x < 1920; x += 60)
-        {
-            DrawLine(new Vector2(x, 0), new Vector2(x, 1080), grid, 1f);
+            DrawName(i);
         }
 
-        for (var y = 60; y < 1080; y += 60)
-        {
-            DrawLine(new Vector2(0, y), new Vector2(1920, y), grid, 1f);
-        }
-
-        // The attackers' edge, broken where the hit countdown sits.
-        var edge = new Color(Palette.SignalRed, 0.55f);
-        DrawDashedLine(new Vector2(40, 108), new Vector2(850, 108), edge, 4f, 18f);
-        DrawDashedLine(new Vector2(1070, 108), new Vector2(1640, 108), edge, 4f, 18f);
-    }
-
-    private void DrawRoutes(ArenaGraph arena)
-    {
-        var spawn = ArenaLayout.ToGodot(arena.DefenderSpawn);
-        var route = new Color(Palette.SkyBlue, 0.22f);
-        DrawDashedLine(spawn, ArenaLayout.ToGodot(arena.Center(ZoneId.A_SITE)), route, 5f, 14f);
-        DrawDashedLine(spawn, ArenaLayout.ToGodot(arena.Center(ZoneId.MID)), route, 5f, 14f);
-        DrawDashedLine(spawn, ArenaLayout.ToGodot(arena.Center(ZoneId.B_SITE)), route, 5f, 14f);
-
-        // Corridors: a band between centres, mostly hidden under the zones drawn afterwards.
-        for (var i = 0; i < Zones; i++)
-        {
-            foreach (var other in arena.Neighbours((ZoneId)i))
-            {
-                if ((int)other < i)
-                {
-                    continue;
-                }
-
-                var a = ArenaLayout.ToGodot(arena.Center((ZoneId)i));
-                var b = ArenaLayout.ToGodot(arena.Center(other));
-                DrawLine(a, b, new Color(Palette.CloudWhite, 0.35f), 50f);
-                DrawLine(a, b, Palette.ZoneOutline, 44f);
-            }
-        }
-
-        DrawFallbackSpot(spawn);
-    }
-
-    // Shaped and named like a place on the map: a plain empty rectangle read as a text field.
-    private void DrawFallbackSpot(Vector2 spawn)
-    {
-        Vector2[] rim =
-        {
-            spawn + new Vector2(-140, -44), spawn + new Vector2(140, -44), spawn + new Vector2(185, 16),
-            spawn + new Vector2(140, 76), spawn + new Vector2(-140, 76), spawn + new Vector2(-185, 16),
-        };
-        DrawColoredPolygon(rim, Palette.ZoneOutline.Darkened(0.3f));
-        var edge = new Color(Palette.SkyBlue, 0.85f);
-        for (var i = 0; i < rim.Length; i++)
-        {
-            DrawDashedLine(rim[i], rim[(i + 1) % rim.Length], edge, 4f, 16f);
-        }
-
-        // Under the bots and their call-signs, which rest around the centre.
-        MapDraw.Centred(this, spawn + new Vector2(0, 54), Strings.Get(Strings.UiMapFallback), 26, Palette.CloudWhite);
-    }
-
-    private void DrawZone(int index)
-    {
-        var zone = ArenaLayout.Zones[index];
-        var fill = Palette.ZoneOutline.Darkened(zone.Site ? 0.18f : 0.42f);
-        DrawColoredPolygon(zone.Outline, fill);
-        DrawPolyline(_rims[index], new Color(Palette.CloudWhite, zone.Site ? 0.95f : 0.65f), zone.Site ? 5f : 3f, true);
-
-        if ((ZoneId)index == ZoneId.TOWER)
-        {
-            // Raised: a second inner wall.
-            DrawRect(new Rect2(872, 152, 176, 186), new Color(Palette.CloudWhite, 0.25f), false, 2f);
-        }
-
-        if (zone.Site)
-        {
-            var box = new Rect2(zone.Outline[0] + new Vector2(14, 14), zone.Outline[2] - zone.Outline[0] - new Vector2(28, 28));
-            DrawRect(box, new Color(Palette.Gold, 0.5f), false, 2f);
-        }
-
-        DrawName(index, zone);
+        // Beside its deck: the middle of the lower edge belongs to the HUD.
+        var home = _stage.ScreenOf(new Vector2(1165, 1004), 0.1f);
+        var half = MapDraw.TitleWidth(_fallback, 34) / 2f;
+        MapDraw.Title(this, home + new Vector2(half + 14f, 0), _fallback, 34, MapDraw.Dim.Lightened(0.35f));
     }
 
     /// <summary>The zone name, with its key cap on the left in keyboard mode; the pair stays centred.</summary>
-    private void DrawName(int index, in ArenaLayout.Shape zone)
+    private void DrawName(int index)
     {
+        var zone = ArenaLayout.Zones[index];
+        var at = _stage.ScreenOf(zone.Label, zone.Lift);
+        var colour = zone.Site ? Palette.CloudWhite : new Color(0.93f, 0.91f, 0.87f);
         if (!_keyboard)
         {
-            MapDraw.Centred(this, zone.Label, _names[index], zone.FontSize, Palette.CloudWhite);
+            MapDraw.Title(this, at, _names[index], zone.FontSize, colour);
             return;
         }
 
-        const float cap = 32f;
-        const float gap = 8f;
-        var left = zone.Label.X - ((cap + gap + MapDraw.Width(_names[index], zone.FontSize)) / 2f);
-        var box = new Rect2(left, zone.Label.Y - (cap / 2f), cap, cap);
+        const float cap = 34f;
+        const float gap = 9f;
+        var left = at.X - ((cap + gap + MapDraw.TitleWidth(_names[index], zone.FontSize)) / 2f);
+        var box = new Rect2(left, at.Y - (cap / 2f), cap, cap);
+        DrawRect(box.Grow(2f), Palette.Gold);
         DrawRect(box, Palette.Navy);
-        DrawRect(box, Palette.Gold, false, 3f);
         MapDraw.Centred(this, box.GetCenter(), _keys[index], 28, Palette.Gold);
-        MapDraw.Text(this, new Vector2(left + cap + gap, zone.Label.Y + (zone.FontSize * 0.36f)),
-            _names[index], zone.FontSize, Palette.CloudWhite);
+        var half = MapDraw.TitleWidth(_names[index], zone.FontSize) / 2f;
+        MapDraw.Title(this, new Vector2(left + cap + gap + half, at.Y), _names[index], zone.FontSize, colour);
     }
 }

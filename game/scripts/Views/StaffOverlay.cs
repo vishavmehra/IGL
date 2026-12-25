@@ -4,6 +4,7 @@ using IGL.Core.Config;
 using IGL.Core.Session;
 using IGL.Game.Board;
 using IGL.Game.Bridge;
+using IGL.Game.Speech;
 using GodotInput = Godot.InputEvent;
 
 namespace IGL.Game.Views;
@@ -14,9 +15,16 @@ namespace IGL.Game.Views;
 /// </summary>
 public sealed partial class StaffOverlay : Control, IGameView
 {
+    private const double WipeSeconds = 0.4;
+
+    private double _wipeLeft;
+
+    private const string Chord = "Ctrl+Shift+ ";
+
     private IGameHost? _host;
     private Phase _phase = Phase.Attract;
     private bool _staffOpen;
+    private bool _keyboard;
     private double _confirmLeft;
 
     /// <summary>Set false if the app maps the staff keys itself and calls the methods instead.</summary>
@@ -49,7 +57,13 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     public void Refresh(SessionView view)
     {
+        if (Screen(view.Phase) != Screen(_phase))
+        {
+            _wipeLeft = WipeSeconds;
+        }
+
         _phase = view.Phase;
+        _keyboard = view.KeyboardMode;
         QueueRedraw();
     }
 
@@ -110,6 +124,12 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     public override void _Process(double delta)
     {
+        if (_wipeLeft > 0)
+        {
+            _wipeLeft -= delta;
+            QueueRedraw();
+        }
+
         if (_confirmLeft > 0)
         {
             _confirmLeft -= delta;
@@ -124,11 +144,16 @@ public sealed partial class StaffOverlay : Control, IGameView
             return;
         }
 
+        PaintWipe();
+
         // Rounds have their own HUD along the top, so the banner stays off them.
-        if (!_host.VoiceAvailable && _phase is Phase.Attract or Phase.Calibrate or Phase.Result)
+        if ((_keyboard || !_host.VoiceAvailable) && !MapDraw.InMatch(_phase))
         {
-            ScreenKit.Panel(this, new Rect2(360, 0, 1200, 56), Palette.Navy, Palette.SignalRed, 4, 16);
-            ScreenKit.Text(this, Strings.Get(Strings.UiKeyboardBanner), 960, 28, 34, Palette.CloudWhite, 1160);
+            // The board's table starts at the very top, so there the tab moves over to its empty left.
+            float tab = _phase == Phase.LeaderboardShow ? ScreenKit.Edge : 560;
+            ScreenKit.Surface(this, new Rect2(tab, -20, 800, 74), 0.94f, 20);
+            DrawCircle(new Vector2(tab + 40, 26), 9, Palette.SignalRed);
+            ScreenKit.Text(this, Strings.Get(Strings.UiKeyboardBanner), tab + 415, 26, ScreenKit.Small, Palette.CloudWhite, 700);
         }
 
         if (_staffOpen)
@@ -142,35 +167,85 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
     }
 
+    // The three round phases are one screen; everything else is its own.
+    private static Phase Screen(Phase phase) =>
+        phase is Phase.RoundLive or Phase.RoundResolve ? Phase.RoundIntro : phase;
+
+    // Every change of screen passes through cloud: the new one is already there and the bank clears off it.
+    private void PaintWipe()
+    {
+        if (_wipeLeft <= 0)
+        {
+            return;
+        }
+
+        float left = (float)(_wipeLeft / WipeSeconds);
+        float cover = left * left;
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.92f * cover));
+        if (Motion.Reduced)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 9; i++)
+        {
+            float side = i % 2 == 0 ? -1 : 1;
+            var at = new Vector2(960 + (side * (220 + ((i % 3) * 180) + ((1 - left) * 900))), 80 + (i * 118));
+            ScreenKit.Glow(this, at, new Vector2(1300, 520), ScreenKit.Fade(new Color("9a93a8"), 0.55f * left));
+        }
+    }
+
+    /// <summary>Why voice is off, in words for staff; null asks the speech source.</summary>
+    public System.Func<string?>? VoiceReason { get; set; }
+
+    // The speech source is a sibling in the game; previews and dev runs have none.
+    private string? SourceReason()
+    {
+        var source = GetParent().GetChildren().OfType<VoiceSpeechSource>().FirstOrDefault();
+        return source?.Problem ?? (source?.SlowLoad == true ? Strings.Get(Strings.StaffSpeechSlow) : null);
+    }
+
     private void PaintStaff()
     {
-        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.97f));
-        ScreenKit.Brackets(this, new Rect2(260, 90, 1400, 900), Palette.Gold, 60, 6);
+        const float x = ScreenKit.Margin;
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), Palette.Navy);
 
         // "STAFF — keys · keys" becomes a heading and one row per key.
         string[] head = Strings.Get(Strings.StaffTitle).Split(" \u2014 ", 2);
-        ScreenKit.Text(this, head[0], 960, 180, 90, Palette.Gold, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, head[0], x, 170, 176, Palette.Gold, font: ScreenKit.Heavy);
         string[] rows = head.Length > 1 ? head[1].Split(" \u00B7 ") : System.Array.Empty<string>();
         if (!_host!.VoiceAvailable)
         {
             rows = WithoutDeadKeys(rows);
         }
-        for (int i = 0; i < rows.Length; i++)
+
+        float y = 190;
+        foreach (string row in rows)
         {
-            ScreenKit.Text(this, rows[i], 960, 290 + i * 66, 40, Palette.CloudWhite, 1300);
+            // The shared chord is named once, above its keys.
+            string text = row;
+            if (text.StartsWith(Chord, System.StringComparison.Ordinal))
+            {
+                text = text[Chord.Length..];
+                ScreenKit.Over(this, Chord.TrimEnd(), x, 340, ScreenKit.Label, Palette.Dim);
+            }
+
+            Glyphs.KeyLine(this, text, 760, y, ScreenKit.Body, Palette.CloudWhite);
+            DrawRect(new Rect2(760, y + 46, 1060, 1), ScreenKit.Fade(Palette.CloudWhite, 0.1f));
+            y += 92;
         }
 
         // Where the board and the session log are, for whoever has to copy them off the booth PC.
-        ScreenKit.Text(this, ProjectSettings.GlobalizePath("user://"), 960, 975, 22, Palette.SkyBlue, 1300);
+        ScreenKit.Over(this, ProjectSettings.GlobalizePath("user://"), x, 410, ScreenKit.Small, Palette.Dim, 620);
 
         if (_host!.StorageProblem is { } problem)
         {
-            ScreenKit.Text(this, problem, 960, 860, 40, Palette.SignalRed, 1300);
+            ScreenKit.Over(this, problem, x, 960, ScreenKit.Label, Palette.SignalRed, 1720);
         }
 
         if (!_host.VoiceAvailable)
         {
-            ScreenKit.Text(this, Strings.Get(Strings.StaffMicMissing), 960, 930, 40, Palette.SignalRed, 1300);
+            ScreenKit.Over(this, (VoiceReason ?? SourceReason)() ?? Strings.Get(Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
         }
     }
 
@@ -187,8 +262,9 @@ public sealed partial class StaffOverlay : Control, IGameView
     private void PaintConfirm()
     {
         var box = new Rect2(260, 420, 1400, 240);
-        ScreenKit.Panel(this, box, Palette.Navy, Palette.SignalRed, 8, 40);
-        ScreenKit.Text(this, Strings.Get(Strings.StaffConfirmClear), 960, 520, 56, Palette.CloudWhite, 1320, ScreenKit.Heavy);
-        ScreenKit.TimeBar(this, new Rect2(360, 600, 1200, 16), _confirmLeft / _host!.Config.StaffConfirmSeconds, Palette.SignalRed);
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.6f));
+        ScreenKit.Panel(this, box, Palette.Navy, Palette.SignalRed, 8, 24);
+        ScreenKit.Text(this, Strings.Get(Strings.StaffConfirmClear), 960, 516, 72, Palette.CloudWhite, 1300, ScreenKit.Heavy);
+        ScreenKit.TimeBar(this, new Rect2(360, 600, 1200, 12), _confirmLeft / _host!.Config.StaffConfirmSeconds, Palette.SignalRed);
     }
 }

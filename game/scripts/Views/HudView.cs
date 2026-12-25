@@ -4,11 +4,12 @@ using IGL.Core.Rules;
 using IGL.Core.Session;
 using IGL.Core.Squad;
 using IGL.Core.Voice;
+using IGL.Game.Audio;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
 
-/// <summary>Match HUD state. It repeats what Core reports and only formats it; drawing is in HudView.Draw.</summary>
+/// <summary>Match HUD state. It repeats what Core reports and only formats it; drawing is in HudView.Draw and HudView.Voice.</summary>
 public partial class HudView : Node2D, IGameView
 {
     private const float HeardSeconds = 3f;
@@ -28,8 +29,6 @@ public partial class HudView : Node2D, IGameView
     private string _popup = "";
     private string _captionNew = "";
     private string _captionOld = "";
-    private string _speakerNew = "";
-    private string _speakerOld = "";
     private string _hintFirst = "";
     private string _hintSecond = "";
     private string? _hintFirstId;
@@ -58,6 +57,46 @@ public partial class HudView : Node2D, IGameView
     private float _captionNewLeft;
     private float _captionOldLeft;
 
+    // Animation only; no rule reads any of these.
+    private const int WaveBars = 56;
+    private const float WaveStep = 1f / 30f;
+
+    private readonly float[] _wave = new float[WaveBars];
+    private readonly double[] _botChangedAt = new double[4];
+    private BotId? _orderBot;
+    private double _time;
+    private double _heardAt;
+    private double _orderAt;
+    private double _talkAt = -10;
+    private double _roundAt;
+    private double _resolveAt;
+    private float _waveClock;
+    private float _scoreShown;
+    private bool _intro;
+
+    /// <summary>Speech level 0..1 for the voice strip, set by the meter; 0 without a microphone.</summary>
+    /// <summary>The frames are a recording: only the words, the captions and the table remain.</summary>
+    public bool Replaying { get; set; }
+
+    internal static float MicLevel { get; set; }
+
+    public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;
+
+    public override void _ExitTree() => VoiceLinePlayer.Started -= OnLine;
+
+    // Only lines that really start are captioned; a dropped one never shows.
+    private void OnLine(string lineId)
+    {
+        if (Caption.IsTeammate(lineId))
+        {
+            _captionOld = _captionNew;
+            _captionOldLeft = _captionNewLeft;
+            _captionNew = lineId;
+            _captionNewLeft = CaptionSeconds;
+            QueueRedraw();
+        }
+    }
+
     public void Bind(IGameHost host)
     {
         _host = host;
@@ -80,6 +119,7 @@ public partial class HudView : Node2D, IGameView
                 _mark = Mark.None;
                 _unrecognised = u.Unrecognised;
                 _heardLeft = HeardSeconds;
+                _heardAt = _time;
                 break;
             case CallScored scored:
                 Scored(scored.Record);
@@ -87,6 +127,8 @@ public partial class HudView : Node2D, IGameView
                 break;
             case OrderAccepted accepted:
                 _order = OrderText(accepted.Order) + "  ·  " + accepted.BotCallSign.ToUpperInvariant();
+                _orderBot = System.Enum.TryParse<BotId>(accepted.BotCallSign, true, out var speaker) ? speaker : null;
+                _orderAt = _time;
                 _orderOnTime = accepted.OnTime;
                 _orderLeft = OrderSeconds;
                 if (_mark == Mark.None && _heardLeft > 0f && !_unrecognised)
@@ -94,14 +136,6 @@ public partial class HudView : Node2D, IGameView
                     Stamp(Mark.Good);
                 }
 
-                break;
-            case VoiceLineRequested line when line.Speaker != VoiceLines.Commander:
-                _captionOld = _captionNew;
-                _speakerOld = _speakerNew;
-                _captionOldLeft = _captionNewLeft;
-                _speakerNew = line.Speaker.ToUpperInvariant() + ":";
-                _captionNew = Strings.Get(line.LineId);
-                _captionNewLeft = CaptionSeconds;
                 break;
             case RoundEnded ended:
                 _roundWon = ended.Won;
@@ -112,6 +146,8 @@ public partial class HudView : Node2D, IGameView
                 break;
             case ResetCompleted:
                 _scoredThisTick = false;
+                _scoreShown = 0;
+                _score = "0";
                 _heardLeft = _orderLeft = _popupLeft = _captionNewLeft = _captionOldLeft = 0f;
                 break;
         }
@@ -139,6 +175,15 @@ public partial class HudView : Node2D, IGameView
         if (resolving != _resolving)
         {
             _resolving = resolving;
+            _resolveAt = _time;
+            QueueRedraw();
+        }
+
+        var intro = view.Phase == Phase.RoundIntro;
+        if (intro != _intro)
+        {
+            _intro = intro;
+            _roundAt = _time;
             QueueRedraw();
         }
 
@@ -149,12 +194,7 @@ public partial class HudView : Node2D, IGameView
             QueueRedraw();
         }
 
-        if (view.Score.Total != _total)
-        {
-            _total = view.Score.Total;
-            _score = _total.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            QueueRedraw();
-        }
+        _total = view.Score.Total;
 
         var tenths = view.Phase == Phase.RoundLive && view.HitIn is { } hit ? Mathf.CeilToInt(Mathf.Max(0f, (float)hit) * 10f) : -1;
         if (tenths != _tenths)
@@ -172,6 +212,7 @@ public partial class HudView : Node2D, IGameView
             {
                 _botOrderIds[id] = order;
                 _botOrders[id] = order is { } o ? OrderText(o) : "";
+                _botChangedAt[id] = _time;
                 QueueRedraw();
             }
         }
@@ -198,6 +239,7 @@ public partial class HudView : Node2D, IGameView
     public override void _Process(double delta)
     {
         var dt = (float)delta;
+        _time += delta;
         var changed = Expire(ref _heardLeft, dt) | Expire(ref _orderLeft, dt)
             | Expire(ref _captionNewLeft, dt) | Expire(ref _captionOldLeft, dt);
         if (_popupLeft > 0f)
@@ -206,19 +248,46 @@ public partial class HudView : Node2D, IGameView
             changed = true; // it moves
         }
 
+        // The score counts up to what Core reports, so a change is seen as a change.
+        if (!Mathf.IsEqualApprox(_scoreShown, _total))
+        {
+            _scoreShown = Mathf.MoveToward(_scoreShown, _total, Mathf.Max(60f, Mathf.Abs(_total - _scoreShown) * 4f) * dt);
+            _score = Mathf.RoundToInt(_scoreShown).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+            changed = true;
+        }
+
         // VERIFY IN GODOT: the Shell's push-to-talk device is mapped to the "ptt" action.
         var talking = Input.IsActionPressed("ptt");
         if (talking != _talking)
         {
             _talking = talking;
+            _talkAt = _time;
             changed = true;
         }
 
-        if (changed)
+        if (talking && !_keyboard)
+        {
+            _waveClock += dt;
+            while (_waveClock >= WaveStep)
+            {
+                _waveClock -= WaveStep;
+                System.Array.Copy(_wave, 1, _wave, 0, WaveBars - 1);
+                _wave[WaveBars - 1] = MicLevel;
+                changed = true;
+            }
+        }
+
+        if (changed || Animating)
         {
             QueueRedraw();
         }
     }
+
+    // Short moves after an event, and in voice mode the strip breathes; a keyboard HUD rests.
+    private bool Animating =>
+        !_keyboard || _talking || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
+        || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || (_tenths >= 0 && _tenths <= 30)
+        || _time - System.Math.Max(System.Math.Max(_botChangedAt[0], _botChangedAt[1]), System.Math.Max(_botChangedAt[2], _botChangedAt[3])) < 0.6;
 
     private static bool Expire(ref float left, float dt)
     {

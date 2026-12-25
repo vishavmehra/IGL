@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using Godot;
 using IGL.Core.Session;
 using IGL.Game.Bridge;
+using IGL.Game.Stage;
+using IGL.Game.Views;
 
 namespace IGL.Game.Playback;
 
@@ -49,6 +51,13 @@ public sealed partial class StageFeed : Node, IGameView
         var before = _feed.Source;
         _feed.Step(_live, view);
         _live.Clear();
+
+        // Demo frames say RoundLive, so the camera is told it is still the start screen.
+        SkyStage.Current?.SetMood(_feed.Source == FeedSource.Demo ? StageMood.Attract : null);
+        if (_hud is HudView hud)
+        {
+            hud.Replaying = _feed.Source == FeedSource.Replay;
+        }
 
         if (_feed.Source != before)
         {

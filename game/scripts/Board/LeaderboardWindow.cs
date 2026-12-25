@@ -220,12 +220,13 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
             }
 
             ScreenKit.Backdrop(this);
-            ScreenKit.Text(this, Strings.Get(Strings.UiBoardTitle), 960, 100, 100, Palette.Gold, font: ScreenKit.Heavy);
+            BoardPainter.Heading(this, ScreenKit.Margin, 180);
             if (View is { Phase: Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve } view)
             {
                 string now = Strings.Format(Strings.UiBoardNow, ("n", (view.RoundIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
-                ScreenKit.Panel(this, new Rect2(560, 165, 800, 70), ScreenKit.Fade(Palette.SkyBlue, 0.25f), Palette.SkyBlue);
-                ScreenKit.Text(this, now, 960, 200, 44, Palette.CloudWhite, 760);
+                ScreenKit.Surface(this, new Rect2(ScreenKit.Margin - 20, 620, 560, 96), 0.92f, 48);
+                DrawCircle(new Vector2(ScreenKit.Margin + 28, 668), 12, Palette.SkyBlue);
+                ScreenKit.Text(this, now, ScreenKit.Margin + 60, 668, ScreenKit.Label, Palette.CloudWhite, 450, align: HorizontalAlignment.Left);
             }
 
             int rows = Host.Config.DisplayTopN;
@@ -234,15 +235,15 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
             var keyboard = LeaderboardModel.Top(Host.Board, true, Host.Config);
             bool split = keyboard.Count > 0;
             bool keyboardPlayer = View?.KeyboardMode ?? false;
-            var area = split ? new Rect2(60, 260, 1100, 710) : new Rect2(310, 260, 1300, 710);
+            var area = split ? new Rect2(620, 70, 710, 940) : new Rect2(760, 70, 1070, 940);
             BoardPainter.Table(this, voice, rows, area, keyboardPlayer ? 0 : Rank, pop);
             if (split)
             {
-                ScreenKit.Text(this, Strings.Get(Strings.UiBoardKeyboard), 1530, 230, 34, Palette.SkyBlue, 660);
-                BoardPainter.Table(this, keyboard, rows, new Rect2(1200, 260, 660, 710), keyboardPlayer ? Rank : 0, pop);
+                ScreenKit.Over(this, Strings.Get(Strings.UiBoardKeyboard), 1380, 100, ScreenKit.Label, Palette.SkyBlue, 500);
+                BoardPainter.Table(this, keyboard, rows, new Rect2(1380, 150, 480, 860), keyboardPlayer ? Rank : 0, pop);
             }
 
-            BoardPainter.AllTime(this, Host.Board.AllTimeBest, 960, 1025);
+            BoardPainter.AllTime(this, Host.Board.AllTimeBest, ScreenKit.Margin, 1010);
         }
     }
 }

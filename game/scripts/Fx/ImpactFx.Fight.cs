@@ -1,26 +1,117 @@
 using Godot;
 using IGL.Core.Arena;
+using IGL.Game.Stage;
 using IGL.Game.Views;
 
 namespace IGL.Game.Fx;
 
-/// <summary>The fight at the site: a few tracers, then a wash that says what Core decided.</summary>
+/// <summary>The fight at the site: tracers across the deck, then light that says what Core decided.</summary>
 public sealed partial class ImpactFx
 {
     private const float FightSeconds = 1.9f;
     private const float WashAt = 0.6f;
     private const float TracerSeconds = 0.24f;
     private const int Tracers = 12;
+    private const int Shards = 16;
     private const float SiteReach = 200f; // a bot this close to the site centre is in the fight
-    private const float MarkDrop = 100f;  // below the bots and their call-signs
+    private const float MarkAside = 250f; // plane units beside the site, clear of pieces and name
 
+    private const int Raiders = 3;
+    private const int Puffs = 10;
+
+    // Staging only, not a count: the reveals and Core's result already said what happened.
+    private readonly Node3D[] _raiders = new Node3D[Raiders];
+    private readonly MeshInstance3D[] _dust = new MeshInstance3D[Puffs];
+    private readonly MeshInstance3D[] _tracers = new MeshInstance3D[Tracers];
+    private readonly MeshInstance3D[] _shards = new MeshInstance3D[Shards];
+    private readonly GroundFx.Ribbon[] _walls = new GroundFx.Ribbon[9];
+    private static readonly StringName DustAlpha = "alpha";
+    private GroundFx.Disc _wash = null!;
+    private MeshInstance3D _flash = null!;
+    private OmniLight3D _burst = null!;
     private ZoneId _site;
     private bool _held;
     private bool _celebrate;
     private float _fightAge = FightSeconds;
 
+    private void BuildFight()
+    {
+        var bolt = new BoxMesh { Size = new Vector3(1f, 0.1f, 0.1f) };
+        var stone = GD.Load<Shader>("res://art/shaders/stone.gdshader");
+        for (var i = 0; i < Raiders; i++)
+        {
+            _raiders[i] = Pieces.Enemy(stone);
+            _stage.Ground.AddChild(_raiders[i]);
+        }
+
+        var quad = new QuadMesh { Size = Vector2.One };
+        var puff = GD.Load<Shader>("res://art/shaders/puff.gdshader");
+        for (var i = 0; i < Puffs; i++)
+        {
+            var material = new ShaderMaterial { Shader = puff, RenderPriority = 3 };
+            material.SetShaderParameter("seed", i * 3.7f);
+            _dust[i] = new MeshInstance3D { Mesh = quad, MaterialOverride = material, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _stage.Ground.AddChild(_dust[i]);
+        }
+        for (var i = 0; i < Tracers; i++)
+        {
+            var colour = (i % 2 == 0 ? Palette.SignalRed : Palette.SkyBlue).Lightened(0.35f);
+            _tracers[i] = _stage.Ground.NewSolid(bolt, colour);
+        }
+
+        var shard = Pieces.Shard(0.06f);
+        for (var i = 0; i < Shards; i++)
+        {
+            _shards[i] = _stage.Ground.NewSolid(shard, Palette.Gold);
+        }
+
+        for (var i = 0; i < 9; i++)
+        {
+            _walls[i] = Loop(ArenaLayout.Zones[i].Outline, 0.16f);
+        }
+
+        _wash = _stage.Ground.NewDisc();
+        _flash = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(1.9f, 1.0f) },
+            MaterialOverride = Glow(),
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        _stage.Ground.AddChild(_flash);
+        _burst = new OmniLight3D { OmniRange = 3.2f, LightEnergy = 0f, Visible = false };
+        _stage.Ground.AddChild(_burst);
+    }
+
+    // A soft warm ball of light, added over whatever stands there.
+    private static StandardMaterial3D Glow() => new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+        BillboardKeepScale = true,
+        NoDepthTest = true,
+        DisableFog = true,
+        RenderPriority = 4,
+        AlbedoTexture = new GradientTexture2D
+        {
+            Width = 128,
+            Height = 128,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0f),
+            Gradient = new Gradient
+            {
+                Offsets = new[] { 0f, 0.3f, 1f },
+                Colors = new[] { new Color(1f, 0.9f, 0.68f, 0.85f), new Color(1f, 0.62f, 0.26f, 0.5f), new Color(1f, 0.45f, 0.15f, 0f) },
+            },
+        },
+    };
+
     private void StartFight(ZoneId site, bool defendersWon)
     {
+        _walls[(int)_site].Visible = false;
         _site = site;
         _held = defendersWon;
         _celebrate = false;
@@ -30,45 +121,149 @@ public sealed partial class ImpactFx
 
     private void Celebrate(bool won) => _celebrate = won && _fightAge < FightSeconds;
 
-    private void DrawFight()
+    private Vector2 Site => ArenaLayout.ToGodot(_arena!.Center(_site));
+
+    private void ShowFight()
     {
-        if (_fightAge >= FightSeconds || _arena is null)
+        if (_arena is null)
         {
             return;
         }
 
-        var centre = ArenaLayout.ToGodot(_arena.Center(_site));
-        var wash = _fightAge - WashAt;
-        if (wash > 0f)
-        {
-            DrawOutcome(centre, wash);
-        }
+        var on = _fightAge < FightSeconds;
+        var age = _fightAge - WashAt;
+        var life = FightSeconds - WashAt;
+        // A slow rise and fall on one site only: never a flash.
+        var alpha = on && age > 0f ? Mathf.Clamp(Mathf.Min(age / 0.25f, (life - age) / 0.4f), 0f, 1f) : 0f;
+        ShowTracers(on);
+        _stage.Fight = on ? Site : null;
 
-        DrawTracers(centre);
-    }
+        var colour = _held ? Palette.Mint : Palette.SignalRed;
+        var wall = _walls[(int)_site];
+        // Held: a solid wall of light. Lost: the same wall broken.
+        wall.Style(colour, dash: _held ? 0f : 0.55f);
+        wall.Show(0f, wall.Length, alpha);
+        _wash.Style(colour, 0.02f, 0f, 0.4f);
+        var centre = Ground(Site, 0.07f);
+        _wash.Show(centre, ReducedMotion ? 2f : 0.9f + (0.7f * EaseOut(age / 0.7f)), alpha * 0.7f);
+        ShowRaiders(on);
+        ShowDust(on);
 
-    private void DrawTracers(Vector2 centre)
-    {
-        var approaches = _arena!.ApproachZones(_site);
-        for (var i = 0; i < Tracers; i++)
+        // Two soft swells of light as the sides clash, then the verdict's colour.
+        var clash = on ? Swell(_fightAge - 0.18f) + Swell(_fightAge - 0.56f) : 0f;
+        var strength = ReducedMotion ? alpha * 1.4f : (clash * 6f) + (alpha * 1.6f);
+        _burst.Visible = strength > 0.01f;
+        _burst.Position = centre + new Vector3(0, 0.9f, 0);
+        _burst.LightColor = new Color(1f, 0.72f, 0.4f).Lerp(colour, alpha);
+        _burst.LightEnergy = strength;
+        // Warm light bursting where the two lines meet; two slow swells, well under 3 Hz.
+        var burst = ReducedMotion ? 0f : Mathf.Min(1f, clash);
+        _flash.Visible = burst > 0.01f;
+        _flash.Position = Ground(Site + new Vector2(0, -80), 0.45f);
+        _flash.Scale = Vector3.One * (0.6f + (burst * 0.7f));
+        _flash.Transparency = 1f - burst;
+
+        var outline = ArenaLayout.Zones[(int)_site].Outline;
+        for (var i = 0; i < Shards; i++)
         {
-            var age = _fightAge - (i * 0.05f);
-            var life = ReducedMotion ? 0.5f : TracerSeconds;
-            if (age < 0f || age >= life)
+            var shard = _shards[i];
+            shard.Visible = _celebrate && alpha > 0f;
+            if (!shard.Visible)
             {
                 continue;
             }
 
+            var plane = outline[0].Lerp(outline[1], (i + 0.5f) / Shards).Lerp(outline[3], i % 3 * 0.33f);
+            var lift = ReducedMotion ? 0.8f : 0.3f + (1.3f * EaseOut(age / 1.1f) * (0.5f + ((i * 7) % 16 / 24f)));
+            shard.Position = Ground(plane, lift);
+            shard.Rotation = new Vector3(0, ReducedMotion ? 0f : age * 3f + i, 0);
+            shard.Transparency = 1f - alpha;
+        }
+    }
+
+    private static float Swell(float age) => age is < 0f or > 0.34f ? 0f : Mathf.Sin(age / 0.34f * Mathf.Pi);
+
+    private Vector2 Approach(int index)
+    {
+        var approaches = _arena!.ApproachZones(_site is ZoneId.A_SITE or ZoneId.B_SITE ? _site : ZoneId.A_SITE);
+        return ArenaLayout.ToGodot(_arena.Center(approaches[index % approaches.Count]));
+    }
+
+    // Raiders pour in from the approaches; held, they are thrown back; lost, they take the middle.
+    private void ShowRaiders(bool on)
+    {
+        var centre = Site;
+        for (var i = 0; i < Raiders; i++)
+        {
+            var raider = _raiders[i];
+            raider.Visible = on;
+            if (!on)
+            {
+                continue;
+            }
+
+            var from = centre.Lerp(Approach(i), 0.8f) + new Vector2((i - 1) * 46f, 0);
+            var line = centre + new Vector2((i - 1) * 150f, -192f - (i % 2 * 16f));
+            var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.07f)) / 0.5f);
+            var after = ReducedMotion ? (_fightAge > WashAt ? 1f : 0f) : EaseOut((_fightAge - WashAt - 0.1f) / 0.55f);
+            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 126f, -150f);
+            var plane = from.Lerp(line, rush).Lerp(end, after);
+            var hop = ReducedMotion || rush >= 1f ? 0f : Mathf.Abs(Mathf.Sin(_fightAge * 17f + i)) * 0.14f;
+            raider.Position = Ground(plane, hop);
+            var away = plane.DirectionTo(centre);
+            var toppled = _held && !ReducedMotion ? after : 0f;
+            raider.Rotation = new Vector3(-1.25f * toppled, Mathf.Atan2(away.X, away.Y), 0f);
+            raider.Scale = Vector3.One * 1.45f * (_held ? 1f - (after * 0.55f) : 1f);
+        }
+    }
+
+    // Dust kicked up where the two lines meet.
+    private void ShowDust(bool on)
+    {
+        var centre = Site;
+        for (var i = 0; i < Puffs; i++)
+        {
+            var age = _fightAge - 0.28f - (i * 0.035f);
+            var puff = _dust[i];
+            puff.Visible = on && !ReducedMotion && age is > 0f and < 0.8f;
+            if (!puff.Visible)
+            {
+                continue;
+            }
+
+            var spread = new Vector2(((i * 67) % 320) - 160, ((i * 41) % 70) - 110);
+            puff.Position = Ground(centre + spread, 0.25f + (age * 0.5f));
+            puff.Scale = Vector3.One * (0.5f + (EaseOut(age / 0.8f) * 0.9f));
+            puff.Transparency = 0f;
+            ((ShaderMaterial)puff.MaterialOverride).SetShaderParameter(DustAlpha, (1f - (age / 0.8f)) * 0.75f);
+        }
+    }
+
+    private void ShowTracers(bool on)
+    {
+        var approaches = _arena!.ApproachZones(_site is ZoneId.A_SITE or ZoneId.B_SITE ? _site : ZoneId.A_SITE);
+        var centre = Site;
+        for (var i = 0; i < Tracers; i++)
+        {
+            var tracer = _tracers[i];
+            var age = _fightAge - (i * 0.05f);
+            var life = ReducedMotion ? 0.5f : TracerSeconds;
+            if (!on || age < 0f || age >= life)
+            {
+                tracer.Visible = false;
+                continue;
+            }
+
             // Attackers and defenders take turns; the spread is fixed, so no randomness is needed.
-            var attacking = i % 2 == 0;
             var approach = ArenaLayout.ToGodot(_arena.Center(approaches[(i / 2) % approaches.Count]));
             var spread = new Vector2(((i * 37) % 90) - 45, ((i * 53) % 50) - 25);
             var from = centre.Lerp(approach, 0.75f) + (spread * 0.5f);
             var to = centre + spread;
-            if (!attacking)
+            if (i % 2 != 0)
             {
                 if (!Defender(centre, i / 2, out var shooter))
                 {
+                    tracer.Visible = false;
                     continue;
                 }
 
@@ -76,18 +271,23 @@ public sealed partial class ImpactFx
                 from = shooter;
             }
 
-            var colour = attacking ? Palette.SignalRed : Palette.SkyBlue;
-            if (ReducedMotion)
+            var a = Ground(from, 0.55f);
+            var b = Ground(to, 0.45f);
+            var t = age / life;
+            var head = ReducedMotion ? b : a.Lerp(b, Mathf.Min(1f, t * 1.4f));
+            var tail = ReducedMotion ? a : a.Lerp(b, Mathf.Clamp((t * 1.6f) - 0.6f, 0f, 0.96f));
+            var along = head - tail;
+            if (along.LengthSquared() < 0.001f)
             {
-                DrawLine(from, to, new Color(colour, Fade(age, life) * 0.6f), 3f, true);
+                tracer.Visible = false;
                 continue;
             }
 
-            var t = age / life;
-            var head = from.Lerp(to, Mathf.Min(1f, t * 1.4f));
-            var tail = from.Lerp(to, Mathf.Max(0f, (t * 1.6f) - 0.6f));
-            DrawLine(tail, head, new Color(colour, 0.95f), 5f, true);
-            DrawCircle(head, 5f, new Color(Palette.CloudWhite, 0.95f));
+            var x = along.Normalized();
+            var z = x.Cross(Vector3.Up).Normalized();
+            tracer.Transform = new Transform3D(new Basis(x * along.Length(), z.Cross(x), z), (head + tail) / 2f);
+            tracer.Transparency = ReducedMotion ? 1f - (Fade(age, life) * 0.7f) : 0f;
+            tracer.Visible = true;
         }
     }
 
@@ -107,70 +307,29 @@ public sealed partial class ImpactFx
         return false;
     }
 
-    private void DrawOutcome(Vector2 centre, float age)
+    // A check or a cross in a disc, so the verdict never rests on colour.
+    private void DrawOutcomeMark()
     {
-        var life = FightSeconds - WashAt;
-        // A slow rise and fall on one site only: never a flash.
-        var alpha = Mathf.Clamp(Mathf.Min(age / 0.25f, (life - age) / 0.4f), 0f, 1f);
-        var colour = _held ? Palette.Mint : Palette.SignalRed;
-        var zone = (int)_site;
-        var outline = ArenaLayout.Zones[zone].Outline;
-        DrawColoredPolygon(outline, new Color(colour, alpha * 0.2f));
+        var age = _fightAge - WashAt;
+        if (_fightAge >= FightSeconds || age <= 0f)
+        {
+            return;
+        }
 
-        // Held: a solid wall and a check. Lost: a broken wall and a cross.
-        var edge = new Color(colour, alpha);
-        var mark = centre + new Vector2(0, MarkDrop);
-        DrawCircle(mark, 40f, new Color(Palette.Navy, alpha * 0.92f));
-        DrawArc(mark, 40f, 0f, Mathf.Tau, 48, edge, 4f, true);
+        var alpha = Mathf.Clamp(Mathf.Min(age / 0.25f, (FightSeconds - WashAt - age) / 0.4f), 0f, 1f);
+        var edge = new Color(_held ? Palette.Mint : Palette.SignalRed, alpha);
+        var mark = _stage.ScreenOf(Site + new Vector2(Site.X < 960f ? -MarkAside : MarkAside, -40f), 0.6f);
+        DrawCircle(mark, 46f, new Color(Palette.Navy, alpha * 0.94f));
+        DrawArc(mark, 46f, 0f, Mathf.Tau, 48, edge, 5f, true);
         if (_held)
         {
-            DrawZoneRim(zone, 1f, edge, 8f);
-            DrawLine(mark + new Vector2(-19, 1), mark + new Vector2(-6, 14), edge, 9f, true);
-            DrawLine(mark + new Vector2(-6, 14), mark + new Vector2(20, -13), edge, 9f, true);
+            DrawLine(mark + new Vector2(-22, 1), mark + new Vector2(-7, 17), edge, 11f, true);
+            DrawLine(mark + new Vector2(-7, 17), mark + new Vector2(23, -15), edge, 11f, true);
         }
         else
         {
-            for (var i = 1; i < _rims[zone].Length; i++)
-            {
-                DrawDashedLine(_rims[zone][i - 1], _rims[zone][i], edge, 8f, 26f);
-            }
-
-            DrawLine(mark + new Vector2(-15, -15), mark + new Vector2(15, 15), edge, 9f, true);
-            DrawLine(mark + new Vector2(-15, 15), mark + new Vector2(15, -15), edge, 9f, true);
-        }
-
-        if (_celebrate)
-        {
-            DrawCelebration(centre, age, alpha);
-        }
-    }
-
-    /// <summary>Restrained: two gold echoes of the site and a few diamonds lifting off its top edge.</summary>
-    private void DrawCelebration(Vector2 centre, float age, float alpha)
-    {
-        var zone = (int)_site;
-        for (var i = 0; i < 2; i++)
-        {
-            var t = ReducedMotion ? 0.5f : Mathf.Clamp((age - (i * 0.35f)) / 0.8f, 0f, 1f);
-            if (t > 0f)
-            {
-                var fade = ReducedMotion ? alpha : alpha * (1f - t);
-                DrawZoneRim(zone, 1.03f + (EaseOut(t) * (0.12f + (i * 0.03f))), new Color(Palette.Gold, fade), 4f);
-            }
-        }
-
-        var outline = ArenaLayout.Zones[zone].Outline;
-        var left = outline[0].X;
-        var width = outline[1].X - left;
-        var lift = ReducedMotion ? 40f : 90f * EaseOut(age / 1.1f);
-        for (var i = 0; i < 9; i++)
-        {
-            var at = new Vector2(left + (width * (i + 0.5f) / 9f), outline[0].Y - 14f - (lift * (0.5f + ((i * 4) % 9 / 16f))));
-            var size = i % 2 == 0 ? 9f : 6f;
-            var gold = new Color(Palette.Gold, alpha);
-            DrawSetTransform(at, Mathf.Pi / 4f, Vector2.One);
-            DrawRect(new Rect2(-size / 2f, -size / 2f, size, size), gold);
-            DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
+            DrawLine(mark + new Vector2(-18, -18), mark + new Vector2(18, 18), edge, 11f, true);
+            DrawLine(mark + new Vector2(-18, 18), mark + new Vector2(18, -18), edge, 11f, true);
         }
     }
 }

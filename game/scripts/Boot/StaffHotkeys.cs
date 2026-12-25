@@ -1,4 +1,5 @@
 using Godot;
+using IGL.Core.Config;
 using IGL.Core.Session;
 using IGL.Game.Bridge;
 
@@ -10,10 +11,6 @@ namespace IGL.Game.Boot;
 /// </summary>
 public sealed partial class StaffHotkeys : Node
 {
-    // Not in Strings yet: another agent owns those files this wave.
-    private const string QuitAgain = "Press Q again to quit";
-    private const string Removed = "Last leaderboard entry removed";
-    private const string NothingToRemove = "No leaderboard entry to remove";
     private const double RemovedSeconds = 2;
 
     private readonly StaffNotice _notice = new();
@@ -70,7 +67,7 @@ public sealed partial class StaffHotkeys : Node
                     var board = _host.Board;
                     bool any = board.Entries.Count + board.KeyboardEntries.Count > 0;
                     Staff(StaffCommandId.RemoveLastEntry);
-                    _notice.Say(any ? Removed : NothingToRemove, RemovedSeconds);
+                    _notice.Say(Strings.Get(any ? Strings.StaffRemoved : Strings.StaffNothingToRemove), RemovedSeconds);
                     break;
                 case Key.K:
                     Staff(StaffCommandId.ToggleKeyboardMode);
@@ -109,7 +106,7 @@ public sealed partial class StaffHotkeys : Node
         }
 
         armedAt = now;
-        _notice.Say(QuitAgain, _host.Config.StaffConfirmSeconds);
+        _notice.Say(Strings.Get(Strings.StaffQuitAgain), _host.Config.StaffConfirmSeconds);
         return false;
     }
 }
