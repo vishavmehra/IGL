@@ -282,6 +282,45 @@ public sealed class SessionEngineTests
         Assert.All(rig.Log.OfType<FightResolved>(), f => Assert.False(f.DefendersWon));
     }
 
+    [Fact]
+    public void Mercy_reaches_a_first_time_player_who_called_and_rotated_correctly()
+    {
+        var rig = Live(new Balance(), new LosingFights());
+        var reveal = rig.NextReveal();
+        rig.RunUntil(() => rig.Now >= reveal.Reveal.ShownAt + 2.0);       // a newcomer's slow reaction
+        rig.Say(Rig.Words(reveal.Reveal.Source.Zone));
+        Assert.Equal(CallVerdict.Correct, rig.View.LastVerdict);
+
+        for (int round = 0; round < 2; round++)
+        {
+            rig.RunUntil(Phase.RoundLive);
+            Assert.Equal(round == 0 ? 1 : 0, rig.State.MercyRerollsLeft);
+            rig.Say(rig.State.CurrentRound!.HitSite == ZoneId.A_SITE ? "rotate a" : "rotate b");
+            rig.RunUntil(Phase.RoundResolve);
+            Assert.Equal(0, rig.State.MercyRerollsLeft);                  // one re-roll, never a second
+        }
+    }
+
+    [Fact]
+    public void Fall_back_gives_a_retake_that_brings_the_squad_to_the_hit_site()
+    {
+        var rig = Live();
+        ZoneId site = rig.State.CurrentRound!.HitSite;
+        rig.Say("fall back");
+        Assert.All(rig.View.Bots, b => Assert.Null(b.Destination));
+
+        rig.RunUntil(Phase.RoundResolve);
+
+        int attackers = FightModel.CountAttackers(rig.State.CurrentRound!, new ArenaGraph(), rig.Cfg);
+        double expected = Math.Clamp(
+            rig.Cfg.FightBase + rig.Cfg.FightPerBodyDiff * (4 - attackers) - rig.Cfg.FightRetakePenalty,
+            rig.Cfg.PWinMin, rig.Cfg.PWinMax);
+        Assert.Equal(expected, Assert.Single(rig.Log.OfType<FightResolved>()).PWin, 9);
+        Assert.All(rig.View.Bots, b => Assert.Equal(site, b.Destination));
+        Assert.Equal(2, rig.Log.OfType<SquadPlanChanged>().Count());
+        Assert.Equal(0, rig.View.Score.OrderPoints);
+    }
+
     [Theory]
     [InlineData(Phase.RoundIntro)]
     [InlineData(Phase.RoundLive)]

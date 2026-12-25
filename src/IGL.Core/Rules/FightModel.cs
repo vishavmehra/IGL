@@ -24,6 +24,7 @@ public static class FightModel
         int present = Present(input);
         bool ordered = input.CorrectOrderAt is not null;
         bool late = input.CorrectOrderAt > input.HitAt - cfg.RotationSeconds;
+        bool retake = input.Retakers > 0;
         bool setup = ordered && present > 0
             && input.DefenderArrivals.All(a => a > input.HitAt || a <= input.HitAt - cfg.SetupLeadSeconds);
 
@@ -31,6 +32,7 @@ public static class FightModel
             + cfg.FightPerBodyDiff * (present - input.Attackers)
             + (setup ? cfg.FightSetupBonus : 0)
             - (late ? cfg.FightLatePenalty : 0)
+            - (retake ? cfg.FightRetakePenalty : 0)
             + Math.Min(cfg.FightInfoCap, cfg.FightInfoPerCall * input.CorrectCalls);
         p = Math.Clamp(p, cfg.PWinMin, cfg.PWinMax);
 
@@ -52,5 +54,7 @@ public static class FightModel
         return new FightOutcome(won, p, Present(input), mercy);
     }
 
-    private static int Present(FightInput input) => input.DefenderArrivals.Count(a => a <= input.HitAt);
+    // A retaking squad was never at the site for the hit, but all of it comes back to fight.
+    private static int Present(FightInput input) =>
+        input.Retakers > 0 ? input.Retakers : input.DefenderArrivals.Count(a => a <= input.HitAt);
 }
