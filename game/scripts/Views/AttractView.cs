@@ -45,11 +45,11 @@ public sealed partial class AttractView : ScreenView
         }
         else
         {
-            PaintAttract(host);
+            PaintAttract(host, view.KeyboardMode);
         }
     }
 
-    private void PaintAttract(IGameHost host)
+    private void PaintAttract(IGameHost host, bool keyboard)
     {
         var top = LeaderboardModel.Top(host.Board, false, host.Config);
         ScreenKit.Text(this, Strings.Get(Strings.UiAttractTag), 960, 220, 190, Palette.CloudWhite, font: ScreenKit.Heavy);
@@ -57,7 +57,7 @@ public sealed partial class AttractView : ScreenView
 
         Icons.TalkButton(this, new Vector2(960, 550), 105, Shown);
 
-        ScreenKit.Text(this, Strings.Get(Strings.UiAttractPrompt), 960, 780, 82, Palette.Gold, font: ScreenKit.Heavy);
+        ScreenKit.Text(this, Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt), 960, 780, 82, Palette.Gold, font: ScreenKit.Heavy);
 
         // A commander shout briefly takes over the line that otherwise shows the score to beat.
         bool showCaption = _caption is not null && Shown < _captionUntil;

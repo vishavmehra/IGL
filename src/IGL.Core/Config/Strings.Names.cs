@@ -25,6 +25,9 @@ public static partial class Strings
     public const string StaffModelMissing = "STAFF_MODEL_MISSING";
     public const string StaffConfirmClear = "STAFF_CONFIRM_CLEAR";
     public const string StaffMicOk = "STAFF_MIC_OK";
+    public const string StaffListKey = "STAFF_LIST_KEY";
+    public const string StaffBoardNotSaved = "STAFF_BOARD_NOT_SAVED";
+    public const string StaffBoardFallback = "STAFF_BOARD_FALLBACK";
 
     private static void AddNames(Dictionary<string, string> table)
     {
@@ -50,6 +53,9 @@ public static partial class Strings
             [StaffModelMissing] = "Speech model missing — run tools/fetch_model and restart",
             [StaffConfirmClear] = "Clear today's leaderboard? Press L again within 3 s",
             [StaffMicOk] = "Mic OK — level {db} dBFS, floor {floor} dBFS",
+            [StaffListKey] = "M show or hide this list",
+            [StaffBoardNotSaved] = "Leaderboard NOT saved: {error}",
+            [StaffBoardFallback] = "Old leaderboard is locked or damaged; saving to {file}",
         })
         {
             table.Add(id, text);

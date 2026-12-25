@@ -16,6 +16,9 @@ public partial class SquadView : Node2D, IGameView
     private const float ChevronSpacing = 34f;
     private const float Smoothing = 14f;
     private const float SnapDistance = 400f; // a jump this big is a new round, not movement
+    private const int NameSize = 24;
+    private const float NameGap = 12f;
+    private const float NameBaseline = 23f;  // inside a name line, which starts 20 px under its bot
 
     private static readonly Vector2[] Arrow = { new(-10, 6), new(0, -6), new(10, 6) };
 
@@ -24,6 +27,7 @@ public partial class SquadView : Node2D, IGameView
     private readonly Vector2[] _target = new Vector2[Bots];
     private readonly Vector2[] _core = new Vector2[Bots];
     private readonly float[] _facing = new float[Bots];
+    private readonly int[] _group = new int[Bots];
     private readonly BotActivity[] _activity = new BotActivity[Bots];
     private readonly IReadOnlyList<ArenaPoint>?[] _paths = new IReadOnlyList<ArenaPoint>?[Bots];
     private bool _visible;
@@ -136,8 +140,116 @@ public partial class SquadView : Node2D, IGameView
             }
 
             MapDraw.FriendlyMarker(this, at, _facing[i]);
-            MapDraw.Centred(this, at + new Vector2(0, 34), _names[i], 24, Palette.SkyBlue.Lightened(0.45f));
         }
+
+        DrawNames();
+    }
+
+    /// <summary>
+    /// One call-sign under each bot. Where two would collide, those bots share one line under the
+    /// group, left to right as they stand.
+    /// </summary>
+    private void DrawNames()
+    {
+        for (var i = 0; i < Bots; i++)
+        {
+            _group[i] = i;
+        }
+
+        // Joining two groups widens their line, which can reach a third, so repeat until nothing moves.
+        for (var merged = true; merged;)
+        {
+            merged = false;
+            for (var a = 0; a < Bots; a++)
+            {
+                for (var b = a + 1; b < Bots; b++)
+                {
+                    if (_group[a] != a || _group[b] != b || !Collide(a, b))
+                    {
+                        continue;
+                    }
+
+                    for (var i = 0; i < Bots; i++)
+                    {
+                        _group[i] = _group[i] == b ? a : _group[i];
+                    }
+
+                    merged = true;
+                }
+            }
+        }
+
+        for (var g = 0; g < Bots; g++)
+        {
+            if (_group[g] != g)
+            {
+                continue;
+            }
+
+            var line = NameLine(g);
+            var x = line.Position.X;
+            var drawn = 0;
+            for (var n = 0; n < Bots; n++)
+            {
+                // Next member from the left; bots on the same x keep BotId order.
+                var next = -1;
+                for (var i = 0; i < Bots; i++)
+                {
+                    if (_group[i] == g && (drawn & (1 << i)) == 0 && (next < 0 || _shown[i].X < _shown[next].X))
+                    {
+                        next = i;
+                    }
+                }
+
+                if (next < 0)
+                {
+                    break;
+                }
+
+                drawn |= 1 << next;
+                MapDraw.Text(this, new Vector2(x, line.Position.Y + NameBaseline), _names[next], NameSize,
+                    Palette.SkyBlue.Lightened(0.45f));
+                x += MapDraw.Width(_names[next], NameSize) + NameGap;
+            }
+        }
+    }
+
+    /// <summary>Whether the two groups' lines cross, or either line covers a marker of the other group.</summary>
+    private bool Collide(int a, int b)
+    {
+        var first = NameLine(a);
+        var second = NameLine(b);
+        var hit = first.Intersects(second);
+        for (var i = 0; i < Bots; i++)
+        {
+            var marker = new Rect2(_shown[i] - new Vector2(18f, 18f), new Vector2(36f, 36f));
+            hit |= (_group[i] == a && second.Intersects(marker)) || (_group[i] == b && first.Intersects(marker));
+        }
+
+        return hit;
+    }
+
+    /// <summary>Where the call-signs of one group go: centred on its bots, below the lowest of them.</summary>
+    private Rect2 NameLine(int group)
+    {
+        var width = -NameGap;
+        var sumX = 0f;
+        var count = 0;
+        var low = float.MinValue;
+        for (var i = 0; i < Bots; i++)
+        {
+            if (_group[i] != group)
+            {
+                continue;
+            }
+
+            width += MapDraw.Width(_names[i], NameSize) + NameGap;
+            sumX += _shown[i].X;
+            low = Mathf.Max(low, _shown[i].Y);
+            count++;
+        }
+
+        return new Rect2((sumX / count) - (width / 2f), low + 20f, width, 28f);
     }
 
     /// <summary>Bots standing on the same spot are spread in a row, in BotId order.</summary>

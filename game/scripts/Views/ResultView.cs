@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Godot;
 using IGL.Core.Config;
@@ -11,6 +12,22 @@ namespace IGL.Game.Views;
 public sealed partial class ResultView : ScreenView
 {
     private const double CountUpSeconds = 1.2;
+
+    // Which rounds were won, in order; the summary only carries how many.
+    private readonly Dictionary<int, bool> _rounds = new();
+
+    public override void OnEvent(GameEvent e)
+    {
+        switch (e)
+        {
+            case RoundEnded ended:
+                _rounds[ended.RoundIndex] = ended.Won;
+                break;
+            case ResetCompleted:
+                _rounds.Clear();
+                break;
+        }
+    }
 
     protected override bool Owns(Phase phase) => phase == Phase.Result;
 
@@ -30,7 +47,7 @@ public sealed partial class ResultView : ScreenView
         ScreenKit.Panel(this, new Rect2(510, 370, 900, 130), ScreenKit.Fade(Palette.Gold, 0.16f), Palette.Gold, 5, 36);
         ScreenKit.Text(this, result.Title, 960, 435, 90, Palette.CloudWhite, 840, ScreenKit.Heavy);
 
-        PaintPips(host.Config.RoundCount, result.RoundsWon);
+        PaintPips(host.Config.RoundCount);
         PaintBreakdown(view);
         PaintStats(result);
         PaintBestCall(result);
@@ -41,18 +58,27 @@ public sealed partial class ResultView : ScreenView
 
     private static string Number(int value) => Math.Max(0, value).ToString("N0", CultureInfo.InvariantCulture);
 
-    private void PaintPips(int rounds, int won)
+    // One pip per round, numbered: a tick if it was won, a cross if it was lost.
+    private void PaintPips(int rounds)
     {
         for (int i = 0; i < rounds; i++)
         {
-            var at = new Vector2(960 + (i - (rounds - 1) / 2f) * 130, 575);
-            bool isWon = i < won;
-            DrawCircle(at, 44, isWon ? ScreenKit.Fade(Palette.Mint, 0.25f) : ScreenKit.Fade(Palette.ZoneOutline, 0.6f));
-            DrawArc(at, 44, 0, Mathf.Tau, 48, isWon ? Palette.Mint : Palette.ZoneOutline, 6, true);
+            var at = new Vector2(960 + (i - (rounds - 1) / 2f) * 130, 562);
+            bool isWon = _rounds.GetValueOrDefault(i);
+            Color edge = isWon ? Palette.Mint : Palette.SignalRed;
+            DrawCircle(at, 44, ScreenKit.Fade(edge, 0.2f));
+            DrawArc(at, 44, 0, Mathf.Tau, 48, edge, 6, true);
             if (isWon)
             {
                 Icons.Check(this, at, 24, Palette.Mint);
             }
+            else
+            {
+                DrawLine(at + new Vector2(-16, -16), at + new Vector2(16, 16), edge, 9, true);
+                DrawLine(at + new Vector2(-16, 16), at + new Vector2(16, -16), edge, 9, true);
+            }
+
+            ScreenKit.Text(this, (i + 1).ToString(CultureInfo.InvariantCulture), at.X, 630, 32, Palette.CloudWhite);
         }
     }
 
@@ -85,7 +111,7 @@ public sealed partial class ResultView : ScreenView
 
     private void PaintStats(ResultSummary result)
     {
-        float y = 680;
+        float y = 695;
         if (result.FastestMs is { } ms)
         {
             Stat(Strings.Format(Strings.UiResultFastest, ("ms", ms.ToString(CultureInfo.InvariantCulture))), y, 52);

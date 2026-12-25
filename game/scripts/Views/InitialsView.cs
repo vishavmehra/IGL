@@ -133,7 +133,10 @@ public sealed partial class InitialsView : ScreenView
             }
         }
 
-        ScreenKit.Text(this, Strings.Get(Strings.UiInitialsHelp), 960, 880, 48, Palette.CloudWhite);
+        ScreenKit.Text(this, Strings.Get(Strings.UiInitialsHelp), 960, 838, 40, Palette.CloudWhite);
+        ScreenKit.Text(this, Strings.Get(view.KeyboardMode ? Strings.UiInitialsHelpSaveKeys : Strings.UiInitialsHelpSave),
+            960, 890, 40, Palette.CloudWhite);
+        ScreenKit.Text(this, Strings.Get(Strings.UiInitialsHelpWait), 960, 936, 36, Palette.SkyBlue);
         double total = host.Config.InitialsTimeoutSeconds;
         double left = view.PhaseTimeLeft ?? total;
         ScreenKit.TimeBar(this, new Rect2(410, 965, 1100, 16), left / total, Palette.SkyBlue);

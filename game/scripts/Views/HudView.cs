@@ -106,7 +106,9 @@ public partial class HudView : Node2D, IGameView
             case RoundEnded ended:
                 _roundWon = ended.Won;
                 _roundResult = Strings.Get(ended.Won ? Strings.UiRoundWon : Strings.UiRoundLost);
-                _roundScore = ended.RoundScore.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture);
+                // Labelled, so a lost round's points do not read as a reward for losing.
+                _roundScore = Strings.Format(Strings.UiRoundPoints,
+                    ("points", ended.RoundScore.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture)));
                 break;
             case ResetCompleted:
                 _scoredThisTick = false;
@@ -174,20 +176,21 @@ public partial class HudView : Node2D, IGameView
             }
         }
 
+        var modeChanged = view.KeyboardMode != _keyboard;
+        if (modeChanged)
+        {
+            _keyboard = view.KeyboardMode;
+            QueueRedraw();
+        }
+
         var first = view.Hints.Count > 0 ? view.Hints[view.Hints.Count - 1] : null;
         var second = view.Hints.Count > 1 ? view.Hints[view.Hints.Count - 2] : null;
-        if (first != _hintFirstId || second != _hintSecondId)
+        if (modeChanged || first != _hintFirstId || second != _hintSecondId)
         {
             _hintFirstId = first;
             _hintSecondId = second;
             _hintFirst = HintText(first);
             _hintSecond = HintText(second);
-            QueueRedraw();
-        }
-
-        if (view.KeyboardMode != _keyboard)
-        {
-            _keyboard = view.KeyboardMode;
             QueueRedraw();
         }
     }
@@ -231,9 +234,9 @@ public partial class HudView : Node2D, IGameView
     // The enum names are the spoken forms of the orders.
     private static string OrderText(OrderId order) => order.ToString().Replace('_', ' ');
 
-    private static string HintText(string? hint) =>
+    private string HintText(string? hint) =>
         hint is null ? "" : hint.StartsWith("HINT_", System.StringComparison.Ordinal) || hint.StartsWith("UI_", System.StringComparison.Ordinal)
-            ? Strings.Get(hint)
+            ? Strings.Get(_keyboard ? Strings.ForKeyboard(hint) : hint)
             : hint;
 
     // A key press has no words to repeat, so show what the key meant.
