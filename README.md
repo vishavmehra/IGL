@@ -110,7 +110,8 @@ Files are in `%APPDATA%\Godot\app_userdata\IGL\`: `leaderboard.json`, `sessions.
 - **Deterministic rules.** The rules engine has no Godot code, files, network, clock or unseeded
   randomness. Time goes in as tick lengths and randomness comes from a seed, so tests can play whole
   sessions.
-- **Teammates** answer with on-screen captions. There are no recorded teammate voices yet.
+- **Teammates** answer out loud, with a caption for every line. The voices are computer-generated,
+  made in advance with Piper; nothing is generated while you play.
 
 ### Scoring and fairness
 
@@ -228,7 +229,15 @@ the idea and makes the decisions.
 | GCC runtime libraries and winpthreads, shipped inside the Vosk package | Windows runtime | GPL-3.0 with the GCC Runtime Library Exception; MIT/BSD-style |
 | xUnit | Tests | Apache-2.0 |
 | Microsoft.NET.Test.Sdk, BannedApiAnalyzers | Tests and build checks | MIT |
+| Teammate voice lines in `game/audio/voice` | Made with [Piper](https://github.com/OHF-Voice/piper1-gpl) (development tool, not shipped) | See below |
 | Sound effects and music in `game/audio` | Made by `tools/gen_sfx.py` for this project | Own work |
+
+**Voice credits.** Vale: Piper voice en_GB-alba-medium, trained on the
+[Alba speech corpus](https://datashare.ed.ac.uk/handle/10283/3270) (Cassia Valentini-Botinhao and
+Junichi Yamagishi, University of Edinburgh) and fine-tuned from a voice trained on the Hi-Fi TTS
+dataset, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the clips were trimmed and
+levelled. Nova (en_US-kristin) and the commander (en_US-norman): LibriVox recordings, public domain.
+Rook (en_US-joe) and Echo (en_US-mike): CC0. Licences are as stated on the Piper model cards.
 
 An exported build includes `THIRD-PARTY.txt` with the licence texts.
 
