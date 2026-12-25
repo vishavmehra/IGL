@@ -103,7 +103,11 @@ public sealed partial class SoakLog : Node
             Mb(Performance.Monitor.RenderVideoMemUsed), Mb(Performance.Monitor.RenderTextureMemUsed),
             Mb(Performance.Monitor.RenderBufferMemUsed), Count(Performance.Monitor.ObjectCount),
             Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount),
-            Count(Performance.Monitor.ObjectOrphanNodeCount)) + Fonts());
+            Count(Performance.Monitor.ObjectOrphanNodeCount))
+            // Copying every atlas is itself a hitch and a large allocation: never between rounds of one session.
+            + (at is "Calibrate" or "Reset" ? Fonts() : "")
+            + "; pipelines compiled at draw " + Count(Performance.Monitor.PipelineCompilationsDraw).ToString(CultureInfo.InvariantCulture)
+            + " canvas " + Count(Performance.Monitor.PipelineCompilationsCanvas).ToString(CultureInfo.InvariantCulture));
     }
 
     // Glyph atlases are kept in RAM and video memory for every size and outline ever drawn.
