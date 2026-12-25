@@ -154,6 +154,7 @@ public class PlaybackTests
         while (game.View.Phase == Phase.Replay)
         {
             heard.AddRange(game.Feed.Announce);
+            Assert.All(game.Feed.Announce, line => Assert.Contains(line, game.Feed.HudEvents));
             game.Tick();
         }
 

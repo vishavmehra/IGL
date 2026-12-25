@@ -187,6 +187,11 @@ public sealed class PlaybackFeed
             if (e is VoiceLineRequested && (Source == FeedSource.Demo || _window!.TeamVoices))
             {
                 _announce.Add(e);
+                if (Source == FeedSource.Replay)
+                {
+                    _hud.Add(e);   // the HUD is not one of the host's listeners
+                }
+
                 continue;
             }
 
