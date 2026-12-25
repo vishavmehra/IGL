@@ -26,9 +26,9 @@ public partial class StagePreview : Node, IGameHost
     private static readonly string[] Names = { "quiet", "reveal", "order", "fight", "won", "lost", "attract" };
     private static readonly double[][] Shots =
     {
-        new[] { 2.0 }, new[] { 0.3 }, new[] { 0.3, 1.0 }, new[] { 0.3 }, new[] { 1.2 }, new[] { 1.2 }, new[] { 2.5 },
+        new[] { 2.0 }, new[] { 0.3 }, new[] { 0.3, 1.0 }, new[] { 0.45, 0.8 }, new[] { 1.2 }, new[] { 1.2 }, new[] { 2.5 },
     };
-    private static readonly double[] Lengths = { 3.0, 1.5, 3.0, 0.6, 1.8, 1.8, 3.5 };
+    private static readonly double[] Lengths = { 3.0, 1.5, 3.0, 1.2, 1.8, 1.8, 3.5 };
 
     private readonly List<IGameView> _views = new();
     private readonly List<BotView> _bots = new();

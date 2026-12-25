@@ -47,6 +47,9 @@ public sealed partial class SkyStage : Node3D
     private float _pushWanted;
     private Vector3 _pushAt;
     private float _clock;
+    private float _focus;
+    private Vector3 _focusA;
+    private Vector3 _focusB;
     private bool _low;
     private StageMood? _forced;
     private StageMood _auto = StageMood.Match;
@@ -187,9 +190,14 @@ public sealed partial class SkyStage : Node3D
         }
         else if (!ReducedMotion)
         {
-            look = _homeLook.Lerp(_pushAt, _push * 0.16f);
-            eye = look + (arm * (1f - (_push * 0.055f)));
+            // A slow breath of parallax, and the lean towards the fight.
+            _clock += step;
+            look = _homeLook.Lerp(_pushAt, _push * 0.26f);
+            eye = look + (arm * (1f - (_push * 0.1f)))
+                + new Vector3(Mathf.Sin(_clock * 0.21f) * 0.22f, Mathf.Sin(_clock * 0.13f) * 0.12f, 0f);
         }
+
+        Highlight(step);
 
         var weight = ReducedMotion ? 1f : 1f - Mathf.Exp(-4.5f * step);
         var next = _eye.Lerp(eye, weight);
@@ -202,6 +210,46 @@ public sealed partial class SkyStage : Node3D
 
         _shade = Mathf.MoveToward(_shade, shade, step * (ReducedMotion ? 4f : 1.6f));
         _grade.SetShaderParameter(Shade, _shade);
+    }
+
+    /// <summary>The place a fight is deciding; lit like a revealed zone.</summary>
+    internal Vector2? Fight { get; set; }
+
+    // Up to two places in play stay bright; everything else drops back.
+    private void Highlight(float step)
+    {
+        var first = -1;
+        var second = -1;
+        for (var i = 0; i < 9; i++)
+        {
+            if (!Clouds.IsOpen(i))
+            {
+                continue;
+            }
+
+            second = first;
+            first = i;
+        }
+
+        var wanted = 0f;
+        if (Fight is { } fight)
+        {
+            _focusA = _focusB = To3D(fight, 0f);
+            wanted = 1f;
+        }
+        else if (first >= 0)
+        {
+            _focusA = To3D(ArenaLayout.ToGodot(Arena.Center((ZoneId)first)), 0f);
+            _focusB = second < 0 ? _focusA : To3D(ArenaLayout.ToGodot(Arena.Center((ZoneId)second)), 0f);
+            wanted = 0.8f;
+        }
+
+        var next = Mathf.MoveToward(_focus, wanted, step * (wanted > _focus ? 7f : 2f));
+        if (next != _focus || next > 0f)
+        {
+            _focus = next;
+            Table.Focus(_focusA, _focusB, _focus);
+        }
     }
 
     private void Aim()
@@ -224,8 +272,8 @@ public sealed partial class SkyStage : Node3D
         }
 
         points.Add(To3D(new Vector2(960, 1050), 0f));
-        points.Add(To3D(new Vector2(960, 172), 2.0f)); // the tower's roof
-        var frame = new Rect2(60, 128, 1800, 744);
+        points.Add(To3D(new Vector2(960, 172), 2.0f)); // with room above it // the tower's roof
+        var frame = new Rect2(60, 156, 1800, 718);
 
         var pitch = Mathf.DegToRad(50f);
         var back = new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch));
@@ -256,29 +304,31 @@ public sealed partial class SkyStage : Node3D
         _env.BackgroundMode = Godot.Environment.BGMode.Color;
         _env.BackgroundColor = new Color("0a1022");
         _env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        _env.AmbientLightColor = new Color("4a68b4");
-        _env.AmbientLightEnergy = 0.55f;
+        _env.AmbientLightColor = new Color("4766b8");
+        _env.AmbientLightEnergy = 0.46f;
         _env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         _env.TonemapExposure = 1.05f;
         _env.SsaoRadius = 0.45f;
         _env.SsaoIntensity = 3.4f;
         _env.GlowEnabled = true;
-        _env.GlowIntensity = 0.55f;
-        _env.GlowHdrThreshold = 1.05f;
+        _env.GlowIntensity = 0.9f;
+        _env.GlowHdrThreshold = 0.95f;
+        _env.GlowBloom = 0.02f;
         AddChild(new WorldEnvironment { Environment = _env });
 
         // Low in the west, a little towards the viewer: long warm shadows running right and back.
-        _sun.LightColor = new Color(1f, 0.80f, 0.60f);
-        _sun.LightEnergy = 2.05f;
+        _sun.LightColor = new Color(1f, 0.70f, 0.44f);
+        _sun.LightEnergy = 2.9f;
         _sun.ShadowEnabled = true;
         _sun.ShadowBlur = 1.4f;
         _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
         _sun.DirectionalShadowMaxDistance = 40f;
-        _sun.RotationDegrees = new Vector3(-28f, -64f, 0f);
+        _sun.RotationDegrees = new Vector3(-21f, -60f, 0f);
         AddChild(_sun);
 
         // A faint cool fill from the far side so shadowed faces keep their shape.
         var fill = new DirectionalLight3D { LightColor = new Color(0.45f, 0.62f, 1f), LightEnergy = 0.28f };
+        fill.LightEnergy = 0.34f;
         fill.RotationDegrees = new Vector3(-42f, 112f, 0f);
         AddChild(fill);
     }

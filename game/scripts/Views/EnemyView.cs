@@ -240,18 +240,19 @@ public partial class EnemyView : Node2D, IGameView
             figure.Position = SkyStage.To3D(plane, height + drop);
             figure.Scale = Vector3.One * pop * 1.4f;
             _marks[slot.Body, f].Style(colour, 0.14f, slot.Friendly ? 8f : 0f, 0.35f);
-            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.42f + (0.24f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
+            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.34f + (0.2f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
         }
     }
 
-    // Core's points run straight down a lane, where tall figures would hide each other: step them
-    // left and right. They stay well inside the zone.
+    // Core's points can run straight down a lane, where tall figures hide each other. Stand the group
+    // shoulder to shoulder round the first point instead, so one, two and three count at a glance.
     private static Vector2 Spot(ZoneId zone, int index, int count)
     {
-        var at = ArenaLayout.ToGodot(RevealPoints.For(zone)[index]);
-        var lane = zone is ZoneId.A_LONG or ZoneId.B_MAIN;
-        var side = lane && count > 1 ? (index % 2 == 0 ? -40f : 40f) : 0f;
-        return at + new Vector2(side, 0);
+        var first = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]);
+        var row = index - ((count - 1) / 2f);
+        return zone == ZoneId.VENT
+            ? first + new Vector2(index % 2 == 0 ? -18f : 18f, row * 78f)
+            : first + new Vector2(row * (count > 3 ? 56f : 80f), index % 2 * 22f);
     }
 
     // A big number beside the group, inside a ring that drains with the time left.
@@ -270,7 +271,7 @@ public partial class EnemyView : Node2D, IGameView
         }
 
         // Beside the figures, on the side nearer the middle of the screen, so names stay clear.
-        var x = (left + right) / 2f > 960f ? left - 72f : right + 72f;
+        var x = (left + right) / 2f > 960f ? left - 88f : right + 88f;
         var centre = new Vector2(x, middle);
         var colour = slot.Friendly ? Palette.SkyBlue : Palette.SignalRed;
         DrawCircle(centre, 38f, new Color(Palette.Navy, 0.94f), true, -1f, true);

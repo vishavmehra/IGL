@@ -219,7 +219,7 @@ public sealed partial class ImpactFx : Control, IGameView
         switch (call.Verdict)
         {
             case CallVerdict.Correct:
-                var check = at + new Vector2(RingScreen * 0.72f, -RingScreen * 0.9f);
+                var check = at + new Vector2(RingScreen * 0.95f, RingScreen * 0.55f);
                 DrawCircle(check, 24f, new Color(Palette.Navy, alpha));
                 DrawArc(check, 24f, 0f, Mathf.Tau, 32, new Color(Palette.Mint, alpha), 3f, true);
                 DrawLine(check + new Vector2(-12, 1), check + new Vector2(-4, 10), new Color(Palette.Mint, alpha), 7f, true);
@@ -247,9 +247,9 @@ public sealed partial class ImpactFx : Control, IGameView
         }
 
         // Above and beside the spot, clear of the figures and of the zone name.
-        var rise = ReducedMotion ? 70f : 50f + (50f * EaseOut(call.Age / call.Life));
+        var rise = ReducedMotion ? 0f : -24f + (34f * EaseOut(call.Age / call.Life));
         var colour = call.Verdict is CallVerdict.Correct or CallVerdict.Adjacent ? Palette.Gold : Palette.SignalRed;
-        var side = at.X > 1600f ? -(RingScreen + 80f) : RingScreen + 80f;
+        var side = at.X > 1600f ? -(RingScreen + 95f) : RingScreen + 95f;
         MapDraw.Title(this, at + new Vector2(side, -rise), call.Points, PointsSize, new Color(colour, alpha));
     }
 }

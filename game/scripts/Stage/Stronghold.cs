@@ -20,6 +20,8 @@ internal sealed partial class Stronghold : Node3D
     private readonly record struct Link(Vector2 A, Vector2 B, float Ha, float Hb, float T0, float T1);
 
     private readonly List<Link> _links = new();
+    private readonly List<Vector3> _lampsAt = new();
+    private readonly List<ShaderMaterial> _materials = new();
     private MeshKit _stone = null!;
     private MeshKit _prop = null!;
     private MeshKit _lamp = null!;
@@ -94,7 +96,12 @@ internal sealed partial class Stronghold : Node3D
         var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
         Add(_stone, Material(shader, 1f, 0.9f, 0f));
         Add(_prop, Material(shader, 0f, 0.66f, 0f));
-        Add(_lamp, Material(shader, 0f, 0.5f, 2.6f));
+        Add(_lamp, Material(shader, 0f, 0.5f, 4.2f));
+        foreach (var material in _materials)
+        {
+            material.SetShaderParameter("lamps", _lampsAt.ToArray());
+            material.SetShaderParameter("lamp_count", _lampsAt.Count);
+        }
         _stone = _prop = _lamp = null!;
     }
 
@@ -107,7 +114,26 @@ internal sealed partial class Stronghold : Node3D
         return material;
     }
 
-    private void Add(MeshKit kit, Material material) => AddChild(new MeshInstance3D { Mesh = kit.Commit(material) });
+    private void Add(MeshKit kit, ShaderMaterial material)
+    {
+        _materials.Add(material);
+        AddChild(new MeshInstance3D { Mesh = kit.Commit(material) });
+    }
+
+    private static readonly StringName FocusName = "focus";
+    private static readonly StringName FocusA = "focus_a";
+    private static readonly StringName FocusB = "focus_b";
+
+    /// <summary>Keeps two places lit and lets the rest of the table fall back by <paramref name="amount"/>.</summary>
+    public void Focus(Vector3 a, Vector3 b, float amount)
+    {
+        foreach (var material in _materials)
+        {
+            material.SetShaderParameter(FocusName, amount);
+            material.SetShaderParameter(FocusA, a);
+            material.SetShaderParameter(FocusB, b);
+        }
+    }
 
     private void AddLink(Vector2 a, Vector2 b, int from, int to)
     {
@@ -186,7 +212,25 @@ internal sealed partial class Stronghold : Node3D
             (ring, top, centre) = (next, top - drop[level], MeshKit.Centre(next));
         }
 
+        Teeth(outline, height, seed, rock);
         Parapet(zone, outline, height);
+    }
+
+    // Hanging crags of different lengths, so no underside reads as a plain cone.
+    private void Teeth(Vector2[] outline, float height, int seed, Color rock)
+    {
+        var centre = MeshKit.Centre(outline);
+        for (var i = 0; i < outline.Length * 2; i++)
+        {
+            var r = Mathf.PosMod(Mathf.Sin((i * 91.7f) + (seed * 13.1f)) * 4375.85f, 1f);
+            var r2 = Mathf.PosMod(Mathf.Sin((i * 27.3f) + (seed * 71.9f)) * 2113.21f, 1f);
+            var edge = outline[(i / 2) % outline.Length].Lerp(outline[((i / 2) + 1) % outline.Length], 0.25f + (r * 0.5f));
+            var at = centre.Lerp(edge, 0.55f + (r2 * 0.4f));
+            var top = height - 0.3f;
+            var long_ = 0.5f + (r2 * 1.3f);
+            _stone.Lathe(new Vector3(at.X, top - long_, at.Y), new[] { new Vector2(0, 0), new Vector2(0.13f + (r * 0.14f), long_ * 0.6f), new Vector2(0.24f + (r * 0.2f), long_) },
+                5, rock.Darkened(r * 0.2f), r * 6f);
+        }
     }
 
     private static Vector2[] Ragged(Vector2[] outline)
