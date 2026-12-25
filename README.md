@@ -226,7 +226,7 @@ the idea and makes the decisions.
 | .NET 8 | Runtime and SDK | MIT |
 | [Vosk](https://alphacephei.com/vosk/) 0.3.38 | Speech recognition | Apache-2.0 |
 | vosk-model-small-en-us-0.15 (downloaded, not in this repository) | Speech model | Apache-2.0 as listed by Alpha Cephei |
-| GCC runtime libraries and winpthreads, shipped inside the Vosk package | Windows runtime | GPL-3.0 with the GCC Runtime Library Exception; MIT/BSD-style |
+| GCC runtime libraries and winpthreads, shipped inside the Vosk package | Windows runtime | GPL-3.0 with the GCC Runtime Library Exception 3.1; MIT and BSD style. Texts in `tools/licences` |
 | xUnit | Tests | Apache-2.0 |
 | Microsoft.NET.Test.Sdk, BannedApiAnalyzers | Tests and build checks | MIT |
 | Big Shoulders Display and Archivo, in `game/fonts` | Fonts | SIL OFL 1.1 (texts next to the fonts) |

@@ -98,6 +98,7 @@ function Write-ThirdParty([string]$file) {
         "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0",
         "5. libgcc_s_seh-1.dll and libstdc++-6.dll, GCC 8.3 runtime, unmodified - GPL-3.0 with the GCC Runtime",
         "   Library Exception 3.1. libwinpthread-1.dll, mingw-w64 winpthreads - MIT and BSD style.",
+        "   Source code: https://ftp.gnu.org/gnu/gcc/gcc-8.3.0/ and https://www.mingw-w64.org/",
         "6. Teammate voice lines, generated in advance with Piper. Licences as stated on the model cards:",
         "   Vale: en_GB-alba-medium, trained on the Alba speech corpus (Cassia Valentini-Botinhao and",
         "   Junichi Yamagishi, University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3270) and",
