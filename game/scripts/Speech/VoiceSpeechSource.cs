@@ -20,13 +20,10 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     // Frames arrive every few milliseconds; a second without any means nothing is being heard.
     private const double AudioFreshSeconds = 1.0;
 
-    private const string ModelMissingText = "Speech model not found. Fetch the model, then restart the game.";
-    private const string EngineFailedText = "Speech recognition failed. Restart the game.";
-    private const string DeviceLostText = "Voice is off: no microphone was found. Plug it in.";
-
     private readonly DeviceRecovery _recovery = new();
     private IAudioInput _mic = null!;
     private DeafWatch _deaf = null!;
+    private SpeechStartup _startup = null!;
     private SpeechWorker _worker = null!;
     private VoicePipeline _pipeline = null!;
     private ReplayAudioBuffer _buffer = null!;
@@ -47,6 +44,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _mic = input ?? new MicCapture();
         _startedAt = Now();
         _deaf = new DeafWatch(_startedAt);
+        _startup = new SpeechStartup(_startedAt);
         _micDevice = micDevice;
         string path = ModelPath();
         _modelMissing = !DirAccess.DirExistsAbsolute(path);
@@ -59,7 +57,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         // A missing model still gets a worker, which fails at once: the level meter keeps working.
         _worker = new SpeechWorker(
             _modelMissing
-                ? () => throw new InvalidOperationException(ModelMissingText)
+                ? () => throw new InvalidOperationException(Strings.Get(Strings.StaffModelMissing))
                 : () => new VoskEngine(path, grammar, libraries),
             config);
         _buffer = new ReplayAudioBuffer(config.ReplayBufferSeconds);
@@ -76,6 +74,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     {
         _mic.Select(_micDevice);
         ResetResampler();
+        GD.Print($"Microphone mix rate: {_rate} Hz");
     }
 
     public override void _Process(double delta)
@@ -92,6 +91,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         double now = Now();
         _pipeline.Update(now);
         WatchDevice(now);
+        _startup.Update(now, _worker.State == WorkerState.Ready);
         if (!_readyLogged && _worker.State == WorkerState.Ready)
         {
             _readyLogged = true;
@@ -114,7 +114,12 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _worker.Dispose();   // joins with a time limit, so quitting cannot hang on the recogniser
     }
 
-    public bool Available => !_modelMissing && !_recovery.Gone && !_deaf.Deaf && _worker.State != WorkerState.Failed;
+    public bool Available => !_modelMissing && !_recovery.Gone && !_deaf.Deaf && _worker.State != WorkerState.Failed
+                             && !_startup.GaveUp;
+
+    public bool Loading => Available && _startup.Loading;
+
+    public int AssumedOnsets => _pipeline.AssumedOnsets;
 
     public IReplayAudioSource? Replay => _replay;
 
@@ -122,9 +127,9 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
                            && Now() - _heardAt <= AudioFreshSeconds;
 
     public string? Problem =>
-        _modelMissing ? ModelMissingText
-        : _worker.State == WorkerState.Failed ? _worker.Problem ?? EngineFailedText
-        : _mic.Problem ?? (_recovery.Gone ? DeviceLostText : null);
+        _modelMissing ? Strings.Get(Strings.StaffModelMissing)
+        : _worker.State == WorkerState.Failed ? _worker.Problem ?? Strings.Get(Strings.StaffSpeechFailed)
+        : _mic.Problem ?? (_recovery.Gone ? Strings.Get(Strings.StaffMicLost) : null);
 
     public string Device => _mic.Device;
 

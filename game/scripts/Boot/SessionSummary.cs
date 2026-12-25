@@ -19,6 +19,9 @@ public sealed class SessionSummary
     private readonly Func<DateTimeOffset> _localTime;
     private Play? _play;
 
+    /// <summary>Running total of assumed speech onsets; a play records how much it grew.</summary>
+    public Func<int> AssumedOnsets { get; set; } = () => 0;
+
     public SessionSummary(Func<DateTimeOffset> localTime) => _localTime = localTime;
 
     /// <summary>The finished line when this event ended a play, otherwise null.</summary>
@@ -33,7 +36,7 @@ public sealed class SessionSummary
         switch (e)
         {
             case PhaseChanged { From: Phase.Attract, To: not Phase.Attract } start:
-                _play = new Play { Time = _localTime(), StartedAt = start.At, Now = start.At, Phase = start.To };
+                _play = new Play { Time = _localTime(), StartedAt = start.At, Now = start.At, Phase = start.To, AssumedBefore = AssumedOnsets() };
                 break;
             case PhaseChanged { To: Phase.Reset or Phase.Attract } end when _play is not null:
                 _play.Phase = end.From;
@@ -106,6 +109,7 @@ public sealed class SessionSummary
             avgReactionMs = p.Reactions == 0
                 ? (int?)null
                 : (int)Math.Round(1000 * p.ReactionSum / p.Reactions, MidpointRounding.AwayFromZero),
+            onsetAssumed = AssumedOnsets() - p.AssumedBefore,
             finished = p.Finished,
             abandonedIn = p.Finished ? null : p.Phase.ToString(),
         });
@@ -122,6 +126,7 @@ public sealed class SessionSummary
         public int Score;
         public readonly List<bool> RoundWins = new();
         public int Heard;
+        public int AssumedBefore;
         public int Recognised;
         public int Reactions;
         public double ReactionSum;

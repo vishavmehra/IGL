@@ -291,12 +291,13 @@ public sealed partial class AutoPlayer
         {
             worst = Math.Max(worst, Wall - last);
             last = Wall;
-            if (!_voice.Available)
+            // Unavailable with no problem is only slowness: the game is on the keyboard until it is ready.
+            if (!_voice.Available && _voice.Problem is not null)
             {
                 throw new InvalidOperationException(_voice.Problem);
             }
 
-            return _voice.Working;
+            return _voice.Working && _view?.KeyboardMode != true;
         }, 200, "the speech model");
         _log.Line($"model ready {Wall - start:F1} s into the checks; longest gap between ticks {worst * 1000:F0} ms");
     }

@@ -6,6 +6,7 @@ using IGL.Core.Session;
 using IGL.Core.Voice;
 using IGL.Game.Bridge;
 using IGL.Game.Speech;
+using IGL.Game.Speech.Signal;
 
 namespace IGL.Game.Boot;
 
@@ -98,7 +99,8 @@ public sealed partial class PlayerInput : Node
 
     private void SetHeld(bool held)
     {
-        if (held == _held)
+        if (held == _held || (held && SpeechStartup.Blocks(_speech.Loading, _host.View?.KeyboardMode ?? false,
+                _host.View is null or { Phase: Phase.Attract })))
         {
             return;
         }
