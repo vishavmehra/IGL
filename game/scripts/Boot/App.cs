@@ -26,7 +26,9 @@ public sealed partial class App : Control
         GetTree().AutoAcceptQuit = false;
         RenderingServer.SetDefaultClearColor(Palette.Navy);
         var settings = Settings.Load();
-        var config = new Balance();
+        var config = settings.VadMarginOverrideDb is { } margin
+            ? new Balance { VadMarginDb = margin, VadLoudMarginDb = margin }
+            : new Balance();
         var day = new SystemDayProvider();
         var board = "leaderboard.json";
         var realVoice = true;

@@ -27,7 +27,12 @@ public sealed partial class CoreHost : Node, IGameHost
     private SessionEngine _engine = null!;
     private JsonLeaderboardStore _store = null!;
     private ISpeechSource _speech = null!;
+    private readonly VoiceLatency _latency = new();
+    private IReadOnlyList<BotView> _botsAtOrder = Array.Empty<BotView>();
     private double _now;
+
+    /// <summary>Release-to-squad times of voice commands, for the debug overlay.</summary>
+    public VoiceLatency Latency => _latency;
 
     public ArenaGraph Arena { get; } = new();
 
@@ -65,7 +70,24 @@ public sealed partial class CoreHost : Node, IGameHost
         }
     }
 
-    public void Send(Func<double, InputEvent> make) => _queue.Add(make(_now));
+    public void Send(Func<double, InputEvent> make)
+    {
+        var input = make(_now);
+        switch (input)
+        {
+            case ButtonPressed or KeyboardCall:   // a typed order must not be timed against the last release
+                _latency.Pressed();
+                break;
+            case ButtonReleased:
+                _latency.Released(Wall());
+                break;
+            case SpeechFinal:
+                _latency.Final(Wall());
+                break;
+        }
+
+        _queue.Add(input);
+    }
 
     public void Shutdown() => ForceReset("quit");
 
@@ -124,6 +146,7 @@ public sealed partial class CoreHost : Node, IGameHost
 
         _now = view.Now;
         View = view;
+        Stamp(events, view);
 
         // Anything still queued was stamped on the old clock. Cleared before dispatch so a view may
         // answer the reset with a fresh input.
@@ -168,6 +191,33 @@ public sealed partial class CoreHost : Node, IGameHost
             Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
         }
     }
+
+    // The squad is moving in the first tick whose positions differ from those when the order was taken.
+    private void Stamp(IReadOnlyList<GameEvent> events, SessionView view)
+    {
+        if (_latency.AwaitingMove && view.Bots.Count == _botsAtOrder.Count)
+        {
+            for (var i = 0; i < view.Bots.Count; i++)
+            {
+                if (view.Bots[i].Position != _botsAtOrder[i].Position)
+                {
+                    _latency.Moved(Wall());
+                    break;
+                }
+            }
+        }
+
+        foreach (var e in events)
+        {
+            if (e is OrderAccepted)
+            {
+                _latency.OrderAccepted(Wall());
+                _botsAtOrder = view.Bots;
+            }
+        }
+    }
+
+    private static double Wall() => Time.GetTicksUsec() / 1e6;
 
     private void Dispatch(GameEvent e)
     {

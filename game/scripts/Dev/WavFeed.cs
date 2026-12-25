@@ -48,6 +48,9 @@ public sealed class WavFeed : IAudioInput
     /// <summary>Stands for a headset pulled out of the laptop.</summary>
     public bool Unplugged { get; set; }
 
+    /// <summary>Stands for a muted or denied microphone: listed, but exact zeros.</summary>
+    public bool Dead { get; set; }
+
     /// <summary>Wall seconds at which the speech of the last clip starts and ends.</summary>
     public double SpeechStartAt { get; private set; }
 
@@ -61,7 +64,8 @@ public sealed class WavFeed : IAudioInput
 
     public string Device => Unplugged ? "Default" : Name;
 
-    public string? Problem => Unplugged ? "No microphone found. Plug in the headset." : null;
+    public string? Problem => Unplugged ? "No microphone found. Plug in the headset."
+        : Dead ? "Microphone is silent." : null;
 
     public void Select(string device) => Clear();
 
@@ -92,6 +96,12 @@ public sealed class WavFeed : IAudioInput
         {
             _queued.Clear();
             return Array.Empty<float>();
+        }
+
+        if (Dead)
+        {
+            _queued.Clear();
+            return samples;
         }
 
         for (var i = 0; i < samples.Length; i++)

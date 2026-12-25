@@ -26,6 +26,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
 
     private readonly DeviceRecovery _recovery = new();
     private IAudioInput _mic = null!;
+    private DeafWatch _deaf = null!;
     private SpeechWorker _worker = null!;
     private VoicePipeline _pipeline = null!;
     private ReplayAudioBuffer _buffer = null!;
@@ -36,6 +37,8 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private double _heardAt = double.NegativeInfinity;
     private double _startedAt;
     private bool _readyLogged;
+    private bool _sound;
+    private bool _failureLogged;
     private bool _modelMissing;
 
     /// <summary>Call once, before the node enters the tree. No input means the real microphone.</summary>
@@ -43,16 +46,21 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     {
         _mic = input ?? new MicCapture();
         _startedAt = Now();
+        _deaf = new DeafWatch(_startedAt);
         _micDevice = micDevice;
         string path = ModelPath();
         _modelMissing = !DirAccess.DirExistsAbsolute(path);
         string grammar = Grammar.Json();
+        // Run from the editor, the native library is in the build output, which nothing searches.
+        string? libraries = OS.HasFeature("editor")
+            ? ProjectSettings.GlobalizePath("res://.godot/mono/temp/bin/Debug")
+            : null;
 
         // A missing model still gets a worker, which fails at once: the level meter keeps working.
         _worker = new SpeechWorker(
             _modelMissing
                 ? () => throw new InvalidOperationException(ModelMissingText)
-                : () => new VoskEngine(path, grammar),
+                : () => new VoskEngine(path, grammar, libraries),
             config);
         _buffer = new ReplayAudioBuffer(config.ReplayBufferSeconds);
         _pipeline = new VoicePipeline(config, _worker, _buffer);
@@ -89,6 +97,11 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
             _readyLogged = true;
             GD.Print($"Speech ready after {now - _startedAt:F1} s");
         }
+        else if (!_failureLogged && _worker.State == WorkerState.Failed)
+        {
+            _failureLogged = true;
+            GD.PushWarning($"Speech failed after {now - _startedAt:F1} s: {_worker.Problem}");
+        }
 #if DEBUG
         WorstFrameMs = Math.Max(WorstFrameMs, (Time.GetTicksUsec() - began) / 1000.0);
 #endif
@@ -101,7 +114,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _worker.Dispose();   // joins with a time limit, so quitting cannot hang on the recogniser
     }
 
-    public bool Available => !_modelMissing && !_recovery.Gone && _worker.State != WorkerState.Failed;
+    public bool Available => !_modelMissing && !_recovery.Gone && !_deaf.Deaf && _worker.State != WorkerState.Failed;
 
     public IReplayAudioSource? Replay => _replay;
 
@@ -131,6 +144,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     {
         _micDevice = device;
         _mic.Select(device);
+        _deaf.Restart(Now());
         ResetResampler();
         _heardAt = double.NegativeInfinity;
     }
@@ -214,6 +228,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         }
 
         float[] mono = _mic.Read();
+        _sound |= Array.Exists(mono, sample => sample != 0f);
         if (mono.Length == 0)
         {
             return;
@@ -239,7 +254,9 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
             wanted |= name == _micDevice;
         }
 
-        if (_recovery.Update(now, _mic.Problem is not null, anyNamed, wanted))
+        bool retry = _deaf.Update(now, _sound);
+        _sound = false;
+        if (_recovery.Update(now, _mic.Problem is not null, anyNamed, wanted) || retry)
         {
             _mic.Select(_micDevice);
             ResetResampler();

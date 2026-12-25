@@ -10,7 +10,9 @@ using IGL.Core.Arena;
 using IGL.Core.Rules;
 using IGL.Core.Session;
 using IGL.Core.Voice;
+using IGL.Game.Bridge;
 using IGL.Game.Speech;
+using IGL.Game.Speech.Signal;
 
 namespace IGL.Game.Dev;
 
@@ -232,6 +234,14 @@ public sealed partial class AutoPlayer
             return;
         }
 
+        var latency = ((CoreHost)_host).Latency;
+        foreach (var (name, pick) in new (string, Func<VoiceLatencySample, double?>)[]
+            { ("final", s => s.FinalMs), ("order", s => s.OrderMs), ("move", s => s.MoveMs) })
+        {
+            _log.Line(string.Format(CultureInfo.InvariantCulture, "latency release to {0}: n {1}, p50 {2:F0} ms, p95 {3:F0} ms",
+                name, latency.Count(pick), latency.Percentile(pick, 0.5), latency.Percentile(pick, 0.95)));
+        }
+
         _log.Line($"voice: onset error {Range(_onsetErrors)}; order after speech {Range(_orderDelays)}");
         _log.Line(string.Format(CultureInfo.InvariantCulture, "voice: process {0:F0} MB",
             System.Diagnostics.Process.GetCurrentProcess().WorkingSet64 / 1048576.0));
@@ -252,6 +262,7 @@ public sealed partial class AutoPlayer
             await FastPathMovesSquad();
             await ResetForgetsVoice();
             await Replug();
+            await DeadMicrophone();
         }
         catch (Exception e)
         {
@@ -280,6 +291,11 @@ public sealed partial class AutoPlayer
         {
             worst = Math.Max(worst, Wall - last);
             last = Wall;
+            if (!_voice.Available)
+            {
+                throw new InvalidOperationException(_voice.Problem);
+            }
+
             return _voice.Working;
         }, 200, "the speech model");
         _log.Line($"model ready {Wall - start:F1} s into the checks; longest gap between ticks {worst * 1000:F0} ms");
@@ -398,6 +414,18 @@ public sealed partial class AutoPlayer
             Check($"reset {when} empties the voice buffer", held > 0 && _voice.BufferedSamples == 0, $"{held} -> {_voice.BufferedSamples}");
             Check($"reset {when}: no old result arrives", _heard == heard && _voice.LastHeard.Length == 0, $"'{_voice.LastHeard}'");
         }
+    }
+
+    private async Task DeadMicrophone()
+    {
+        _feed!.Dead = true;
+        await Seconds(8);
+        Check("dead microphone switches to keyboard", V.KeyboardMode && !_voice!.Available);
+        await Seconds(12);
+        Check("stays on keyboard across a reopen", V.KeyboardMode && !_voice!.Available);
+        _feed.Dead = false;
+        await Seconds(3);
+        Check("frames return, voice returns by itself", !V.KeyboardMode && _voice!.Working);
     }
 
     private async Task Replug()
