@@ -11,7 +11,7 @@ namespace IGL.Game.Views;
 public partial class HudView
 {
     private const float StripLeft = 650;
-    private const float StripWidth = 620;
+    private const float StripWidth = 600;
     private const float StripBottom = 1046;
     private const float KeysLeft = 718;
 
@@ -33,7 +33,7 @@ public partial class HudView
         else
         {
             DrawWaveStrip();
-            words = 842;
+            words = 846;
         }
 
         DrawOrder(_heardLeft > 0 ? words - 98 : words + 30);
@@ -61,7 +61,7 @@ public partial class HudView
         float t = Motion.Out(Motion.At(_time - _talkAt, 0, 0.25));
         float grow = Motion.Reduced ? (_talking ? 1 : 0) : _talking ? t : 1 - t;
         float height = 84 + (52 * grow);
-        float width = StripWidth + (80 * grow);
+        float width = StripWidth + (16 * grow);
         var strip = new Rect2(960 - (width / 2), StripBottom - height, width, height);
         if (grow > 0)
         {
@@ -80,7 +80,8 @@ public partial class HudView
         {
             // A living floor shows it is listening even in a pause; at rest a slow breath says it is there.
             float level = _talking ? _wave[i] : 0;
-            float idle = _talking ? 6 + (5 * Mathf.Sin((float)(_time * 9) + (i * 0.7f))) : 0;
+            float idle = _talking ? 6 + (5 * Mathf.Sin((float)(_time * 9) + (i * 0.7f)))
+                : Motion.Reduced ? 0 : 6 + (9 * Mathf.Pow(Mathf.Max(0, Mathf.Sin((float)(_time * 1.8) - (i * 0.16f))), 6));
             float h = Mathf.Max(6, idle + (level * (height - 40)));
             var colour = _talking ? ScreenKit.Fade(Palette.Gold, 0.45f + (0.55f * i / WaveBars)) : ScreenKit.Fade(Palette.CloudWhite, 0.3f);
             DrawRect(new Rect2(from + (i * step), mid - (h / 2), step - 3.5f, h), colour);
@@ -107,7 +108,7 @@ public partial class HudView
             _ => Palette.CloudWhite,
         };
         float badge = _mark == Mark.None ? 0 : 108;
-        float max = 1040 - badge;
+        float max = 880 - badge;
         int size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 120, max);
         float width = ScreenKit.Measure(ScreenKit.Heavy, _heard, size);
         float left = 960 - ((width + badge) / 2);

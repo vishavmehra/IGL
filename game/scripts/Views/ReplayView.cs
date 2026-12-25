@@ -20,8 +20,8 @@ public sealed partial class ReplayView : ScreenView
     private const double AnswerAt = 1.9;
 
     // Schematic placement: the 1920x1080 arena scaled into the lower right.
-    private const float MapScale = 0.46f;
-    private static readonly Vector2 MapOrigin = new(1030, 560);
+    private const float MapScale = 0.28f;
+    private static readonly Vector2 MapOrigin = new(1320, 760);
 
     private AudioStreamPlayer? _player;
     private bool _spoken;
@@ -76,18 +76,18 @@ public sealed partial class ReplayView : ScreenView
         if (best is null)
         {
             // Nothing to replay: encourage, without praise for a call never made.
-            ScreenKit.Over(this, Strings.Get(Strings.UiReplayNoCall), x, 420, 140, Palette.CloudWhite, 1600, ScreenKit.Heavy);
+            ScreenKit.Over(this, Strings.Get(Strings.UiReplayNoCall), x, 220, 140, Palette.CloudWhite, 1600, ScreenKit.Heavy);
         }
         else
         {
-            ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), x + 8, 150, 64, Palette.Gold, font: ScreenKit.Heavy);
+            ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), x + 8, 110, 64, Palette.Gold, font: ScreenKit.Heavy);
             float said = Motion.At(t, SpeakAt, 0.3);
-            PaintVoice(new Rect2(x, 520, 1060, 190), t);
+            PaintVoice(new Rect2(x, 760, 860, 120), t);
 
             // The words are the hero: they stay once spoken, and each loop strikes them again.
             float alpha = Shown < SpeakAt ? 0 : 0.35f + (0.65f * (t >= SpeakAt ? Motion.Out(said) : 1));
             string words = "\u201C" + CallText.Phrase(best) + "\u201D";
-            ScreenKit.Over(this, words, x - 6, 360 + Motion.Rise(said, 30), 300, ScreenKit.Fade(Palette.CloudWhite, alpha), 1500, ScreenKit.Heavy);
+            ScreenKit.Over(this, words, x - 6, 270 + Motion.Rise(said, 30), 260, ScreenKit.Fade(Palette.CloudWhite, alpha), 1500, ScreenKit.Heavy);
             if (Shown >= AnswerAt && t >= AnswerAt)
             {
                 PaintReply(best, Motion.At(t, AnswerAt, 0.3));
@@ -120,22 +120,22 @@ public sealed partial class ReplayView : ScreenView
         BotId bot = close ? BotId.Echo : BotId.Nova;
         string line = Strings.Get(close ? "VL_CALL_CLOSE_ECHO" : "VL_CALL_OK_NOVA");
         float alpha = Motion.Out(t);
-        float y = 860 + Motion.Rise(t, 24);
+        float y = 976 + Motion.Rise(t, 24);
         float width = ScreenKit.Measure(ScreenKit.Heavy, line, 72);
-        ScreenKit.Surface(this, new Rect2(ScreenKit.Margin, y - 72, Mathf.Min(width + 230, 1060), 144), 0.92f * alpha, 72);
-        Glyphs.Emblem(this, bot, new Vector2(ScreenKit.Margin + 80, y), 52);
-        ScreenKit.Text(this, line, ScreenKit.Margin + 164, y, 72, ScreenKit.Fade(Palette.CloudWhite, alpha), 850, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Surface(this, new Rect2(ScreenKit.Margin, y - 60, Mathf.Min(width + 210, 1060), 120), 0.92f * alpha, 60);
+        Glyphs.Emblem(this, bot, new Vector2(ScreenKit.Margin + 66, y), 44);
+        ScreenKit.Text(this, line, ScreenKit.Margin + 140, y, 72, ScreenKit.Fade(Palette.CloudWhite, alpha), 850, ScreenKit.Heavy, HorizontalAlignment.Left);
     }
 
-    // The table seen small on the right: where the call pointed, and what answered.
+    // A small plan in the corner (the 3D table takes the middle): where the call pointed, and what answered.
     private void PaintMap(IGameHost host, ZoneId? focus)
     {
         double t = Shown % LoopSeconds;
         Func<ZoneId, ArenaPoint> centres = ZoneCentres ?? host.Arena.Center;
         var hub = MapOrigin + (new Vector2(960, 470) * MapScale);
-        ScreenKit.Glow(this, hub, new Vector2(1040, 660), ScreenKit.Fade(Palette.Navy, 0.85f));
-        DrawColoredPolygon(new[] { hub + new Vector2(-390, 0), hub + new Vector2(0, -180), hub + new Vector2(390, 0), hub + new Vector2(0, 180) }, new Color("333a5c"));
-        DrawColoredPolygon(new[] { hub + new Vector2(-390, 0), hub + new Vector2(0, 180), hub + new Vector2(390, 0), hub + new Vector2(0, 214) }, new Color("1d2242"));
+        ScreenKit.Glow(this, hub, new Vector2(760, 480), ScreenKit.Fade(Palette.Navy, 0.85f));
+        DrawColoredPolygon(new[] { hub + new Vector2(-250, 0), hub + new Vector2(0, -115), hub + new Vector2(250, 0), hub + new Vector2(0, 115) }, new Color("333a5c"));
+        DrawColoredPolygon(new[] { hub + new Vector2(-250, 0), hub + new Vector2(0, 115), hub + new Vector2(250, 0), hub + new Vector2(0, 140) }, new Color("1d2242"));
         Vector2 marked = Vector2.Zero;
         foreach (ZoneId zone in Enum.GetValues<ZoneId>())
         {
@@ -148,7 +148,7 @@ public sealed partial class ReplayView : ScreenView
             }
 
             DrawSetTransform(at, 0, new Vector2(1, 0.5f));
-            DrawCircle(Vector2.Zero, 36, new Color("575c78"));
+            DrawCircle(Vector2.Zero, 24, new Color("575c78"));
             DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         }
 
@@ -159,19 +159,19 @@ public sealed partial class ReplayView : ScreenView
 
         // Drawn last, so nothing sits on the zone or its name.
         DrawSetTransform(marked, 0, new Vector2(1, 0.5f));
-        DrawCircle(Vector2.Zero, 74, new Color("a79f94"));
+        DrawCircle(Vector2.Zero, 48, new Color("a79f94"));
         float ring = (float)(t % 1.0);
-        DrawArc(Vector2.Zero, 74 + (ring * 60), 0, Mathf.Tau, 48, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 7, true);
+        DrawArc(Vector2.Zero, 48 + (ring * 40), 0, Mathf.Tau, 48, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 7, true);
         DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         if (t >= AnswerAt)
         {
-            Icons.Check(this, marked - new Vector2(0, 40), 34, Palette.Mint);
+            Icons.Check(this, marked - new Vector2(0, 28), 26, Palette.Mint);
         }
         else
         {
-            Icons.Enemy(this, marked - new Vector2(0, 40), 30);
+            Icons.Enemy(this, marked - new Vector2(0, 28), 22);
         }
 
-        ScreenKit.Over(this, Strings.Get("ZONE_" + lit), marked.X, marked.Y + 74, 72, Palette.CloudWhite, 340, ScreenKit.Heavy, HorizontalAlignment.Center);
+        ScreenKit.Over(this, Strings.Get("ZONE_" + lit), marked.X, marked.Y + 56, 56, Palette.CloudWhite, 340, ScreenKit.Heavy, HorizontalAlignment.Center);
     }
 }

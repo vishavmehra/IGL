@@ -18,6 +18,9 @@ public sealed partial class VoiceLinePlayer : Node, IGameView
     private readonly AudioStreamPlayer _player = new();
     private readonly LineQueue _queue = new();
 
+    /// <summary>A line really started (heard or, with no recording, captioned only). Views caption from this.</summary>
+    public static event System.Action<string>? Started;
+
     private static double Now => Time.GetTicksUsec() / 1e6;
 
     public override void _Ready() => AddChild(_player);
@@ -57,10 +60,10 @@ public sealed partial class VoiceLinePlayer : Node, IGameView
     {
         switch (e)
         {
-            // A missing WAV never reaches the queue, so a silent line cannot block an audible one.
-            case VoiceLineRequested request when _lines.TryGetValue(request.LineId, out var stream)
-                    && _events.TryGetValue(request.LineId, out var kind):
-                Play(_queue.Offer(request.LineId, kind, stream.GetLength(), Now));
+            // A line with no recording takes no time in the queue, so it cannot block an audible one.
+            case VoiceLineRequested request when _events.TryGetValue(request.LineId, out var kind):
+                var seconds = _lines.TryGetValue(request.LineId, out var stream) ? stream.GetLength() : 0;
+                Play(_queue.Offer(request.LineId, kind, seconds, Now));
                 break;
             case ResetCompleted:
                 _queue.Reset();
@@ -86,11 +89,19 @@ public sealed partial class VoiceLinePlayer : Node, IGameView
 
     private void Play(string? lineId)
     {
-        if (lineId is not null)
+        if (lineId is null)
         {
-            _player.Stream = _lines[lineId];
+            return;
+        }
+
+        _player.Stop();
+        if (_lines.TryGetValue(lineId, out var stream))
+        {
+            _player.Stream = stream;
             _player.Play();
         }
+
+        Started?.Invoke(lineId);
     }
 
     public void Refresh(SessionView view)

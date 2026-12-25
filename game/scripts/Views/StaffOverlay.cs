@@ -4,6 +4,7 @@ using IGL.Core.Config;
 using IGL.Core.Session;
 using IGL.Game.Board;
 using IGL.Game.Bridge;
+using IGL.Game.Speech;
 using GodotInput = Godot.InputEvent;
 
 namespace IGL.Game.Views;
@@ -23,6 +24,7 @@ public sealed partial class StaffOverlay : Control, IGameView
     private IGameHost? _host;
     private Phase _phase = Phase.Attract;
     private bool _staffOpen;
+    private bool _keyboard;
     private double _confirmLeft;
 
     /// <summary>Set false if the app maps the staff keys itself and calls the methods instead.</summary>
@@ -61,6 +63,7 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
 
         _phase = view.Phase;
+        _keyboard = view.KeyboardMode;
         QueueRedraw();
     }
 
@@ -144,7 +147,7 @@ public sealed partial class StaffOverlay : Control, IGameView
         PaintWipe();
 
         // Rounds have their own HUD along the top, so the banner stays off them.
-        if (!_host.VoiceAvailable && _phase is Phase.Attract or Phase.Calibrate or Phase.Result)
+        if ((_keyboard || !_host.VoiceAvailable) && !MapDraw.InMatch(_phase))
         {
             ScreenKit.Surface(this, new Rect2(560, -20, 800, 74), 0.94f, 20);
             DrawCircle(new Vector2(600, 26), 9, Palette.SignalRed);
@@ -190,6 +193,9 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
     }
 
+    // The speech source is a sibling in the game; previews and dev runs have none.
+    private bool ModelMissing => GetParent().GetChildren().OfType<VoiceSpeechSource>().Any(s => s.ModelMissing);
+
     private void PaintStaff()
     {
         const float x = ScreenKit.Margin;
@@ -227,7 +233,7 @@ public sealed partial class StaffOverlay : Control, IGameView
 
         if (!_host.VoiceAvailable)
         {
-            ScreenKit.Over(this, Strings.Get(Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
+            ScreenKit.Over(this, Strings.Get(ModelMissing ? Strings.StaffModelMissing : Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
         }
     }
 

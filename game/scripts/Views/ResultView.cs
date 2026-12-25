@@ -4,6 +4,7 @@ using System.Globalization;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
+using IGL.Game.Audio;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
@@ -12,6 +13,8 @@ namespace IGL.Game.Views;
 public sealed partial class ResultView : ScreenView
 {
     private const double CountUpSeconds = 1.2;
+    private const int MinPercentile = 20;
+    private const double CaptionSeconds = 1.8; // content.md 8
     private const float Column = ScreenKit.Margin + 8;
 
     // Which rounds were won, in order; the summary only carries how many.
@@ -30,6 +33,24 @@ public sealed partial class ResultView : ScreenView
         }
     }
 
+    private string? _line;
+    private double _lineUntil;
+
+    public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;
+
+    public override void _ExitTree() => VoiceLinePlayer.Started -= OnLine;
+
+    private void OnLine(string lineId)
+    {
+        if (Visible && Caption.IsTeammate(lineId))
+        {
+            _line = lineId;
+            _lineUntil = Shown + CaptionSeconds;
+        }
+    }
+
+    protected override void Entered() => _line = null;
+
     protected override bool Owns(Phase phase) => phase == Phase.Result;
 
     protected override void Paint(IGameHost host, SessionView view)
@@ -47,15 +68,19 @@ public sealed partial class ResultView : ScreenView
         float land = Motion.At(Shown, CountUpSeconds, 0.35);
         float punch = Motion.Reduced || land <= 0 ? 1 : 1 + (0.06f * Mathf.Sin(land * Mathf.Pi));
         string score = Number(Motion.Roll(Math.Max(0, result.Total), Shown, CountUpSeconds));
-        int size = ScreenKit.FitSize(ScreenKit.Heavy, Number(result.Total), 440, 940);
+        int size = (int)Math.Min(440, 440 * 940 / ScreenKit.FiguresWidth(Number(result.Total), 440));
         ScreenKit.Glow(this, new Vector2(x + 340, 340), new Vector2(1200, 620) * punch,
             ScreenKit.Fade(Palette.Gold, 0.10f + (0.14f * Motion.Out(land))));
-        ScreenKit.Over(this, score, x, 340, (int)(size * punch), Palette.Gold, 1100, ScreenKit.Heavy);
+        ScreenKit.Figures(this, score, x, 340, (int)(size * punch), Palette.Gold);
 
         PaintRounds(host.Config.RoundCount);
         PaintWhy(view);
         PaintTitle(result);
         PaintBest(result);
+        if (_line is not null && Shown < _lineUntil)
+        {
+            Caption.Draw(this, _line, 1480 - (Caption.Width(_line) / 2), 1010, 760);
+        }
 
         double total = host.Config.ResultSeconds;
         ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
@@ -148,7 +173,8 @@ public sealed partial class ResultView : ScreenView
             y += 60;
         }
 
-        if (result.FasterThanPct is { } pct)
+        // The slowest players are not told they beat nobody.
+        if (result.FasterThanPct is { } pct && pct >= MinPercentile)
         {
             ScreenKit.Over(this, Strings.Format(Strings.UiResultPercentile, ("pct", pct.ToString(CultureInfo.InvariantCulture))),
                 x, y, ScreenKit.Body, Palette.Mint, wide, align: HorizontalAlignment.Center);

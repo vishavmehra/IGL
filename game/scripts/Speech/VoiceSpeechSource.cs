@@ -92,6 +92,9 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
 
     public IReplayAudioSource? Replay => _replay;
 
+    /// <summary>The speech model folder is absent, which staff fix differently from a missing microphone.</summary>
+    public bool ModelMissing => _modelMissing;
+
     public bool Working => Available && _worker.State == WorkerState.Ready && _mic.Problem is null
                            && Now() - _heardAt <= AudioFreshSeconds;
 

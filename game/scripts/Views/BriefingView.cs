@@ -9,7 +9,8 @@ namespace IGL.Game.Views;
 public sealed partial class BriefingView : ScreenView
 {
     private const double Stagger = 0.25;
-    private const float TileY = 570;
+    private const float TileY = 560;
+    private const float SayY = 770;
 
     protected override bool Owns(Phase phase) => phase == Phase.Briefing;
 
@@ -48,9 +49,9 @@ public sealed partial class BriefingView : ScreenView
     private void Moment(int index, float t, bool keys)
     {
         float alpha = Motion.Out(t);
-        var at = new Vector2(360 + (index * 600), TileY + ((index - 1) * 46) + Motion.Rise(t));
+        var at = new Vector2(360 + (index * 600), TileY + ((index - 1) * 24) + Motion.Rise(t));
         var centre = at;
-        DrawSetTransform(centre, 0, new Vector2(1.25f, 1.25f));
+        DrawSetTransform(centre, 0, new Vector2(1.1f, 1.1f));
         at = Vector2.Zero;
         Island(at, alpha);
         var white = ScreenKit.Fade(Palette.CloudWhite, alpha);
@@ -84,18 +85,23 @@ public sealed partial class BriefingView : ScreenView
 
         DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         at = centre;
-        float y = at.Y + 226;
+        // All three captions share one baseline, however the islands step.
+        float y = SayY;
         string say = Strings.Get(index switch { 0 => Strings.UiBriefEx1, 1 => Strings.UiBriefEx2, _ => Strings.UiBriefEx3 });
+        string note = Strings.Get(index switch { 0 => Strings.UiBriefSub1, 1 => Strings.UiBriefSub2, _ => Strings.UiBriefSub3 });
+        var quiet = ScreenKit.Fade(Palette.Dim, alpha);
         if (keys)
         {
             // Keyboard mode: the key to press is the big line, with the call it stands for underneath.
             string key = Strings.Get(index switch { 0 => Strings.UiBriefKey1, 1 => Strings.UiBriefKey2, _ => Strings.UiBriefKey3 });
             ScreenKit.Over(this, key, at.X, y, 96, white, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
             ScreenKit.Over(this, say, at.X, y + 72, ScreenKit.Label, ScreenKit.Fade(Palette.Gold, alpha), 500, align: HorizontalAlignment.Center);
+            ScreenKit.Over(this, note, at.X, y + 120, ScreenKit.Body, quiet, 500, align: HorizontalAlignment.Center);
         }
         else
         {
-            ScreenKit.Over(this, say, at.X, y + 14, 104, white, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
+            ScreenKit.Over(this, say, at.X, y + 14, 112, white, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
+            ScreenKit.Over(this, note, at.X, y + 100, ScreenKit.Body, quiet, 500, align: HorizontalAlignment.Center);
         }
     }
 

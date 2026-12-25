@@ -89,6 +89,48 @@ public static class ScreenKit
         canvas.DrawString(font, at, text, HorizontalAlignment.Left, -1, size, colour);
     }
 
+    // One string per character, made once: figures are drawn every frame while they count.
+    private static readonly string[] Ascii = new string[128];
+
+    /// <summary>
+    /// A running number: every digit of the display face gets the same cell (the font has no tabular
+    /// figures of its own), so it does not jump sideways while it counts.
+    /// </summary>
+    public static void Figures(CanvasItem canvas, string text, float x, float y, int size, Color colour,
+                               HorizontalAlignment align = HorizontalAlignment.Left)
+    {
+        float width = FiguresWidth(text, size);
+        float left = align switch
+        {
+            HorizontalAlignment.Left => x,
+            HorizontalAlignment.Right => x - width,
+            _ => x - (width / 2),
+        };
+        float cell = Measure(Heavy, "0", size) * 0.94f;
+        foreach (char ch in text)
+        {
+            string one = Glyph(ch);
+            float own = Measure(Heavy, one, size);
+            float step = char.IsAsciiDigit(ch) ? cell : own;
+            Over(canvas, one, left + ((step - own) / 2), y, size, colour, font: Heavy);
+            left += step;
+        }
+    }
+
+    public static float FiguresWidth(string text, int size)
+    {
+        float cell = Measure(Heavy, "0", size) * 0.94f;
+        float width = 0;
+        foreach (char ch in text)
+        {
+            width += char.IsAsciiDigit(ch) ? cell : Measure(Heavy, Glyph(ch), size);
+        }
+
+        return width;
+    }
+
+    private static string Glyph(char ch) => ch < 128 ? Ascii[ch] ??= ch.ToString() : ch.ToString();
+
     public static float Measure(Font font, string text, int size) =>
         font.GetStringSize(text, HorizontalAlignment.Left, -1, size).X;
 

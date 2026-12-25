@@ -70,6 +70,10 @@ public sealed partial class UiPreview : Node, IGameHost
         }
 
         parent.AddChild(new Sky());
+        var voice = new IGL.Game.Audio.VoiceLinePlayer();
+        parent.AddChild(voice);
+        voice.Bind(this);
+        _views.Add(voice);
         _staff = new StaffOverlay();
         foreach (var node in new Node[]
         {
@@ -266,6 +270,7 @@ public sealed partial class UiPreview : Node, IGameHost
             Emit(new RoundEnded(0, 1, true, 0));
             Emit(new RoundEnded(0, 2, false, 0));
         }));
+        _cases.Add(new("result_line", State(Phase.Result, 6, sheet, good), 3.0, After: () => Line("VL_SESSION_END_ROOK", "Rook")));
         _cases.Add(new("result_counting", State(Phase.Result, 7, sheet, good), 0.6));
         _cases.Add(new("result_negative", State(Phase.Result, 6, negative, bad), 3.2, Voice: false));
         _cases.Add(new("replay", State(Phase.Replay, 7, sheet, good), 2.8));

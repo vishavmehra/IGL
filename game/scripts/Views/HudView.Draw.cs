@@ -55,9 +55,9 @@ public partial class HudView
         }
 
         bool timed = _tenths >= 0;
-        var plate = new Rect2(744, -30, 432, timed ? 176 : 98);
-        ScreenKit.Surface(this, plate, 0.94f, 22);
-        ScreenKit.Text(this, _round, 960, 34, 34, Palette.CloudWhite, 400, ScreenKit.Heavy);
+        // Ink light behind it instead of a plate.
+        ScreenKit.Glow(this, new Vector2(960, timed ? 56 : 20), new Vector2(880, timed ? 330 : 190), ScreenKit.Fade(Palette.Navy, 0.95f));
+        ScreenKit.Over(this, _round, 960, 38, 38, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
         if (!timed)
         {
             return;
@@ -65,13 +65,13 @@ public partial class HudView
 
         bool close = _tenths <= 30;
         var colour = close ? Palette.SignalRed : Palette.Gold;
-        float width = ScreenKit.Measure(ScreenKit.Heavy, _hitIn, 108);
-        var clock = new Vector2(960 - (width / 2) - 34, 100);
+        float width = ScreenKit.FiguresWidth(_hitIn, 124);
+        var clock = new Vector2(960 - (width / 2) - 16, 112);
         float beat = close && !Motion.Reduced ? 1 + (0.18f * Mathf.Abs(Mathf.Sin((float)_time * Mathf.Pi))) : 1;
         DrawArc(clock, 20 * beat, 0, Mathf.Tau, 40, colour, 5, true);
         DrawLine(clock, clock + new Vector2(0, -12), colour, 5, true);
         DrawLine(clock, clock + new Vector2(9, 0), colour, 5, true);
-        ScreenKit.Text(this, _hitIn, 960 + 18, 100, 108, colour, 320, ScreenKit.Heavy);
+        ScreenKit.Figures(this, _hitIn, 960 + 18, 112, 124, colour, HorizontalAlignment.Center);
     }
 
     private void DrawScore()
@@ -79,7 +79,7 @@ public partial class HudView
         _scoreLabel ??= Strings.Get(Strings.UiResultScore);
         float right = ScreenKit.Width - ScreenKit.Edge - 16;
         ScreenKit.Over(this, _scoreLabel, right, 40, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
-        ScreenKit.Over(this, _score, right, 120, 124, Palette.Gold, 420, ScreenKit.Heavy, HorizontalAlignment.Right);
+        ScreenKit.Figures(this, _score, right, 120, 124, Palette.Gold, HorizontalAlignment.Right);
         if (_popupLeft <= 0)
         {
             return;
@@ -120,22 +120,17 @@ public partial class HudView
     {
         if (_captionNewLeft > 0)
         {
-            DrawCaption(56, _speakerNew, _captionNew);
+            DrawCaption(842, _captionNew);
         }
 
         if (_captionOldLeft > 0)
         {
-            DrawCaption(108, _speakerOld, _captionOld);
+            DrawCaption(790, _captionOld);
         }
     }
 
-    private void DrawCaption(float y, string speaker, string line)
-    {
-        float x = ScreenKit.Edge + 16;
-        float name = ScreenKit.Measure(ScreenKit.Heavy, speaker, 44);
-        ScreenKit.Over(this, speaker, x, y, 44, Palette.SkyBlue, font: ScreenKit.Heavy);
-        ScreenKit.Over(this, line, x + name + 14, y, ScreenKit.Body, Palette.CloudWhite, 640 - name);
-    }
+    // Bottom left above the squad, newest lowest (content.md 8).
+    private void DrawCaption(float y, string lineId) => Caption.Draw(this, lineId, ScreenKit.Edge + 16, y, 500);
 
     private void DrawHints()
     {

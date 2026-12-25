@@ -4,6 +4,7 @@ using Godot;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
+using IGL.Game.Audio;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
@@ -18,11 +19,15 @@ public sealed partial class AttractView : ScreenView
 
     protected override bool Owns(Phase phase) => phase is Phase.Attract or Phase.Calibrate or Phase.Reset;
 
-    public override void OnEvent(GameEvent e)
+    public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;
+
+    public override void _ExitTree() => VoiceLinePlayer.Started -= OnLine;
+
+    private void OnLine(string lineId)
     {
-        if (e is VoiceLineRequested { Speaker: VoiceLines.Commander } line)
+        if (!Caption.IsTeammate(lineId))
         {
-            _caption = Strings.Get(line.LineId);
+            _caption = Strings.Get(lineId);
             _captionUntil = Shown + CaptionSeconds;
         }
     }
@@ -54,33 +59,33 @@ public sealed partial class AttractView : ScreenView
     private void PaintAttract(IGameHost host, bool keyboard)
     {
         const float x = ScreenKit.Margin;
-        ScreenKit.Over(this, "IGL", x - 10, 340, 600, Palette.CloudWhite, font: ScreenKit.Heavy);
-        DrawRect(new Rect2(x + 4, 568, 120, 10), Palette.Gold);
-        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 650, 104, Palette.Gold, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, "IGL", x - 8, 244, 440, Palette.CloudWhite, font: ScreenKit.Heavy);
+        DrawRect(new Rect2(x + 4, 420, 120, 10), Palette.Gold);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 494, 96, Palette.Gold, font: ScreenKit.Heavy);
 
         // The one action: the button and its words, alone at the bottom left.
         string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
         float left = x;
         if (keyboard)
         {
-            left += Glyphs.Cap(this, "Space", left, 866, 52) + 40;
+            left += Glyphs.Cap(this, "Space", left, 930, 52) + 40;
         }
         else
         {
-            Icons.TalkButton(this, new Vector2(left + 62, 866), 56, Shown);
+            Icons.TalkButton(this, new Vector2(left + 62, 930), 56, Shown);
             left += 176;
         }
 
-        ScreenKit.Over(this, prompt, left, 866, 68, Palette.CloudWhite, 1180 - left, ScreenKit.Heavy);
+        ScreenKit.Over(this, prompt, left, 930, 80, Palette.CloudWhite, 1400 - left, ScreenKit.Heavy);
 
         // A commander shout takes over the line under the action.
         if (_caption is not null && Shown < _captionUntil)
         {
-            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 946, ScreenKit.Label, Palette.SkyBlue, 900);
+            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 1014, ScreenKit.Label, Palette.SkyBlue, 900);
         }
 
         PaintGlimpse(host);
-        ScreenKit.Over(this, Strings.Get(Strings.UiAttractCredit), x, 1036, ScreenKit.Small, Palette.Dim);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractCredit), ScreenKit.Width - x, 1036, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
     }
 
     // The score to beat, standing on the right: the best huge, the next two quiet under it.

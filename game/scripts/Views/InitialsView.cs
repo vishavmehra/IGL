@@ -22,9 +22,6 @@ public sealed partial class InitialsView : ScreenView
     // Stops the press that left the previous screen from also confirming the first letter.
     private const double ArmSeconds = 0.4;
 
-    // Strings has no gamepad wording yet; shown only when a pad is plugged in.
-    private const string PadHelp = "Pad: D-pad or stick to change · Start saves · Back skips";
-
     // A stick must be pushed well over to act, and nearly released before it acts again.
     private const float StickOn = 0.6f;
     private const float StickOff = 0.3f;
@@ -236,13 +233,13 @@ public sealed partial class InitialsView : ScreenView
 
         if (Input.GetConnectedJoypads().Count > 0)
         {
-            ScreenKit.Over(this, PadHelp, x, 974, ScreenKit.Body, Palette.Dim, 1100);
+            ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpPad), x, 974, ScreenKit.Body, Palette.Dim, 1100);
         }
 
         double total = host.Config.InitialsTimeoutSeconds;
         double left = view.PhaseTimeLeft ?? total;
-        ScreenKit.Over(this, ((int)Math.Ceiling(left)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ScreenKit.Width - x, 520, 300, Palette.CloudWhite, 400, ScreenKit.Heavy, HorizontalAlignment.Right);
+        ScreenKit.Figures(this, ((int)Math.Ceiling(left)).ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ScreenKit.Width - x, 520, 300, Palette.CloudWhite, HorizontalAlignment.Right);
         ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpWait), ScreenKit.Width - x, 700, ScreenKit.Body, Palette.SkyBlue, 600, align: HorizontalAlignment.Right);
         ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), left / total, Palette.SkyBlue);
     }

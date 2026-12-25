@@ -10,11 +10,6 @@ namespace IGL.Game.Views;
 /// <summary>Player-facing level bar and "too loud" warnings.</summary>
 public sealed partial class MicMeter : Control, IGameView
 {
-    // Player text lives here until Strings gets ids for it.
-    private const string ClipText = "Too loud: move the mic away a little";
-    private const string LoudRoomText = "Loud here! Speak close to the mic";
-    private const string HearingText = "HEARING YOU";
-
     // Display range and ballistics only; no rule reads them. -70 dBFS is below a quiet headset.
     private const double BottomDb = -70;
     private const double FallDbPerSecond = 36;
@@ -113,11 +108,13 @@ public sealed partial class MicMeter : Control, IGameView
         }
         else if (_phase is Phase.Calibrate or Phase.Briefing && _mic.RoomTooLoud)
         {
-            // In the gap both screens leave above their bottom panel.
-            var box = new Rect2(560, 786, 800, 44);
-            ScreenKit.Panel(this, box, Palette.Navy, Palette.Gold, 4, 14);
-            WarningSign(new Vector2(600, 808), Palette.Gold);
-            ScreenKit.Text(this, LoudRoomText, 980, 808, 34, Palette.CloudWhite, 700);
+            // The player is told too, not only staff: low on the calibrate text column, or right of the briefing button.
+            bool calibrate = _phase == Phase.Calibrate;
+            var at = calibrate ? new Vector2(ScreenKit.Margin, 760) : new Vector2(ScreenKit.Width - ScreenKit.Margin, 990);
+            string text = Strings.Get(Strings.UiCalibrateLoud);
+            float left = calibrate ? at.X : at.X - ScreenKit.Measure(ScreenKit.Bold, text, ScreenKit.Body) - 48;
+            WarningSign(new Vector2(left + 16, at.Y), Palette.Gold);
+            ScreenKit.Over(this, text, left + 48, at.Y, ScreenKit.Body, Palette.Gold);
         }
     }
 
@@ -148,13 +145,13 @@ public sealed partial class MicMeter : Control, IGameView
     {
         if (_clipLeft > 0)
         {
-            float width = ScreenKit.Measure(ScreenKit.Bold, ClipText, ScreenKit.Small);
+            float width = ScreenKit.Measure(ScreenKit.Bold, Strings.Get(Strings.UiMicClipping), ScreenKit.Small);
             WarningSign(new Vector2(960 - (width / 2) - 16, WordsY), Palette.SignalRed);
-            ScreenKit.Over(this, ClipText, 976, WordsY, ScreenKit.Small, Palette.CloudWhite, 600, align: HorizontalAlignment.Center);
+            ScreenKit.Over(this, Strings.Get(Strings.UiMicClipping), 976, WordsY, ScreenKit.Small, Palette.CloudWhite, 600, align: HorizontalAlignment.Center);
         }
         else if (Held && _shownDb > ThresholdDb(mic, config))
         {
-            ScreenKit.Over(this, HearingText, 960, WordsY, ScreenKit.Small, Palette.Gold, align: HorizontalAlignment.Center);
+            ScreenKit.Over(this, Strings.Get(Strings.UiMicHearing), 960, WordsY, ScreenKit.Small, Palette.Gold, align: HorizontalAlignment.Center);
         }
     }
 

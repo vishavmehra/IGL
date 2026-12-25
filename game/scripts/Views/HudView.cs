@@ -4,6 +4,7 @@ using IGL.Core.Rules;
 using IGL.Core.Session;
 using IGL.Core.Squad;
 using IGL.Core.Voice;
+using IGL.Game.Audio;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
@@ -28,8 +29,6 @@ public partial class HudView : Node2D, IGameView
     private string _popup = "";
     private string _captionNew = "";
     private string _captionOld = "";
-    private string _speakerNew = "";
-    private string _speakerOld = "";
     private string _hintFirst = "";
     private string _hintSecond = "";
     private string? _hintFirstId;
@@ -78,6 +77,23 @@ public partial class HudView : Node2D, IGameView
     /// <summary>Speech level 0..1 for the voice strip, set by the meter; 0 without a microphone.</summary>
     internal static float MicLevel { get; set; }
 
+    public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;
+
+    public override void _ExitTree() => VoiceLinePlayer.Started -= OnLine;
+
+    // Only lines that really start are captioned; a dropped one never shows.
+    private void OnLine(string lineId)
+    {
+        if (Caption.IsTeammate(lineId))
+        {
+            _captionOld = _captionNew;
+            _captionOldLeft = _captionNewLeft;
+            _captionNew = lineId;
+            _captionNewLeft = CaptionSeconds;
+            QueueRedraw();
+        }
+    }
+
     public void Bind(IGameHost host)
     {
         _host = host;
@@ -117,14 +133,6 @@ public partial class HudView : Node2D, IGameView
                     Stamp(Mark.Good);
                 }
 
-                break;
-            case VoiceLineRequested line when line.Speaker != VoiceLines.Commander:
-                _captionOld = _captionNew;
-                _speakerOld = _speakerNew;
-                _captionOldLeft = _captionNewLeft;
-                _speakerNew = line.Speaker.ToUpperInvariant() + ":";
-                _captionNew = Strings.Get(line.LineId);
-                _captionNewLeft = CaptionSeconds;
                 break;
             case RoundEnded ended:
                 _roundWon = ended.Won;
@@ -272,9 +280,9 @@ public partial class HudView : Node2D, IGameView
         }
     }
 
-    // Short moves after an event; at rest the HUD is not redrawn.
+    // Short moves after an event, and in voice mode the strip breathes; a keyboard HUD rests.
     private bool Animating =>
-        _talking || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
+        !_keyboard || _talking || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
         || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || (_tenths >= 0 && _tenths <= 30)
         || _time - System.Math.Max(System.Math.Max(_botChangedAt[0], _botChangedAt[1]), System.Math.Max(_botChangedAt[2], _botChangedAt[3])) < 0.6;
 
