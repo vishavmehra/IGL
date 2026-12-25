@@ -43,7 +43,7 @@ public sealed partial class ImpactFx
 
         for (var i = 0; i < 9; i++)
         {
-            _walls[i] = Loop(ArenaLayout.Zones[i].Outline, 0.2f);
+            _walls[i] = Loop(ArenaLayout.Zones[i].Outline, 0.16f);
         }
 
         _wash = _stage.Ground.NewDisc();
@@ -84,9 +84,9 @@ public sealed partial class ImpactFx
         // Held: a solid wall of light. Lost: the same wall broken.
         wall.Style(colour, dash: _held ? 0f : 0.55f);
         wall.Show(0f, wall.Length, alpha);
-        _wash.Style(colour, 0.05f, 0f, 0.55f);
+        _wash.Style(colour, 0.02f, 0f, 0.4f);
         var centre = Ground(Site, 0.07f);
-        _wash.Show(centre, ReducedMotion ? 2f : 1.2f + (0.9f * EaseOut(age / 0.7f)), alpha * 0.8f);
+        _wash.Show(centre, ReducedMotion ? 2f : 0.9f + (0.7f * EaseOut(age / 0.7f)), alpha * 0.7f);
         _burst.Visible = alpha > 0f;
         _burst.Position = centre + new Vector3(0, 0.9f, 0);
         _burst.LightColor = colour;

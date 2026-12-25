@@ -1,7 +1,8 @@
+// Integer hash: a float hash rounds differently in neighbouring cells and leaves visible facets.
 float hash21(vec2 p) {
-	p = fract(p * vec2(123.34, 456.21));
-	p += dot(p, p + 45.32);
-	return fract(p.x * p.y);
+	uvec2 q = uvec2(ivec2(floor(p))) * uvec2(1597334673u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334673u;
+	return float(n) * (1.0 / 4294967295.0);
 }
 
 float vnoise(vec2 p) {

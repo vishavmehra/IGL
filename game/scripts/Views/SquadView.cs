@@ -12,11 +12,11 @@ namespace IGL.Game.Views;
 public partial class SquadView : Node2D, IGameView
 {
     private const int Bots = 4;
-    private const float SlotSpacing = 74f;
+    private const float SlotSpacing = 82f;
     private const float RestLift = -8f;
     private const float Smoothing = 14f;
     private const float SnapDistance = 400f; // a jump this big is a new round, not movement
-    private const float PieceScale = 1.12f;
+    private const float PieceScale = 1.45f;
     private const int NameSize = 30;
     private const float NameGap = 14f;
 

@@ -22,15 +22,25 @@ void vertex() {
 void fragment() {
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
 	float flat_top = smoothstep(0.8, 0.95, wnrm.y) * paving;
-	vec2 cell = wpos.xz / vec2(0.46, 0.34);
-	cell.x += mod(floor(cell.y), 2.0) * 0.5;
-	vec2 edge = abs(fract(cell) - 0.5);
-	float seam = max(smoothstep(0.455, 0.49, edge.x), smoothstep(0.44, 0.49, edge.y));
+	// Big flagstones, some split into setts, each catching the sun on its near-west edge.
+	vec2 cell = wpos.xz / vec2(0.62, 0.46);
+	cell.x += hash21(vec2(floor(cell.y), 3.0));
+	if (hash21(floor(cell)) > 0.66) {
+		cell *= 2.0;
+	}
+	cell += (vec2(vnoise(wpos.xz * 3.1), vnoise(wpos.xz * 3.1 + 9.0)) - 0.5) * 0.07;
+	vec2 edge = fract(cell) - 0.5;
+	float seam = max(smoothstep(0.445, 0.49, abs(edge.x)), smoothstep(0.43, 0.49, abs(edge.y)));
+	float lip = smoothstep(0.34, 0.44, -edge.x) * (1.0 - seam);
 	float tile = hash21(floor(cell));
-	base *= 1.0 + flat_top * ((tile - 0.5) * 0.34 - seam * 0.42);
-	float grime = fbm(wpos.xz * 1.7 + wpos.y * 2.3);
-	float speck = vnoise(wpos.xz * 22.0 + wpos.y * 17.0);
-	base *= 1.0 + mottle * (grime * 0.5 - 0.28 + (speck - 0.5) * 0.14);
+	vec3 hue = mix(vec3(0.90, 0.95, 1.08), vec3(1.10, 1.01, 0.90), hash21(floor(cell) + 7.0));
+	base *= mix(vec3(1.0), hue * (0.82 + tile * 0.36) * (1.0 - seam * 0.55 + lip * 0.22), flat_top);
+	float grime = fbm(wpos.xz * 1.3 + wpos.y * 2.3);
+	float speck = vnoise(wpos.xz * 26.0 + wpos.y * 19.0);
+	float crack = 1.0 - smoothstep(0.0, 0.018, abs(fbm(wpos.xz * 2.1 + 31.0) - 0.5));
+	base *= 1.0 + mottle * (grime * 0.75 - 0.40 + (speck - 0.5) * 0.2 - crack * flat_top * 0.3);
+	float moss = smoothstep(0.56, 0.72, fbm(wpos.xz * 0.9 + 77.0)) * mottle * flat_top;
+	base = mix(base, base * vec3(0.55, 0.92, 0.62), moss * (0.35 + seam * 0.65));
 	// Strata on the cliff faces.
 	float strata = vnoise(vec2(wpos.y * 9.0, (wpos.x + wpos.z) * 0.8));
 	base *= mix(1.0, 0.62 + strata * 0.7, (1.0 - step(0.5, abs(wnrm.y))) * step(wpos.y, -0.16));

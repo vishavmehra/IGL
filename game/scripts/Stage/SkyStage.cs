@@ -32,6 +32,9 @@ public sealed partial class SkyStage : Node3D
     private static SkyStage? _current;
 
     private readonly Camera3D _camera = new() { Fov = Fov, Current = true };
+    private static readonly StringName Shade = "shade";
+
+    private ShaderMaterial _grade = null!;
     private readonly ColorRect _dim = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
     private readonly DirectionalLight3D _sun = new();
     private readonly Godot.Environment _env = new();
@@ -136,7 +139,7 @@ public sealed partial class SkyStage : Node3D
         var layer = new CanvasLayer { Layer = -1 };
         AddChild(layer);
         _dim.Size = new Vector2(1920, 1080);
-        _dim.Color = Colors.Transparent;
+        _dim.Material = _grade = new ShaderMaterial { Shader = GD.Load<Shader>("res://art/shaders/grade.gdshader") };
         layer.AddChild(_dim);
         Fit();
         (_eye, _look) = (_homeEye, _homeLook);
@@ -198,11 +201,7 @@ public sealed partial class SkyStage : Node3D
         }
 
         _shade = Mathf.MoveToward(_shade, shade, step * (ReducedMotion ? 4f : 1.6f));
-        var tint = new Color(0.039f, 0.063f, 0.133f, _shade);
-        if (_dim.Color != tint)
-        {
-            _dim.Color = tint;
-        }
+        _grade.SetShaderParameter(Shade, _shade);
     }
 
     private void Aim()
@@ -225,8 +224,8 @@ public sealed partial class SkyStage : Node3D
         }
 
         points.Add(To3D(new Vector2(960, 1050), 0f));
-        points.Add(To3D(new Vector2(960, 140), 1.75f)); // the tower's roof
-        var frame = new Rect2(70, 122, 1780, 752);
+        points.Add(To3D(new Vector2(960, 172), 2.0f)); // the tower's roof
+        var frame = new Rect2(60, 128, 1800, 744);
 
         var pitch = Mathf.DegToRad(50f);
         var back = new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch));
@@ -257,25 +256,25 @@ public sealed partial class SkyStage : Node3D
         _env.BackgroundMode = Godot.Environment.BGMode.Color;
         _env.BackgroundColor = new Color("0a1022");
         _env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        _env.AmbientLightColor = new Color("5a74b8");
-        _env.AmbientLightEnergy = 0.62f;
+        _env.AmbientLightColor = new Color("4a68b4");
+        _env.AmbientLightEnergy = 0.55f;
         _env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         _env.TonemapExposure = 1.05f;
         _env.SsaoRadius = 0.45f;
-        _env.SsaoIntensity = 2.6f;
+        _env.SsaoIntensity = 3.4f;
         _env.GlowEnabled = true;
         _env.GlowIntensity = 0.55f;
         _env.GlowHdrThreshold = 1.05f;
         AddChild(new WorldEnvironment { Environment = _env });
 
         // Low in the west, a little towards the viewer: long warm shadows running right and back.
-        _sun.LightColor = new Color(1f, 0.74f, 0.50f);
-        _sun.LightEnergy = 1.75f;
+        _sun.LightColor = new Color(1f, 0.80f, 0.60f);
+        _sun.LightEnergy = 2.05f;
         _sun.ShadowEnabled = true;
         _sun.ShadowBlur = 1.4f;
         _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
         _sun.DirectionalShadowMaxDistance = 40f;
-        _sun.RotationDegrees = new Vector3(-31f, -68f, 0f);
+        _sun.RotationDegrees = new Vector3(-28f, -64f, 0f);
         AddChild(_sun);
 
         // A faint cool fill from the far side so shadowed faces keep their shape.

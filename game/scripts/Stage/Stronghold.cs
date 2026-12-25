@@ -153,14 +153,14 @@ internal sealed partial class Stronghold : Node3D
     {
         var cap = zone switch
         {
-            ZoneId.A_SITE or ZoneId.B_SITE => new Color("a89d8e"),
-            ZoneId.MID => new Color("938d8b"),
-            ZoneId.TOWER => new Color("9a9296"),
-            ZoneId.VENT => new Color("5a5f74"),
-            null => new Color("79809a"),
-            _ => new Color("8a8791"),
+            ZoneId.A_SITE or ZoneId.B_SITE => new Color("99928a"),
+            ZoneId.MID => new Color("85858e"),
+            ZoneId.TOWER => new Color("8b8a93"),
+            ZoneId.VENT => new Color("4f566e"),
+            null => new Color("6e7690"),
+            _ => new Color("7d7f8c"),
         };
-        var rock = new Color("565a72");
+        var rock = new Color("4a5070");
         var deck = MeshKit.Inset(outline, 0.03f);
         _stone.Slab(deck, height - 0.22f, height, 0.05f, cap, cap.Darkened(0.28f));
 
@@ -210,25 +210,33 @@ internal sealed partial class Stronghold : Node3D
     private void Parapet(ZoneId? zone, Vector2[] outline, float height)
     {
         var rim = MeshKit.Inset(outline, 0.09f);
-        var colour = zone is null ? new Color("6e7488") : new Color("aaa298");
-        var tall = zone is ZoneId.A_SITE or ZoneId.B_SITE ? 0.14f : 0.11f;
+        var colour = zone is null ? new Color("6e7488") : new Color("9d978f");
+        var tall = zone is ZoneId.A_SITE or ZoneId.B_SITE ? 0.19f : 0.13f;
         for (var i = 0; i < rim.Length; i++)
         {
             var a = rim[i];
             var b = rim[(i + 1) % rim.Length];
             var yaw = (b - a).Angle();
-            var parts = Math.Max(1, Mathf.RoundToInt(a.DistanceTo(b) / 0.3f));
+            var parts = Math.Max(1, Mathf.RoundToInt(a.DistanceTo(b) / 0.2f));
             var length = a.DistanceTo(b) / parts;
             for (var k = 0; k < parts; k++)
             {
                 var at = a.Lerp(b, (k + 0.5f) / parts);
-                if (NearBridge(at))
+                if (!NearBridge(at))
                 {
-                    continue;
+                    // A low kerb, broken here and there where time has taken a stone.
+                    var worn = Mathf.PosMod(Mathf.Sin((i * 41.3f) + (k * 17.9f) + (height * 99f)) * 911.7f, 1f);
+                    if (worn > 0.08f)
+                    {
+                        _prop.Box(new Vector3(at.X, height + 0.035f, at.Y), new Vector3(length * 1.02f, 0.06f + (worn * 0.02f), 0.085f), colour.Darkened(worn * 0.18f), yaw);
+                    }
                 }
+            }
 
-                var high = k == 0 || k == parts - 1 ? tall * 1.35f : tall;
-                _prop.Box(new Vector3(at.X, height + (high / 2f), at.Y), new Vector3(length * 0.82f, high, 0.1f), colour, yaw);
+            if (!NearBridge(a))
+            {
+                _prop.Box(new Vector3(a.X, height + (tall / 2f) + 0.02f, a.Y), new Vector3(0.17f, tall + 0.04f, 0.17f), colour, yaw);
+                _prop.Box(new Vector3(a.X, height + tall + 0.065f, a.Y), new Vector3(0.21f, 0.04f, 0.21f), colour.Darkened(0.15f), yaw);
             }
         }
     }
@@ -269,13 +277,21 @@ internal sealed partial class Stronghold : Node3D
         _stone.Quad(from - s, to - s, to - s + down, from - s + down, -s, deck.Darkened(0.35f));
         _stone.Quad(from + s, to + s, to + s + down, from + s + down, s, deck.Darkened(0.35f));
 
-        var posts = Math.Max(2, (int)(wa.DistanceTo(wb) / 0.34f));
-        for (var i = 0; i <= posts; i++)
+        var run = to - from;
+        var lengthWise = run.Length();
+        var turn = Mathf.Atan2(run.Z, run.X);
+        foreach (var edge in new[] { s * 0.88f, -s * 0.88f })
         {
-            var p = from.Lerp(to, i / (float)posts);
-            foreach (var edge in new[] { s * 0.92f, -s * 0.92f })
+            var stones = Math.Max(1, (int)(lengthWise / 0.24f));
+            for (var i = 0; i < stones; i++)
             {
-                _prop.Box(p + edge + new Vector3(0, 0.04f, 0), new Vector3(0.07f, 0.1f, 0.07f), new Color("b2a898"));
+                var p = from.Lerp(to, (i + 0.5f) / stones);
+                _prop.Box(p + edge + new Vector3(0, 0.03f, 0), new Vector3(lengthWise / stones * 0.9f, 0.055f, 0.07f), new Color("9d978f").Darkened(i % 3 * 0.07f), turn);
+            }
+
+            foreach (var end in new[] { from, to })
+            {
+                _prop.Box(end + edge + new Vector3(0, 0.09f, 0), new Vector3(0.11f, 0.18f, 0.11f), new Color("a8a096"), turn);
             }
         }
 

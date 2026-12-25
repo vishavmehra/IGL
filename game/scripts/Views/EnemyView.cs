@@ -233,28 +233,37 @@ public partial class EnemyView : Node2D, IGameView
         var phase = slot.Age % PulseSeconds / PulseSeconds;
         for (var f = 0; f < count; f++)
         {
-            var plane = ArenaLayout.ToGodot(points[f]);
+            var plane = Spot(slot.Zone, f, count);
             var height = _stage.Table.HeightAt(plane);
             var figure = slot.Friendly ? _decoys[slot.Body, f] : _enemies[slot.Body, f];
             figure.Visible = Visible;
             figure.Position = SkyStage.To3D(plane, height + drop);
-            figure.Scale = Vector3.One * pop * 1.12f;
+            figure.Scale = Vector3.One * pop * 1.4f;
             _marks[slot.Body, f].Style(colour, 0.14f, slot.Friendly ? 8f : 0f, 0.35f);
-            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.34f + (0.22f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
+            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.42f + (0.24f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
         }
+    }
+
+    // Core's points run straight down a lane, where tall figures would hide each other: step them
+    // left and right. They stay well inside the zone.
+    private static Vector2 Spot(ZoneId zone, int index, int count)
+    {
+        var at = ArenaLayout.ToGodot(RevealPoints.For(zone)[index]);
+        var lane = zone is ZoneId.A_LONG or ZoneId.B_MAIN;
+        var side = lane && count > 1 ? (index % 2 == 0 ? -40f : 40f) : 0f;
+        return at + new Vector2(side, 0);
     }
 
     // A big number beside the group, inside a ring that drains with the time left.
     private void DrawCount(in Slot slot)
     {
-        var points = RevealPoints.For(slot.Zone);
-        var count = Mathf.Min(slot.Count, points.Count);
+        var count = Mathf.Min(slot.Count, RevealPoints.For(slot.Zone).Count);
         var left = float.MaxValue;
         var right = float.MinValue;
         var middle = 0f;
         for (var i = 0; i < count; i++)
         {
-            var at = _stage.ScreenOf(ArenaLayout.ToGodot(points[i]), 0.45f);
+            var at = _stage.ScreenOf(Spot(slot.Zone, i, count), 0.65f);
             left = Mathf.Min(left, at.X);
             right = Mathf.Max(right, at.X);
             middle += at.Y / count;

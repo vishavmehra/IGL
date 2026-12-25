@@ -86,8 +86,10 @@ public partial class ArenaView : Node2D, IGameView
             DrawName(i);
         }
 
-        var home = _stage.ScreenOf(new Vector2(960, 1050), 0f);
-        MapDraw.Centred(this, home + new Vector2(0, 2), _fallback, 28, MapDraw.Dim);
+        // Beside its deck: the middle of the lower edge belongs to the HUD.
+        var home = _stage.ScreenOf(new Vector2(1165, 1004), 0.1f);
+        var half = MapDraw.TitleWidth(_fallback, 34) / 2f;
+        MapDraw.Title(this, home + new Vector2(half + 14f, 0), _fallback, 34, MapDraw.Dim.Lightened(0.35f));
     }
 
     /// <summary>The zone name, with its key cap on the left in keyboard mode; the pair stays centred.</summary>

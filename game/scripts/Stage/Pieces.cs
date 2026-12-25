@@ -1,6 +1,5 @@
 using Godot;
 using IGL.Core.Squad;
-using IGL.Game.Views;
 
 namespace IGL.Game.Stage;
 
@@ -11,22 +10,24 @@ namespace IGL.Game.Stage;
 internal static class Pieces
 {
     private static readonly Color Ink = new("1a2038");
+    private static readonly Color Azure = new("1f8cf0");
+    private static readonly Color Crimson = new("e8212f");
     private static readonly Color Ivory = new("ece6da");
 
     public static Node3D Teammate(BotId bot, Shader shader)
     {
         var kit = new MeshKit();
-        var blue = Palette.SkyBlue;
+        var blue = Azure;
         Plinth(kit, blue);
         switch (bot)
         {
             case BotId.Nova: // a slender spire crowned by a four-point star
                 kit.Lathe(Vector3.Zero, P(0.19f, 0.1f, 0.13f, 0.2f, 0.065f, 0.5f, 0.11f, 0.56f, 0.05f, 0.62f), 16, blue);
-                Gem(kit, new Vector3(0, 0.85f, 0), 0.075f, 0.24f, Ivory, 4);
+                Gem(kit, new Vector3(0, 0.85f, 0), 0.12f, 0.27f, Ivory, 4);
                 for (var i = 0; i < 4; i++)
                 {
                     var d = new Vector3(Mathf.Cos(i * Mathf.Pi / 2f), 0, Mathf.Sin(i * Mathf.Pi / 2f));
-                    Spike(kit, new Vector3(0, 0.85f, 0), d * 0.25f, 0.06f, Ivory);
+                    Spike(kit, new Vector3(0, 0.85f, 0), d * 0.34f, 0.11f, Ivory);
                 }
 
                 break;
@@ -62,13 +63,13 @@ internal static class Pieces
                 break;
         }
 
-        return Node(kit, shader, 0.16f);
+        return Node(kit, shader, 0.12f);
     }
 
     public static Node3D Enemy(Shader shader)
     {
         var kit = new MeshKit();
-        var red = Palette.SignalRed;
+        var red = Crimson;
         kit.Lathe(Vector3.Zero, P(0.26f, 0f, 0.28f, 0.07f, 0.2f, 0.09f), 3, Ink, Mathf.Pi / 2f);
         // Wide shoulders on a narrow waist, under a horned head.
         kit.Lathe(Vector3.Zero, P(0.17f, 0.09f, 0.1f, 0.24f, 0.29f, 0.54f, 0.13f, 0.62f), 3, red, Mathf.Pi / 2f);
@@ -80,13 +81,13 @@ internal static class Pieces
         }
 
         kit.Box(new Vector3(0, 0.74f, 0.13f), new Vector3(0.16f, 0.035f, 0.03f), new Color("fff0d8"));
-        return Node(kit, shader, 0.34f);
+        return Node(kit, shader, 0.3f);
     }
 
     public static Node3D Decoy(Shader shader)
     {
         var kit = new MeshKit();
-        var blue = Palette.SkyBlue;
+        var blue = Azure;
         kit.Lathe(Vector3.Zero, P(0.28f, 0f, 0.27f, 0.08f, 0.18f, 0.17f, 0f, 0.2f), 20, blue);
         Torus(kit, new Vector3(0, 0.55f, 0), Vector3.Right, Vector3.Up, 0.25f, 0.085f, blue);
         Torus(kit, new Vector3(0, 0.55f, 0), Vector3.Right, Vector3.Up, 0.135f, 0.025f, Ivory);

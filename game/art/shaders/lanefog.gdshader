@@ -16,13 +16,13 @@ void vertex() {
 
 void fragment() {
 	vec2 q = UV * 2.0 - 1.0;
-	float n = fbm(wpos.xz * 1.5 + vec2(TIME * 0.07 * drift + seed, seed * 1.7));
-	float body = smoothstep(0.34, 0.74, n);
+	float n = fbm(wpos.xz * 0.95 + vec2(TIME * 0.07 * drift + seed, seed * 1.7));
+	float body = smoothstep(0.38, 0.80, n);
 	float fade = 1.0 - smoothstep(0.45, 1.0, max(abs(q.x), abs(q.y)) + (n - 0.5) * 0.5);
 	float r = length(q) + (n - 0.5) * 0.45;
 	float open = smoothstep(part * 1.9 - 0.45, part * 1.9, r);
 	float torn = part * (1.0 - smoothstep(0.0, 0.35, abs(r - part * 1.55)));
-	vec3 col = mix(vec3(0.60, 0.63, 0.76), vec3(0.93, 0.85, 0.79), smoothstep(0.45, 0.75, n));
+	vec3 col = mix(vec3(0.40, 0.45, 0.63), vec3(0.80, 0.72, 0.72), smoothstep(0.45, 0.75, n));
 	ALBEDO = pow(mix(col, tint, torn * 0.55), vec3(2.2));
 	ALPHA = clamp(body * fade * density * open + torn * body * 0.25, 0.0, 1.0);
 }

@@ -51,7 +51,8 @@ internal sealed partial class CloudField : Node3D
             }
 
             var centre = SkyStage.To3D(box.GetCenter(), Stronghold.ZoneHeight(zone) + 0.2f);
-            var density = zone is ZoneId.A_SITE or ZoneId.B_SITE or ZoneId.MID ? 0.28f : 0.66f;
+            // Sites and mid stay clear: the fog of war lies over the outer lanes.
+            var density = zone is ZoneId.A_SITE or ZoneId.B_SITE or ZoneId.MID ? 0.12f : 0.6f;
             _fog[i] = Sheet(fog, centre, (box.Size / 100f) + new Vector2(0.5f, 0.4f), density, 40f + (i * 7.3f));
         }
     }
