@@ -106,7 +106,9 @@ public partial class HudView : Node2D, IGameView
             case RoundEnded ended:
                 _roundWon = ended.Won;
                 _roundResult = Strings.Get(ended.Won ? Strings.UiRoundWon : Strings.UiRoundLost);
-                _roundScore = ended.RoundScore.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture);
+                // Labelled, so a lost round's points do not read as a reward for losing.
+                _roundScore = Strings.Format(Strings.UiRoundPoints,
+                    ("points", ended.RoundScore.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture)));
                 break;
             case ResetCompleted:
                 _scoredThisTick = false;

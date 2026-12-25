@@ -82,6 +82,8 @@ public static partial class Strings
 
     public const string UiInitialsHelpWait = "UI_INITIALS_HELP_WAIT";
 
+    public const string UiRoundPoints = "UI_ROUND_POINTS";
+
     private static void AddScreen(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
@@ -138,6 +140,7 @@ public static partial class Strings
             [UiInitialsHelpSave] = "Button: next · Enter: save · Esc: skip",
             [UiInitialsHelpSaveKeys] = "Space: next · Enter: save · Esc: skip",
             [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
+            [UiRoundPoints] = "Points earned: {points}",
         })
         {
             table.Add(id, text);

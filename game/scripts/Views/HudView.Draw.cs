@@ -55,7 +55,7 @@ public partial class HudView
         DrawRect(panel, Palette.Navy);
         DrawRect(panel, colour, false, 6f);
         MapDraw.Centred(this, new Vector2(960, 505), _roundResult, 96, colour);
-        MapDraw.Centred(this, new Vector2(960, 592), _roundScore, 56, Palette.Gold);
+        MapDraw.Centred(this, new Vector2(960, 592), _roundScore, 52, Palette.Gold);
     }
 
     private void DrawTop()
