@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
@@ -18,6 +19,9 @@ public sealed partial class SoakLog : Node
     private string _file = "";
     private ulong _lastUsec;
     private double _minute;
+    private readonly FrameStats _frameMs = new(), _tickMs = new(), _allFrames = new(), _allTicks = new();
+    private Bridge.CoreHost? _host;
+    private readonly int[] _gens = new int[3];
     private double _sum;
     private double _worst;
     private Phase _worstPhase;
@@ -83,8 +87,21 @@ public sealed partial class SoakLog : Node
         }
     }
 
-    public override void _Ready() =>
+    public override void _Ready()
+    {
         RenderingServer.ViewportSetMeasureRenderTime(GetViewport().GetViewportRid(), true);
+        // App > AutoPlayer > this; the host is AutoPlayer's sibling.
+        _host = GetParent().GetParent().GetChildren().OfType<Bridge.CoreHost>().FirstOrDefault();
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (_host is not null)
+        {
+            _tickMs.Add(_host.LastTickMs);
+            _allTicks.Add(_host.LastTickMs);
+        }
+    }
 
     public override void _Process(double delta)
     {
@@ -108,6 +125,8 @@ public sealed partial class SoakLog : Node
         _lastUsec = now;
         _frames++;
         _sum += ms;
+        _frameMs.Add(ms);
+        _allFrames.Add(ms);
         if (ms > _worst)
         {
             _worst = ms;
@@ -160,9 +179,26 @@ public sealed partial class SoakLog : Node
             _worstInRound, _worstRoundPhase, _slowInRound, _sum / _frames,
             managed, native, growth,
             (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), Stuck));
+        _self.Refresh();
+        Line(string.Format(CultureInfo.InvariantCulture,
+            "PERF {0}: frame p99 {1:F1} ms (whole run {2:F1}); tick avg {3:F3} p99 {4:F3} worst {5:F1} ms "
+            + "(whole run p99 {6:F3}); working set {7:F0} MB; gc gen0 +{8} gen1 +{9} gen2 +{10}",
+            _minutes, _frameMs.Percentile(0.99), _allFrames.Percentile(0.99),
+            _tickMs.Average, _tickMs.Percentile(0.99), _tickMs.Worst, _allTicks.Percentile(0.99),
+            _self.WorkingSet64 / 1048576.0,
+            NewCollections(0), NewCollections(1), NewCollections(2)));
+        _frameMs.Clear();
+        _tickMs.Clear();
         _sessionsAtMinute = Sessions;
         _minute = _sum = _worst = _worstInRound = 0;
         _frames = _slowInRound = 0;
+    }
+
+    private int NewCollections(int generation)
+    {
+        int now = GC.CollectionCount(generation), since = now - _gens[generation];
+        _gens[generation] = now;
+        return since;
     }
 
     private double Limit(Phase phase) => phase switch

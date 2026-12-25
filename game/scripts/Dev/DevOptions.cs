@@ -37,6 +37,10 @@ public sealed record DevOptions(string Auto, double Minutes, int Sessions, strin
                               mic || Value("voice") == "1", mic);
     }
 
+    /// <summary>--seed=&lt;n&gt; works with or without the automatic player.</summary>
+    public static ulong? Seed() =>
+        ulong.TryParse(Value("seed"), NumberStyles.None, CultureInfo.InvariantCulture, out var seed) ? seed : null;
+
     private static string Value(string name)
     {
         var prefix = "--" + name + "=";

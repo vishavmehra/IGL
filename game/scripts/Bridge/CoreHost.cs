@@ -39,6 +39,9 @@ public sealed partial class CoreHost : Node, IGameHost
 
     public string? StorageProblem => _store.Problem;
 
+    /// <summary>What the last Core tick cost, for the debug overlay and the soak log.</summary>
+    public double LastTickMs { get; private set; }
+
     /// <summary>Latest snapshot; null before the first tick.</summary>
     public SessionView? View { get; private set; }
 
@@ -92,7 +95,9 @@ public sealed partial class CoreHost : Node, IGameHost
         SessionView view;
         try
         {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             events = _engine.Tick(TickSeconds, inputs);
+            LastTickMs = System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             view = _engine.Snapshot();
         }
         catch (Exception e)

@@ -3,6 +3,7 @@ config_version=5
 [application]
 
 config/name="IGL"
+config/version="0.9.0"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "C#")
 
