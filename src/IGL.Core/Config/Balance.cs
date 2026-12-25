@@ -45,6 +45,13 @@ public sealed class Balance
     public double VadMarginDb { get; init; } = 12;
     public int VadConsecutiveFrames { get; init; } = 3;
     public int PttIgnoreMs { get; init; } = 40;
+    public double VadLoudMarginDb { get; init; } = 18;            // margin above CalibrationLoudFloorDb
+    public double NoOnsetSeconds { get; init; } = 0.10;           // assumed onset for a quiet talker
+    public double VoiceTailSeconds { get; init; } = 0.12;         // keep listening so the last word is not cut
+    public double FastPathStableSeconds { get; init; } = 0.15;
+    public double WorkerStallSeconds { get; init; } = 2.0;
+    public double ClipFraction { get; init; } = 0.01;
+    public double ReplayBufferSeconds { get; init; } = 90;
     public double MinConfidence { get; init; } = 0.55;
     public double EarlyOnsetTolerance { get; init; } = 0.15;
     public double LateCallGrace { get; init; } = 1.2;

@@ -7,6 +7,7 @@
     <RootNamespace>IGL.Game</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Vosk" Version="0.3.38" />
     <ProjectReference Include="../src/IGL.Core/IGL.Core.csproj" />
   </ItemGroup>
   <!-- A release build carries no preview screens (the export preset drops their .tscn files) and no

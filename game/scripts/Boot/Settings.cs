@@ -10,6 +10,14 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
 {
     private const string Path = "user://settings.cfg";
 
+    /// <summary>Empty means the system default.</summary>
+    public string MicDevice { get; init; } = "";
+
+    /// <summary>Screen index of the leaderboard window; -1 means choose automatically.</summary>
+    public int BoardScreen { get; init; } = -1;
+
+    public bool ReducedMotion { get; init; }
+
     public static Settings Load()
     {
         bool booth = !OS.HasFeature("editor");   // VERIFY IN GODOT EXPORT: absent in exported builds
