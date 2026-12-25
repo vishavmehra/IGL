@@ -222,7 +222,7 @@ public partial class HudView
         ScreenKit.Glow(this, new Vector2(1100, 990), new Vector2(1900, 420), ScreenKit.Fade(Palette.Navy, 0.9f * alpha));
 
         // Along the bottom, where the voice strip stands: neither site nor any name is covered.
-        int size = Motion.Reduced ? 140 : (int)(140 * (1.18f - (0.18f * Motion.Land(t))));
+        float slam = Motion.Reduced ? 1 : 1.18f - (0.18f * Motion.Land(t));
         float left = 660;
         var mark = new Vector2(left + 50, 980);
         DrawArc(mark, 48, 0, Mathf.Tau, 48, colour, 9, true);
@@ -237,7 +237,10 @@ public partial class HudView
             DrawLine(mark + new Vector2(-20, 20), mark + new Vector2(20, -20), colour, 12, true);
         }
 
-        ScreenKit.Text(this, _roundResult, left + 130, 980, size, colour, 720, ScreenKit.Heavy, HorizontalAlignment.Left);
+        // Scaled, not resized: every new font size is another glyph atlas kept for the life of the game.
+        DrawSetTransform(new Vector2(left + 130, 980) * (1 - slam), 0, new Vector2(slam, slam));
+        ScreenKit.Text(this, _roundResult, left + 130, 980, 140, colour, 720, ScreenKit.Heavy, HorizontalAlignment.Left);
+        DrawSetTransform(Vector2.Zero);
         ScreenKit.Over(this, _roundScore, ScreenKit.Width - ScreenKit.Edge - 16, 990, 40, ScreenKit.Fade(Palette.Gold, alpha), 360, align: HorizontalAlignment.Right);
     }
 }

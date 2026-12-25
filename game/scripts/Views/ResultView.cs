@@ -77,7 +77,10 @@ public sealed partial class ResultView : ScreenView
         int size = (int)Math.Min(400, 400 * 900 / ScreenKit.FiguresWidth(Number(result.Total), 400));
         ScreenKit.Glow(this, new Vector2(x + 340, 320), new Vector2(1200, 620) * punch,
             ScreenKit.Fade(Palette.Gold, 0.08f + (0.12f * Motion.Out(land))));
-        ScreenKit.Figures(this, score, x, 320, (int)(size * punch), Palette.Gold);
+        // Scaled, not resized: every new font size is another glyph atlas kept for the life of the game.
+        DrawSetTransform(new Vector2(x, 320) * (1 - punch), 0, new Vector2(punch, punch));
+        ScreenKit.Figures(this, score, x, 320, size, Palette.Gold);
+        DrawSetTransform(Vector2.Zero);
 
         PaintReward(result);
         DrawRect(new Rect2(x, 860, ScreenKit.Width - (2 * x), 2), ScreenKit.Fade(Palette.CloudWhite, 0.2f));
