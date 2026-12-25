@@ -19,7 +19,7 @@ namespace IGL.Game.Dev;
 
 /// <summary>
 /// Plays the Sky Table through scripted moments, saves a picture of each and prints the GPU time.
-/// Run with "--fixed-fps 60 -- &lt;folder&gt; &lt;prefix&gt; [--lowq] [--keys] [--nohud]".
+/// Run with "--fixed-fps 60 -- &lt;folder&gt; &lt;prefix&gt; [--lowq] [--keys] [--nohud] [--reduced]".
 /// </summary>
 public partial class StagePreview : Node, IGameHost
 {
@@ -68,7 +68,7 @@ public partial class StagePreview : Node, IGameHost
         _folder = args.Length > 0 ? args[0] : "";
         _prefix = args.Length > 1 ? args[1] : _prefix;
         _keys = Array.IndexOf(args, "--keys") >= 0;
-        var nodes = new List<Node> { new ArenaView(), new EnemyView(), new SquadView(), new ImpactFx() };
+        var nodes = new List<Node> { new ArenaView(), new EnemyView(), new SquadView(), new ImpactFx { ReducedMotion = Array.IndexOf(args, "--reduced") >= 0 } };
         if (Array.IndexOf(args, "--nohud") < 0)
         {
             nodes.Add(new HudView());
