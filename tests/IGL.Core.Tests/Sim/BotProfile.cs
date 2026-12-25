@@ -22,6 +22,9 @@ internal sealed record BotProfile(
 
     public bool Speaks { get; init; } = true;
 
+    /// <summary>Said once at the start of every round, with no information: the blind strategy.</summary>
+    public string? Chant { get; init; }
+
     /// <summary>Set for the spammer only: seconds between random shouts.</summary>
     public double? SpamPeriod { get; init; }
 
@@ -60,6 +63,9 @@ internal sealed record BotProfile(
     public static BotProfile Gamer { get; } = new("Gamer", 0.90, 0.9, 0.8, 0.2, OrderHabit.Every, 0.60);
 
     public static BotProfile Expert { get; } = new("Expert", 0.98, 1.0, 0.55, 0.1, OrderHabit.Every, 0.90);
+
+    public static BotProfile Retreater { get; } =
+        new("Retreater", 0, 0, 0, 0, OrderHabit.Never, 0) { Speaks = false, Chant = "fall back" };
 
     public static BotProfile Spammer { get; } =
         new("Spammer", 0, 0, 0, 0, OrderHabit.Never, 0) { SpamPeriod = 0.8 };

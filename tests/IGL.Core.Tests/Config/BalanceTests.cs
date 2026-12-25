@@ -34,7 +34,7 @@ public class BalanceTests
             _cfg.EarlyOnsetTolerance, _cfg.LateCallGrace, _cfg.MinReaction, _cfg.SpamCount, _cfg.SpamWindow,
             _cfg.SpamLockout,
         });
-        Assert.Equal(new[] { 100, 40, -50, -75, 50, -10, 150, 0.40, 3.00, 200, 80, -100, 120, 300, 25, 100 }, new[]
+        Assert.Equal(new[] { 100, 40, -50, -75, 50, -10, 150, 0.40, 3.00, 200, 80, -100, 120, 200, 25, 100 }, new[]
         {
             _cfg.PtsZoneCorrect, _cfg.PtsZoneAdjacent, _cfg.PtsZoneWrong, _cfg.PtsFriendlyFire,
             _cfg.PtsCountCorrect, _cfg.PtsCountWrong, _cfg.SpeedBonusMax, _cfg.SpeedFloor, _cfg.SpeedCeiling,
@@ -46,7 +46,7 @@ public class BalanceTests
     [Fact]
     public void Fight_director_and_board_numbers_match_balance_doc()
     {
-        Assert.Equal(new[] { 5.0, 2.5, 0.15, 0.50, 0.18, 0.15, 1.5, 0.20, 0.35, 0.03, 0.09, 0.05, 0.95, 0.85, 1, 0.30 }, new[]
+        Assert.Equal(new[] { 5.0, 2.5, 0.15, 0.45, 0.18, 0.15, 1.5, 0.20, 0.50, 0.03, 0.09, 0.05, 0.95, 0.85, 1, 0.30 }, new[]
         {
             _cfg.RotationSeconds, _cfg.PushMidSeconds, _cfg.OrderReactSeconds, _cfg.FightBase, _cfg.FightPerBodyDiff,
             _cfg.FightSetupBonus, _cfg.SetupLeadSeconds, _cfg.FightLatePenalty, _cfg.FightRetakePenalty, _cfg.FightInfoPerCall,
