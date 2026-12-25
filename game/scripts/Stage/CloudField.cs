@@ -25,7 +25,6 @@ internal sealed partial class CloudField : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
-        FarIslands();
         var fog = GD.Load<Shader>("res://art/shaders/lanefog.gdshader");
 
         // Banks of cloud lapping at the cliffs: they give the drop its depth.
@@ -60,59 +59,6 @@ internal sealed partial class CloudField : Node3D
             AddChild(_glow[i]);
             _fog[i] = Sheet(fog, centre, (box.Size / 100f) + new Vector2(0.5f, 0.4f), density, 40f + (i * 7.3f));
         }
-    }
-
-    // Silhouettes far out in the haze, so the table has somewhere to be.
-    private void FarIslands()
-    {
-        (float X, float Y, float Z, float S)[] islands =
-        {
-            (-12.2f, -3.0f, -9.0f, 0.85f), (-10.2f, -3.3f, -10.4f, 0.4f), (-7.4f, -3.4f, -11.2f, 0.28f),
-            (7.0f, -3.2f, -11.0f, 0.5f), (11.8f, -2.9f, -8.2f, 0.75f), (13.6f, -3.3f, -9.8f, 0.35f),
-            (-13.4f, -3.0f, 3.6f, 0.6f), (13.8f, -3.1f, 3.9f, 0.65f),
-        };
-        var haze = new StandardMaterial3D
-        {
-            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true,
-            VertexColorIsSrgb = true, DisableFog = true,
-        };
-        var kit = new MeshKit();
-        var seed = 0;
-        foreach (var (x, y, z, s) in islands)
-        {
-            var at = new Vector3(x, y, z);
-            // Darker than the air behind them, warmer towards the sun.
-            var sunward = Mathf.Clamp(-(x + z) / 24f, 0f, 1f);
-            var rock = new Color("2c2f5c").Lerp(new Color("5a3f66"), sunward);
-            var crown = new Color("6c5f8c").Lerp(new Color("d08a72"), sunward);
-            kit.Lathe(at, new[] { new Vector2(0.62f * s, -0.55f * s), new Vector2(0.92f * s, -0.2f * s), new Vector2(s, 0) }, 11, rock, x);
-            // A rough hill and a few pines, so the top never reads as a flat coin.
-            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0.72f * s, 0.16f * s), new Vector2(0.34f * s, 0.2f * s), new Vector2(0, 0.34f * s) }, 7, crown, x);
-            for (var i = 0; i < 5; i++)
-            {
-                var turn = (i * 1.9f) + x;
-                var foot = at + (new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * s * (0.45f + (0.07f * i))) + new Vector3(0, 0.1f * s, 0);
-                var tall = s * (0.3f + (0.06f * (i % 3)));
-                kit.Lathe(foot, new[] { new Vector2(0.11f * s, 0), new Vector2(0, tall) }, 6, rock.Lightened(0.04f));
-            }
-            // Hanging crags of several lengths.
-            for (var i = 0; i < 6; i++, seed++)
-            {
-                var r = Mathf.PosMod(Mathf.Sin(seed * 57.31f) * 913.7f, 1f);
-                var turn = i * Mathf.Tau / 6f;
-                var off = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * s * (i == 0 ? 0f : 0.48f);
-                var length = s * (i == 0 ? 1.7f : 0.45f + (r * 0.8f));
-                kit.Lathe(at + off + new Vector3(0, (-0.4f * s) - length, 0), new[] { new Vector2(0, 0), new Vector2(0.16f * s, length * 0.55f), new Vector2(0.34f * s, length) }, 6, rock.Darkened(r * 0.18f), r * 6f);
-            }
-
-            var keep = at + new Vector3(0.2f * s, 0, -0.1f);
-            kit.Lathe(keep, new[] { new Vector2(0.17f * s, 0), new Vector2(0.14f * s, 0.55f * s), new Vector2(0.2f * s, 0.6f * s) }, 8, rock.Lightened(0.1f));
-            kit.Lathe(keep + new Vector3(0, 0.6f * s, 0), new[] { new Vector2(0.2f * s, 0), new Vector2(0, 0.4f * s) }, 8, crown.Darkened(0.2f));
-            kit.Box(keep + new Vector3(0, 0.36f * s, 0.17f * s), new Vector3(0.07f, 0.12f, 0.04f) * s, new Color("ffc98a"));
-            kit.Box(at + new Vector3(-0.45f * s, 0.2f * s, 0.15f), new Vector3(0.3f, 0.24f, 0.26f) * s, rock.Lightened(0.14f), x);
-        }
-
-        AddChild(new MeshInstance3D { Mesh = kit.Commit(haze), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private ShaderMaterial Sheet(Shader shader, Vector3 at, Vector2 size, float density, float seed)

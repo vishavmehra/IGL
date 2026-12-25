@@ -15,33 +15,25 @@ float field(vec2 p) {
 	return fbm(p + warp * 1.6 + vec2(TIME * 0.02 * drift, 0.0));
 }
 
+vec3 hex(int c) {
+	return vec3(float((c >> 16) & 255), float((c >> 8) & 255), float(c & 255)) / 255.0;
+}
+
+// The camera looks down, so the sea is all there is to see: closed, soft, lit from the upper left.
 void fragment() {
-	vec2 p = wpos.xz * 0.11;
+	vec2 p = wpos.xz * 0.085;
 	float h = field(p);
-	// Light from the low sun: compare with the cloud a step towards it.
-	float lit = clamp((h - field(p + vec2(-0.17, 0.03))) * 3.4 + 0.38, 0.0, 1.0);
-	float body = smoothstep(0.24, 0.80, h);
-	float west = clamp(0.60 - wpos.x / 20.0, 0.0, 1.0);
-	// No black holes: the troughs are dusk blue, the sea never breaks.
-	vec3 trough = mix(vec3(0.095, 0.135, 0.285), vec3(0.175, 0.155, 0.310), west);
-	vec3 shade = mix(vec3(0.225, 0.230, 0.435), vec3(0.390, 0.285, 0.465), west);
-	vec3 warm = mix(vec3(0.430, 0.400, 0.610), vec3(0.960, 0.610, 0.450), west);
-	vec3 col = mix(trough, mix(shade, warm, lit), body);
-	// A little quieter right under the table, so its edges stay crisp.
-	col *= mix(0.78, 1.0, smoothstep(3.0, 10.0, length(wpos.xz * vec2(0.75, 1.2))));
-	// Far out: haze warming to the horizon, banks of cloud against it, then deep sky.
-	float z = wpos.z + wpos.x * wpos.x * 0.004;
-	vec3 glow = mix(vec3(0.350, 0.310, 0.540), vec3(1.000, 0.600, 0.380), west * west);
-	col = mix(col, glow, smoothstep(-6.0, -11.0, z) * 0.82);
-	float bank = fbm(vec2(wpos.x * 0.42 + TIME * 0.012 * drift, 5.0));
-	float top = -10.6 - bank * 2.6;
-	float cloudbank = smoothstep(top - 0.25, top + 0.25, z) * smoothstep(-9.0, -10.4, z);
-	col = mix(col, mix(shade, glow, 0.25) * (0.85 + bank * 0.35), cloudbank);
-	float sky = smoothstep(top + 0.2, top - 0.5, z);
-	vec3 above = mix(glow * 0.92, vec3(0.085, 0.130, 0.300), smoothstep(-11.0, -16.5, z));
-	col = mix(col, above, sky);
-	// The sun sits just out of sight to the upper left.
-	float sun = exp(-length((wpos.xz - vec2(-15.0, -12.0)) * vec2(0.16, 0.30)));
-	col += vec3(0.85, 0.46, 0.22) * sun;
+	float lit = clamp((h - field(p + vec2(-0.20, -0.13))) * 2.6 + 0.45, 0.0, 1.0);
+	// 1 in the sun's corner, falling smoothly to 0 at the lower right.
+	float sun = clamp(0.5 - wpos.x / 30.0 - wpos.z / 20.0, 0.0, 1.0);
+	vec3 gap = hex(0x1B2350);
+	vec3 body = hex(0x4A4E86);
+	vec3 violet = hex(0x2E2F63);
+	vec3 top = mix(hex(0xC98F86), hex(0xF2B48C), smoothstep(0.55, 1.0, sun));
+	vec3 col = mix(mix(gap, violet, 0.45), body, smoothstep(0.22, 0.48, h));
+	col = mix(col, violet, (1.0 - lit) * smoothstep(0.40, 0.70, h) * 0.7);
+	col = mix(col, top, smoothstep(0.36, 0.64, h) * lit * smoothstep(0.05, 0.95, sun));
+	col = mix(col, top, sun * sun * 0.42);
+	col *= mix(0.70, 1.0, sun);
 	ALBEDO = pow(clamp(col, 0.0, 1.0), vec3(2.2));
 }

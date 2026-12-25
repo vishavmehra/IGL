@@ -121,7 +121,7 @@ internal sealed partial class Stronghold
     {
         var c = At(px, py, height + 0.004f);
         Ring(c, 1.02f, 1.12f, Paint);
-        var front = At(px, py + 78, height + 0.004f);
+        var front = At(px, py + 46, height + 0.004f);
         Ring(c, 0.82f, 0.85f, Paint.Darkened(0.25f));
         for (var i = 0; i < 4; i++)
         {
@@ -131,13 +131,13 @@ internal sealed partial class Stronghold
         }
 
         // The letter lies flat, top towards the far side.
-        Vector3 P(float x, float z) => front + (new Vector3(x, 0, z) * 0.82f);
+        Vector3 P(float x, float z) => front + (new Vector3(x, 0, z) * 0.6f);
         var ink = Paint;
         if (!letterB)
         {
-            Stroke(P(-0.42f, 0.55f), P(0, -0.6f), 0.15f, ink);
-            Stroke(P(0.42f, 0.55f), P(0, -0.6f), 0.15f, ink);
-            Stroke(P(-0.24f, 0.15f), P(0.24f, 0.15f), 0.13f, ink);
+            Stroke(P(-0.42f, 0.55f), P(0, -0.6f), 0.12f, ink);
+            Stroke(P(0.42f, 0.55f), P(0, -0.6f), 0.12f, ink);
+            Stroke(P(-0.24f, 0.15f), P(0.24f, 0.15f), 0.1f, ink);
             return;
         }
 
@@ -149,7 +149,7 @@ internal sealed partial class Stronghold
         };
         for (var i = 1; i < outline.Length; i++)
         {
-            Stroke(P(outline[i - 1].X, outline[i - 1].Y), P(outline[i].X, outline[i].Y), 0.14f, ink);
+            Stroke(P(outline[i - 1].X, outline[i - 1].Y), P(outline[i].X, outline[i].Y), 0.11f, ink);
         }
     }
 

@@ -27,6 +27,7 @@ public sealed partial class ImpactFx
     private readonly GroundFx.Ribbon[] _walls = new GroundFx.Ribbon[9];
     private static readonly StringName DustAlpha = "alpha";
     private GroundFx.Disc _wash = null!;
+    private MeshInstance3D _flash = null!;
     private OmniLight3D _burst = null!;
     private ZoneId _site;
     private bool _held;
@@ -70,9 +71,43 @@ public sealed partial class ImpactFx
         }
 
         _wash = _stage.Ground.NewDisc();
+        _flash = new MeshInstance3D
+        {
+            Mesh = new QuadMesh { Size = new Vector2(1.9f, 1.0f) },
+            MaterialOverride = Glow(),
+            Visible = false,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+        };
+        _stage.Ground.AddChild(_flash);
         _burst = new OmniLight3D { OmniRange = 3.2f, LightEnergy = 0f, Visible = false };
         _stage.Ground.AddChild(_burst);
     }
+
+    // A soft warm ball of light, added over whatever stands there.
+    private static StandardMaterial3D Glow() => new()
+    {
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+        BillboardMode = BaseMaterial3D.BillboardModeEnum.Enabled,
+        BillboardKeepScale = true,
+        NoDepthTest = true,
+        DisableFog = true,
+        RenderPriority = 4,
+        AlbedoTexture = new GradientTexture2D
+        {
+            Width = 128,
+            Height = 128,
+            Fill = GradientTexture2D.FillEnum.Radial,
+            FillFrom = new Vector2(0.5f, 0.5f),
+            FillTo = new Vector2(0.5f, 0f),
+            Gradient = new Gradient
+            {
+                Offsets = new[] { 0f, 0.3f, 1f },
+                Colors = new[] { new Color(1f, 0.9f, 0.68f, 0.85f), new Color(1f, 0.62f, 0.26f, 0.5f), new Color(1f, 0.45f, 0.15f, 0f) },
+            },
+        },
+    };
 
     private void StartFight(ZoneId site, bool defendersWon)
     {
@@ -116,11 +151,17 @@ public sealed partial class ImpactFx
 
         // Two soft swells of light as the sides clash, then the verdict's colour.
         var clash = on ? Swell(_fightAge - 0.18f) + Swell(_fightAge - 0.56f) : 0f;
-        var strength = ReducedMotion ? alpha * 1.4f : (clash * 3.2f) + (alpha * 1.6f);
+        var strength = ReducedMotion ? alpha * 1.4f : (clash * 6f) + (alpha * 1.6f);
         _burst.Visible = strength > 0.01f;
         _burst.Position = centre + new Vector3(0, 0.9f, 0);
         _burst.LightColor = new Color(1f, 0.72f, 0.4f).Lerp(colour, alpha);
         _burst.LightEnergy = strength;
+        // Warm light bursting where the two lines meet; two slow swells, well under 3 Hz.
+        var burst = ReducedMotion ? 0f : Mathf.Min(1f, clash);
+        _flash.Visible = burst > 0.01f;
+        _flash.Position = Ground(Site + new Vector2(0, -80), 0.45f);
+        _flash.Scale = Vector3.One * (0.6f + (burst * 0.7f));
+        _flash.Transparency = 1f - burst;
 
         var outline = ArenaLayout.Zones[(int)_site].Outline;
         for (var i = 0; i < Shards; i++)
@@ -162,10 +203,10 @@ public sealed partial class ImpactFx
             }
 
             var from = centre.Lerp(Approach(i), 0.8f) + new Vector2((i - 1) * 46f, 0);
-            var line = centre + new Vector2((i - 1) * 96f, -176f - (i % 2 * 26f));
+            var line = centre + new Vector2((i - 1) * 150f, -192f - (i % 2 * 16f));
             var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.07f)) / 0.5f);
             var after = ReducedMotion ? (_fightAge > WashAt ? 1f : 0f) : EaseOut((_fightAge - WashAt - 0.1f) / 0.55f);
-            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 118f, -112f);
+            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 126f, -150f);
             var plane = from.Lerp(line, rush).Lerp(end, after);
             var hop = ReducedMotion || rush >= 1f ? 0f : Mathf.Abs(Mathf.Sin(_fightAge * 17f + i)) * 0.14f;
             raider.Position = Ground(plane, hop);
@@ -182,7 +223,7 @@ public sealed partial class ImpactFx
         var centre = Site;
         for (var i = 0; i < Puffs; i++)
         {
-            var age = _fightAge - 0.3f - (i * 0.06f);
+            var age = _fightAge - 0.28f - (i * 0.035f);
             var puff = _dust[i];
             puff.Visible = on && !ReducedMotion && age is > 0f and < 0.8f;
             if (!puff.Visible)
@@ -190,7 +231,7 @@ public sealed partial class ImpactFx
                 continue;
             }
 
-            var spread = new Vector2(((i * 67) % 230) - 115, ((i * 41) % 90) - 80);
+            var spread = new Vector2(((i * 67) % 320) - 160, ((i * 41) % 70) - 110);
             puff.Position = Ground(centre + spread, 0.25f + (age * 0.5f));
             puff.Scale = Vector3.One * (0.5f + (EaseOut(age / 0.8f) * 0.9f));
             puff.Transparency = 0f;
