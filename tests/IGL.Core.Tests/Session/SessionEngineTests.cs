@@ -302,6 +302,17 @@ public sealed class SessionEngineTests
     }
 
     [Fact]
+    public void The_fight_reports_the_attackers_it_was_decided_with()
+    {
+        var rig = Live();
+        var round = rig.State.CurrentRound!;
+        rig.RunUntil(Phase.RoundResolve);
+
+        Assert.Equal(FightModel.CountAttackers(round, new ArenaGraph(), rig.Cfg),
+            Assert.Single(rig.Log.OfType<FightResolved>()).Attackers);
+    }
+
+    [Fact]
     public void Fall_back_gives_a_retake_that_brings_the_squad_to_the_hit_site()
     {
         var rig = Live();

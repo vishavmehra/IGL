@@ -17,7 +17,7 @@ public sealed record UtteranceHeard(double At, ParsedUtterance Utterance) : Game
 public sealed record CallScored(double At, CallRecord Record) : GameEvent(At);
 public sealed record OrderAccepted(double At, OrderId Order, bool OnTime, string BotCallSign) : GameEvent(At);
 public sealed record SquadPlanChanged(double At, IReadOnlyList<BotPlan> Plans) : GameEvent(At);
-public sealed record FightResolved(double At, ZoneId Site, bool DefendersWon, double PWin) : GameEvent(At);
+public sealed record FightResolved(double At, ZoneId Site, bool DefendersWon, double PWin, int Attackers) : GameEvent(At);
 public sealed record RoundEnded(double At, int RoundIndex, bool Won, int RoundScore) : GameEvent(At);
 public sealed record HintRequested(double At, string HintId) : GameEvent(At);
 public sealed record VoiceLineRequested(double At, string LineId, string Speaker) : GameEvent(At);
