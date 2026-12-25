@@ -10,6 +10,12 @@ uniform float roughness = 0.88;
 uniform float metal = 0.0;
 uniform float glow = 0.0;
 uniform float mottle = 1.0;
+// Table only: the zones in play stay lit while the rest falls back, and lamps pool on the deck.
+uniform vec3 focus_a = vec3(0.0);
+uniform vec3 focus_b = vec3(0.0);
+uniform float focus = 0.0;
+uniform vec3 lamps[32];
+uniform int lamp_count = 0;
 
 varying vec3 wpos;
 varying vec3 wnrm;
@@ -45,10 +51,17 @@ void fragment() {
 	float strata = vnoise(vec2(wpos.y * 9.0, (wpos.x + wpos.z) * 0.8));
 	base *= mix(1.0, 0.62 + strata * 0.7, (1.0 - step(0.5, abs(wnrm.y))) * step(wpos.y, -0.16));
 	float depth = smoothstep(-0.3, -2.4, wpos.y);
-	ALBEDO = base * (1.0 - depth);
+	float away = smoothstep(1.3, 2.9, min(distance(wpos.xz, focus_a.xz), distance(wpos.xz, focus_b.xz)));
+	float lit = 1.0 - focus * away * 0.62;
+	vec3 pool = vec3(0.0);
+	for (int i = 0; i < lamp_count; i++) {
+		vec3 d = wpos - (lamps[i] - vec3(0.0, 0.3, 0.0));
+		pool += vec3(1.0, 0.50, 0.17) * exp(-dot(d, d) * 7.0);
+	}
+	ALBEDO = base * (1.0 - depth) * lit;
 	ROUGHNESS = roughness;
 	METALLIC = metal;
 	SPECULAR = 0.3;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) + vec3(0.040, 0.066, 0.150) * depth + base * glow;
+	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) * lit + vec3(0.040, 0.066, 0.150) * depth + base * glow + pool * base * 1.5 * (1.0 - glow * 0.4);
 }

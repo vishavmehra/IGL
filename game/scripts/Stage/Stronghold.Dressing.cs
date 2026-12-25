@@ -105,6 +105,7 @@ internal sealed partial class Stronghold
     {
         var c = At(px, py, height + 0.004f);
         Ring(c, 1.02f, 1.12f, Paint);
+        var front = At(px, py + 78, height + 0.004f);
         Ring(c, 0.82f, 0.85f, Paint.Darkened(0.25f));
         for (var i = 0; i < 4; i++)
         {
@@ -114,7 +115,7 @@ internal sealed partial class Stronghold
         }
 
         // The letter lies flat, top towards the far side.
-        Vector3 P(float x, float z) => c + new Vector3(x, 0, z);
+        Vector3 P(float x, float z) => front + (new Vector3(x, 0, z) * 0.82f);
         var ink = Paint;
         if (!letterB)
         {
@@ -139,6 +140,7 @@ internal sealed partial class Stronghold
     private void LampPost(float px, float py, float height, float tall)
     {
         var at = At(px, py, height);
+        _lampsAt.Add(at + new Vector3(0, tall, 0));
         _prop.Lathe(at, new[] { new Vector2(0.075f, 0), new Vector2(0.05f, 0.07f), new Vector2(0.028f, 0.09f), new Vector2(0.024f, tall) }, 8, Metal);
         _lamp.Lathe(at + new Vector3(0, tall, 0), new[] { new Vector2(0.02f, 0), new Vector2(0.058f, 0.05f), new Vector2(0.045f, 0.11f), new Vector2(0, 0.12f) }, 6, Lamp);
         _prop.Lathe(at + new Vector3(0, tall + 0.11f, 0), new[] { new Vector2(0.075f, 0), new Vector2(0, 0.07f) }, 6, Metal);
@@ -164,19 +166,19 @@ internal sealed partial class Stronghold
     {
         var h = H(ZoneId.TOWER);
         var at = At(960, 172, h);
-        _stone.Lathe(at, new[] { new Vector2(0.5f, 0), new Vector2(0.42f, 0.14f), new Vector2(0.37f, 0.9f), new Vector2(0.48f, 0.98f), new Vector2(0.48f, 1.1f), new Vector2(0, 1.1f) }, 8, new Color("a39b95"), Mathf.Pi / 8f);
+        _stone.Lathe(at, new[] { new Vector2(0.5f, 0), new Vector2(0.42f, 0.14f), new Vector2(0.37f, 0.62f), new Vector2(0.48f, 0.68f), new Vector2(0.48f, 0.8f), new Vector2(0, 0.8f) }, 8, new Color("a39b95"), Mathf.Pi / 8f);
         for (var i = 0; i < 8; i++)
         {
             var yaw = i * Mathf.Pi / 4f;
             var d = new Vector3(Mathf.Cos(yaw), 0, Mathf.Sin(yaw));
-            _prop.Box(at + (d * 0.42f) + new Vector3(0, 1.16f, 0), new Vector3(0.1f, 0.12f, 0.16f), new Color("aaa298"), yaw);
+            _prop.Box(at + (d * 0.42f) + new Vector3(0, 0.86f, 0), new Vector3(0.1f, 0.12f, 0.16f), new Color("aaa298"), yaw);
         }
 
-        _prop.Lathe(at + new Vector3(0, 1.1f, 0), new[] { new Vector2(0.3f, 0), new Vector2(0.3f, 0.2f), new Vector2(0.4f, 0.22f), new Vector2(0, 0.7f) }, 8, new Color("41607f"), Mathf.Pi / 8f);
-        _prop.Lathe(at + new Vector3(0, 1.78f, 0), new[] { new Vector2(0.015f, 0), new Vector2(0.015f, 0.26f), new Vector2(0, 0.28f) }, 6, Metal);
+        _prop.Lathe(at + new Vector3(0, 0.8f, 0), new[] { new Vector2(0.3f, 0), new Vector2(0.3f, 0.14f), new Vector2(0.4f, 0.16f), new Vector2(0, 0.56f) }, 8, new Color("41607f"), Mathf.Pi / 8f);
+        _prop.Lathe(at + new Vector3(0, 1.34f, 0), new[] { new Vector2(0.015f, 0), new Vector2(0.015f, 0.26f), new Vector2(0, 0.28f) }, 6, Metal);
         foreach (var x in new[] { -0.15f, 0.15f })
         {
-            _lamp.Box(at + new Vector3(x, 0.66f, 0.385f), new Vector3(0.08f, 0.17f, 0.03f), Lamp.Darkened(0.1f));
+            _lamp.Box(at + new Vector3(x, 0.46f, 0.39f), new Vector3(0.08f, 0.17f, 0.03f), Lamp.Darkened(0.1f));
         }
 
         _prop.Box(at + new Vector3(0, 0.17f, 0.42f), new Vector3(0.2f, 0.34f, 0.05f), Wood.Darkened(0.3f));

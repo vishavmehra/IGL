@@ -78,6 +78,7 @@ public sealed partial class ImpactFx
         // A slow rise and fall on one site only: never a flash.
         var alpha = on && age > 0f ? Mathf.Clamp(Mathf.Min(age / 0.25f, (life - age) / 0.4f), 0f, 1f) : 0f;
         ShowTracers(on);
+        _stage.Fight = on ? Site : null;
 
         var colour = _held ? Palette.Mint : Palette.SignalRed;
         var wall = _walls[(int)_site];

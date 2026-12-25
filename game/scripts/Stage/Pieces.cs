@@ -70,14 +70,13 @@ internal static class Pieces
     {
         var kit = new MeshKit();
         var red = Crimson;
-        kit.Lathe(Vector3.Zero, P(0.26f, 0f, 0.28f, 0.07f, 0.2f, 0.09f), 3, Ink, Mathf.Pi / 2f);
+        kit.Lathe(Vector3.Zero, P(0.24f, 0f, 0.25f, 0.07f, 0.19f, 0.09f), 12, Ink);
         // Wide shoulders on a narrow waist, under a horned head.
-        kit.Lathe(Vector3.Zero, P(0.17f, 0.09f, 0.1f, 0.24f, 0.29f, 0.54f, 0.13f, 0.62f), 3, red, Mathf.Pi / 2f);
+        kit.Lathe(Vector3.Zero, P(0.19f, 0.09f, 0.09f, 0.28f, 0.23f, 0.55f, 0.1f, 0.62f), 6, red, Mathf.Pi / 2f);
         Gem(kit, new Vector3(0, 0.73f, 0), 0.14f, 0.15f, red.Darkened(0.12f), 4);
         foreach (var s in new[] { -1f, 1f })
         {
             Fin(kit, new Vector3(s * 0.05f, 0.76f, 0), new Vector3(s * 0.3f, 1.06f, 0), new Vector3(s * 0.14f, 0.72f, 0), 0.07f, red.Lightened(0.08f));
-            Spike(kit, new Vector3(s * 0.2f, 0.5f, 0.06f), new Vector3(s * 0.18f, 0.2f, 0), 0.07f, red.Darkened(0.2f));
         }
 
         kit.Box(new Vector3(0, 0.74f, 0.13f), new Vector3(0.16f, 0.035f, 0.03f), new Color("fff0d8"));

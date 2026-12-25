@@ -13,6 +13,7 @@ internal sealed partial class CloudField : Node3D
     private readonly ShaderMaterial?[] _fog = new ShaderMaterial?[9];
     private readonly float[] _part = new float[9];
     private readonly float[] _wanted = new float[9];
+    private readonly OmniLight3D[] _glow = new OmniLight3D[9];
 
     public CloudField(Stronghold table)
     {
@@ -24,6 +25,7 @@ internal sealed partial class CloudField : Node3D
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
         });
 
+        FarIslands();
         var fog = GD.Load<Shader>("res://art/shaders/lanefog.gdshader");
 
         // Banks of cloud lapping at the cliffs: they give the drop its depth.
@@ -53,8 +55,38 @@ internal sealed partial class CloudField : Node3D
             var centre = SkyStage.To3D(box.GetCenter(), Stronghold.ZoneHeight(zone) + 0.2f);
             // Sites and mid stay clear: the fog of war lies over the outer lanes.
             var density = zone is ZoneId.A_SITE or ZoneId.B_SITE or ZoneId.MID ? 0.12f : 0.6f;
+            // A lamp of the reveal's own colour, hung over the zone, lit only while it is open.
+            _glow[i] = new OmniLight3D { OmniRange = 2.6f, LightEnergy = 0f, Visible = false, Position = centre + new Vector3(0, 1.1f, 0) };
+            AddChild(_glow[i]);
             _fog[i] = Sheet(fog, centre, (box.Size / 100f) + new Vector2(0.5f, 0.4f), density, 40f + (i * 7.3f));
         }
+    }
+
+    // Silhouettes far out in the haze, so the table has somewhere to be.
+    private void FarIslands()
+    {
+        (float X, float Y, float Z, float S)[] islands =
+        {
+            (-11.6f, -2.6f, -9.6f, 1.5f), (-8.4f, -3.2f, -11.8f, 0.7f), (7.6f, -3.0f, -11.4f, 1.0f),
+            (12.6f, -2.4f, -7.2f, 1.2f), (-13.2f, -2.8f, 4.2f, 0.8f), (13.4f, -3.0f, 4.8f, 0.9f),
+        };
+        var haze = new StandardMaterial3D
+        {
+            ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, VertexColorUseAsAlbedo = true,
+            VertexColorIsSrgb = true, DisableFog = true,
+        };
+        var kit = new MeshKit();
+        foreach (var (x, y, z, s) in islands)
+        {
+            var at = new Vector3(x, y, z);
+            var rock = new Color("161f3d").Lerp(new Color("232c50"), (z + 12f) / 17f);
+            kit.Lathe(at, new[] { new Vector2(0, -1.7f * s), new Vector2(0.45f * s, -0.8f * s), new Vector2(0.9f * s, -0.15f * s), new Vector2(s, 0) }, 7, rock, x);
+            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0, 0.06f) }, 7, rock.Lightened(0.22f), x);
+            kit.Lathe(at + new Vector3(0.2f * s, 0, -0.1f), new[] { new Vector2(0.2f * s, 0), new Vector2(0.17f * s, 0.6f * s), new Vector2(0, 0.95f * s) }, 6, rock.Lightened(0.08f));
+            kit.Lathe(at + new Vector3(-0.35f * s, 0, 0.2f), new[] { new Vector2(0.15f * s, 0), new Vector2(0, 0.5f * s) }, 6, rock.Lightened(0.12f));
+        }
+
+        AddChild(new MeshInstance3D { Mesh = kit.Commit(haze), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
     }
 
     private ShaderMaterial Sheet(Shader shader, Vector3 at, Vector2 size, float density, float seed)
@@ -78,8 +110,11 @@ internal sealed partial class CloudField : Node3D
         if (open)
         {
             _fog[(int)zone]!.SetShaderParameter(Tint, tint);
+            _glow[(int)zone].LightColor = tint;
         }
     }
+
+    public bool IsOpen(int zone) => _wanted[zone] > 0f;
 
     public override void _Process(double delta)
     {
@@ -94,6 +129,8 @@ internal sealed partial class CloudField : Node3D
             var rate = _wanted[i] > _part[i] ? 8f : 1.4f;
             _part[i] = Mathf.MoveToward(_part[i], _wanted[i], (float)delta * rate);
             _fog[i]!.SetShaderParameter(Part_, _part[i]);
+            _glow[i].LightEnergy = _part[i] * 1.6f;
+            _glow[i].Visible = _part[i] > 0f;
         }
     }
 }

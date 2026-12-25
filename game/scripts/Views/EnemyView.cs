@@ -244,14 +244,15 @@ public partial class EnemyView : Node2D, IGameView
         }
     }
 
-    // Core's points run straight down a lane, where tall figures would hide each other: step them
-    // left and right. They stay well inside the zone.
+    // Core's points can run straight down a lane, where tall figures hide each other. Stand the group
+    // shoulder to shoulder round the first point instead, so one, two and three count at a glance.
     private static Vector2 Spot(ZoneId zone, int index, int count)
     {
-        var at = ArenaLayout.ToGodot(RevealPoints.For(zone)[index]);
-        var lane = zone is ZoneId.A_LONG or ZoneId.B_MAIN;
-        var side = lane && count > 1 ? (index % 2 == 0 ? -40f : 40f) : 0f;
-        return at + new Vector2(side, 0);
+        var first = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]);
+        var row = index - ((count - 1) / 2f);
+        return zone == ZoneId.VENT
+            ? first + new Vector2(index % 2 == 0 ? -18f : 18f, row * 78f)
+            : first + new Vector2(row * (count > 3 ? 50f : 66f), index % 2 * 16f);
     }
 
     // A big number beside the group, inside a ring that drains with the time left.

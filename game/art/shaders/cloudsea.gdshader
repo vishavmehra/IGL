@@ -31,5 +31,13 @@ void fragment() {
 	// Deeper towards the far edge and the corners, so the table stays the bright thing.
 	float far = smoothstep(4.0, 17.0, length((wpos.xz + vec2(1.5, -0.5)) * vec2(0.66, 1.0)));
 	col = mix(col, ink, far * 0.82);
+	// The far edge of the sea: a warm band of haze, brightest towards the sun, then deep sky.
+	float z = wpos.z + wpos.x * wpos.x * 0.004;
+	float ridge = fbm(vec2(wpos.x * 0.30 + TIME * 0.01 * drift, 3.0)) * 2.6;
+	float band = smoothstep(-8.6, -11.6, z + ridge * 0.5);
+	float sky = smoothstep(-11.0, -12.6, z + ridge);
+	vec3 haze = mix(vec3(0.200, 0.215, 0.400), vec3(0.820, 0.450, 0.340), west * west);
+	col = mix(col, haze, band * 0.85);
+	col = mix(col, mix(haze * 0.55, ink * 1.25, smoothstep(-12.2, -15.0, z)), sky);
 	ALBEDO = pow(col, vec3(2.2));
 }
