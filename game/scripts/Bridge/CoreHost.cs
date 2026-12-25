@@ -132,6 +132,11 @@ public sealed partial class CoreHost : Node, IGameHost
                 _queue.Clear();
                 _speech.Flush();   // a result still in the recogniser belongs to the last player
             }
+            else if (e is PhaseChanged { To: Phase.Calibrate })
+            {
+                // Core asks for no measurement itself; a second press is PlayerInput's to handle.
+                _speech.RestartCalibration();
+            }
         }
 
         foreach (var e in events)

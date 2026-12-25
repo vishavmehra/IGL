@@ -77,7 +77,7 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // The engine keeps the board in memory and saves again after the next session.
-            _saveError = "Leaderboard NOT saved: " + e.Message;
+            _saveError = Strings.Format(Strings.StaffBoardNotSaved, ("error", e.Message));
             GD.PushWarning(_saveError);
         }
     }
@@ -128,7 +128,7 @@ public sealed class JsonLeaderboardStore : ILeaderboardStore
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             _path = $"{_path}.side-{stamp}.json";
-            _loadError = "Old leaderboard is locked or damaged; saving to " + Path.GetFileName(_path);
+            _loadError = Strings.Format(Strings.StaffBoardFallback, ("file", Path.GetFileName(_path)));
             GD.PushWarning($"{_loadError} ({e.Message})");
         }
     }

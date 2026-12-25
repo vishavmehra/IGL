@@ -15,12 +15,11 @@ public partial class HudView
     private static readonly Vector2[] Wave = { new(-18, -5), new(-9, -12), new(0, -8), new(9, -3), new(18, -11) };
     private static readonly float[] Bars = { 10f, 22f, 34f, 22f, 10f };
 
-    // The banner only says "Q-T orders"; a first-time player cannot know which key is which.
+    // Large enough to read from a metre away; it sits in the empty corner under B SITE.
     private static readonly string[] KeyHelp =
     {
-        "Q rotate A · W rotate B · E hold",
-        "R push mid · T fall back",
-        "Shift+number = 2 · Ctrl+number = 3",
+        Strings.UiBoardKeyboard, Strings.UiKeysZones, Strings.UiKeysCounts,
+        Strings.UiKeysOrders1, Strings.UiKeysOrders2,
     };
 
     private string? _scoreLabel;
@@ -56,7 +55,7 @@ public partial class HudView
         DrawRect(panel, Palette.Navy);
         DrawRect(panel, colour, false, 6f);
         MapDraw.Centred(this, new Vector2(960, 505), _roundResult, 96, colour);
-        MapDraw.Centred(this, new Vector2(960, 592), _roundScore, 56, Palette.Gold);
+        MapDraw.Centred(this, new Vector2(960, 592), _roundScore, 52, Palette.Gold);
     }
 
     private void DrawTop()
@@ -155,14 +154,7 @@ public partial class HudView
     {
         if (_keyboard)
         {
-            var banner = Strings.Get(Strings.UiKeyboardBanner);
-            MapDraw.Centred(this, new Vector2(960, TalkY), banner, 32, Palette.Gold);
-            for (var i = 0; i < KeyHelp.Length; i++)
-            {
-                var at = new Vector2(1880 - MapDraw.Width(KeyHelp[i], 24), 870 + (i * 26));
-                MapDraw.Text(this, at, KeyHelp[i], 24, Palette.CloudWhite);
-            }
-
+            DrawKeyHelp();
             return;
         }
 
@@ -179,6 +171,18 @@ public partial class HudView
         {
             var height = _talking ? Bars[i] : 6f;
             DrawRect(new Rect2(942 + (i * 18), TalkY - (height / 2f), 10, height), colour);
+        }
+    }
+
+    private void DrawKeyHelp()
+    {
+        var panel = new Rect2(1270, 856, 620, 208);
+        DrawRect(panel, MapDraw.Panel);
+        DrawRect(panel, Palette.Gold, false, 3f);
+        for (var i = 0; i < KeyHelp.Length; i++)
+        {
+            var at = new Vector2(panel.Position.X + 22, panel.Position.Y + 38 + (i * 39));
+            MapDraw.Text(this, at, Strings.Get(KeyHelp[i]), 32, i == 0 ? Palette.Gold : Palette.CloudWhite);
         }
     }
 
@@ -221,6 +225,14 @@ public partial class HudView
 
     private void DrawHints()
     {
+        if (_keyboard)
+        {
+            // The key list owns the bottom right, and only one line fits between the heard panel
+            // and the bots on the fallback spot, so the newest hint takes it.
+            DrawHint(890, _hintFirst);
+            return;
+        }
+
         DrawHint(1030, _hintFirst);
         DrawHint(968, _hintSecond);
     }
@@ -233,10 +245,11 @@ public partial class HudView
         }
 
         var width = MapDraw.Width(hint, 32);
-        var panel = new Rect2(1880 - width - 40, baseline - 38, width + 40, 54);
+        var right = _keyboard ? 925 + (width / 2f) + 20 : 1880;
+        var panel = new Rect2(right - width - 40, baseline - 38, width + 40, 54);
         DrawRect(panel, MapDraw.Panel);
         DrawRect(panel, Palette.Gold, false, 3f);
-        MapDraw.Text(this, new Vector2(1860 - width, baseline), hint, 32, Palette.CloudWhite);
+        MapDraw.Text(this, new Vector2(right - width - 20, baseline), hint, 32, Palette.CloudWhite);
     }
 
     private void DrawPopup()

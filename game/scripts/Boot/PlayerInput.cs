@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 using IGL.Core.Arena;
 using IGL.Core.Session;
@@ -18,6 +19,7 @@ public sealed partial class PlayerInput : Node
 
     private CoreHost _host = null!;
     private ISpeechSource _speech = null!;
+    private readonly HashSet<(bool Pad, int Device, long Code)> _down = new();
     private bool _held;
     private bool _recalibrated;
 
@@ -32,19 +34,35 @@ public sealed partial class PlayerInput : Node
         _speech = speech;
     }
 
-    // Unhandled, so typing a space into a text box is not a button press.
-    public override void _UnhandledKeyInput(Godot.InputEvent @event)
+    public override void _EnterTree() => Input.JoyConnectionChanged += OnJoyConnection;
+
+    public override void _ExitTree() => Input.JoyConnectionChanged -= OnJoyConnection;
+
+    // Releases are taken before the GUI sees them: a text box that gained focus while the button was
+    // down would otherwise swallow the release.
+    public override void _Input(Godot.InputEvent @event)
     {
-        if (@event is not InputEventKey { Echo: false } key)
+        if (!@event.IsPressed() && @event.IsAction("ptt") && Source(@event) is { } source)
+        {
+            _down.Remove(source);
+            SetHeld(_down.Count > 0);
+        }
+    }
+
+    // Presses are unhandled, so typing a space into a text box is not a button press.
+    public override void _UnhandledInput(Godot.InputEvent @event)
+    {
+        if (!@event.IsPressed() || @event.IsEcho())
         {
             return;
         }
 
-        if (key.IsAction("ptt"))
+        if (@event.IsAction("ptt") && Source(@event) is { } source)
         {
-            SetHeld(key.Pressed);
+            _down.Add(source);
+            SetHeld(true);
         }
-        else if (key.Pressed && !(key.CtrlPressed && key.ShiftPressed)
+        else if (@event is InputEventKey key && !(key.CtrlPressed && key.ShiftPressed)
                  && _host.View is { KeyboardMode: true } view && view.Phase != Phase.Initials)
         {
             SendKeyboardCall(key);
@@ -56,9 +74,27 @@ public sealed partial class PlayerInput : Node
     {
         if (what == NotificationApplicationFocusOut)
         {
+            _down.Clear();
             SetHeld(false);
         }
     }
+
+    // Nor if the gamepad or USB button is pulled out.
+    private void OnJoyConnection(long device, bool connected)
+    {
+        if (!connected && _down.RemoveWhere(s => s.Pad && s.Device == device) > 0)
+        {
+            SetHeld(_down.Count > 0);
+        }
+    }
+
+    // One entry per physical control, so letting go of one does not end a press still made by another.
+    private static (bool Pad, int Device, long Code)? Source(Godot.InputEvent @event) => @event switch
+    {
+        InputEventKey key => (false, key.Device, (long)key.PhysicalKeycode),
+        InputEventJoypadButton button => (true, button.Device, (long)button.ButtonIndex),
+        _ => null,
+    };
 
     private void SetHeld(bool held)
     {

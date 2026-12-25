@@ -1,4 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using IGL.Game.Speech.Engine;
 
 namespace IGL.Game.Speech.Vosk;
@@ -6,16 +10,115 @@ namespace IGL.Game.Speech.Vosk;
 /// <summary>Vosk behind IRecognizer. No Godot here, so tools/speech-eval can use the same code.</summary>
 public sealed class VoskEngine : IRecognizer
 {
+    private const float SampleRate = 16000f;
+
+    private readonly global::Vosk.Model _model;
+    private readonly global::Vosk.VoskRecognizer _recognizer;
+
+    // Phrases Vosk already closed at a pause: it forgets them once their result has been read.
+    private readonly List<string> _closed = new();
+    private float _confidence = 1f;
+    private bool _disposed;
+
     /// <summary>Slow: loads the model. grammarJson comes from Grammar.Json().</summary>
-    public VoskEngine(string modelPath, string grammarJson) => throw new NotImplementedException();
+    public VoskEngine(string modelPath, string grammarJson)
+    {
+        global::Vosk.Vosk.SetLogLevel(-1);
+        _model = new global::Vosk.Model(modelPath);
 
-    public void Reset() => throw new NotImplementedException();
+        // Vosk 0.3.38 does not throw for a bad folder: it hands back a null native model, and building
+        // a recogniser on it is an access violation that kills the whole process. Stop here instead.
+        if (IsNull(_model))
+        {
+            _model.Dispose();
+            throw new InvalidOperationException(
+                $"Vosk could not load a speech model from '{modelPath}'. Is the model folder there and complete?");
+        }
 
-    public void Accept(short[] pcm) => throw new NotImplementedException();
+        _recognizer = new global::Vosk.VoskRecognizer(_model, SampleRate, grammarJson);
+        if (IsNull(_recognizer))
+        {
+            _recognizer.Dispose();
+            _model.Dispose();
+            throw new InvalidOperationException("Vosk could not create a recogniser for this grammar.");
+        }
 
-    public string Partial() => throw new NotImplementedException();
+        _recognizer.SetWords(true);
+    }
 
-    public RecognizedText Final() => throw new NotImplementedException();
+    public void Reset()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        _recognizer.Reset();
+        Forget();
+    }
 
-    public void Dispose() => throw new NotImplementedException();
+    public void Accept(short[] pcm)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (pcm.Length == 0) return;
+
+        // True means a phrase was closed at a pause.
+        if (_recognizer.AcceptWaveform(pcm, pcm.Length)) Keep(_recognizer.Result());
+    }
+
+    public string Partial()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        using var json = JsonDocument.Parse(_recognizer.PartialResult());
+        var open = TextOf(json.RootElement, "partial");
+        var closed = string.Join(' ', _closed);
+        if (open.Length == 0) return closed;
+        return closed.Length == 0 ? open : $"{closed} {open}";
+    }
+
+    public RecognizedText Final()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        Keep(_recognizer.FinalResult());
+        var result = new RecognizedText(string.Join(' ', _closed), _confidence);
+        Forget();
+        return result;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _recognizer.Dispose();
+        _model.Dispose();
+    }
+
+    private void Forget()
+    {
+        _closed.Clear();
+        _confidence = 1f;
+    }
+
+    private void Keep(string result)
+    {
+        using var json = JsonDocument.Parse(result);
+        var text = TextOf(json.RootElement, "text");
+        if (text.Length == 0) return;
+        _closed.Add(text);
+
+        // The phrase is only as sure as its weakest word; 1 stays when the library gives no words.
+        if (!json.RootElement.TryGetProperty("result", out var words)) return;
+        foreach (var word in words.EnumerateArray())
+        {
+            if (word.TryGetProperty("conf", out var conf)) _confidence = Math.Min(_confidence, conf.GetSingle());
+        }
+    }
+
+    private static string TextOf(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var text) ? text.GetString()?.Trim() ?? "" : "";
+
+    // The wrapper exposes no validity check, so read its private native handle. If a package update
+    // renames the field, fail loudly rather than risk the native crash.
+    private static bool IsNull(object wrapper)
+    {
+        var field = wrapper.GetType().GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new InvalidOperationException("The Vosk package changed: no native handle to check.");
+        return ((HandleRef)field.GetValue(wrapper)!).Handle == IntPtr.Zero;
+    }
 }

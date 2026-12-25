@@ -3,6 +3,7 @@ using Godot;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
+using IGL.Game.Boot;
 using IGL.Game.Bridge;
 using IGL.Game.Views;
 
@@ -19,9 +20,13 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
     private BoardCanvas? _canvas;
     private double _sinceCheck;
     private int _screen = -1;
+    private int _count;
 
     /// <summary>Developer preview only: open the window even with a single display.</summary>
     public bool ForceShow { get; set; }
+
+    /// <summary>The monitor staff chose; -1, or one that is not there now, means automatic.</summary>
+    public int BoardScreen { get; set; } = -1;
 
     public LeaderboardWindow()
     {
@@ -83,13 +88,20 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
         }
     }
 
-    /// <summary>Staff hotkey: move the board to the next monitor.</summary>
+    /// <summary>Staff hotkey: move the board to the next monitor and remember it.</summary>
     public void NextScreen()
     {
         int count = DisplayServer.GetScreenCount();
         if (Visible && count > 1)
         {
+            int before = _screen;
             MoveTo(Choose(_screen + 1, DisplayServer.WindowGetCurrentScreen(), count));
+            // With two monitors there is nowhere else to go, and nothing was chosen.
+            if (_screen != before)
+            {
+                BoardScreen = _screen;
+                Settings.SaveBoardScreen(_screen);
+            }
         }
     }
 
@@ -102,9 +114,11 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
 
     public override void _Process(double delta)
     {
-        // Monitors get plugged in and out during booth setup; a hidden window still processes.
+        // Monitors get plugged in and out during booth setup, and Godot 4.7.2 has no signal for it; a
+        // hidden window still processes. A changed count is acted on at once, the rest on a timer.
         _sinceCheck += delta;
-        if (_sinceCheck >= ScreenCheckSeconds && _canvas?.Host is not null)
+        if (_canvas?.Host is not null
+            && (_sinceCheck >= ScreenCheckSeconds || DisplayServer.GetScreenCount() != _count))
         {
             _sinceCheck = 0;
             Place();
@@ -114,6 +128,7 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
     private void Place()
     {
         int count = DisplayServer.GetScreenCount();
+        _count = count;
         if (count < 2 && !ForceShow)
         {
             Visible = false;
@@ -133,7 +148,9 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
         // Windows moves windows when monitors come and go, and the game itself can be dragged onto
         // the board's monitor, so both are checked every time rather than trusted.
         int main = DisplayServer.WindowGetCurrentScreen();
-        int target = Choose(_screen >= 0 && _screen < count ? _screen : main + 1, main, count);
+        int wanted = BoardScreen >= 0 && BoardScreen < count ? BoardScreen
+            : _screen >= 0 && _screen < count ? _screen : main + 1;
+        int target = Choose(wanted, main, count);
         if (Visible && target == _screen && Position == DisplayServer.ScreenGetPosition(target)
             && Size == DisplayServer.ScreenGetSize(target))
         {
