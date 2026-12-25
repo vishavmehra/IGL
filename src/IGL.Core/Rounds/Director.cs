@@ -44,10 +44,19 @@ public static class Director
         }
 
         double skill = s.SkillEstimate;
+        // Equal shares of the skill range per group size, so the largest one does not need a perfect score.
+        int group = Math.Min(cfg.MaxSilhouettesPerReveal,
+            1 + (int)Math.Floor(cfg.MaxSilhouettesPerReveal * skill));
+        // Round 2 teaches counting, so even a newcomer must be able to meet a group there.
+        if (roundIndex == 1)
+        {
+            group = Math.Max(group, cfg.Round2MinGroup);
+        }
+
         return new DirectorParams(
             Lerp(cfg.RevealWindowMax, cfg.RevealWindowMin, skill),
             Lerp(cfg.GapMax, cfg.GapMin, skill),
-            1 + (int)Math.Floor((cfg.MaxSilhouettesPerReveal - 1) * skill),
+            group,
             roundIndex + 1 < cfg.FakeFromRound ? 0 : Lerp(cfg.FakePMin, cfg.FakePMax, skill));
     }
 

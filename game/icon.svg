@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- The Sky Table: a stone table above cloud at last light, one teammate piece, one spoken call. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0A1022"/>
+      <stop offset="1" stop-color="#1C2A4F"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="url(#sky)"/>
+  <!-- cloud -->
+  <g fill="#E9E4DA">
+    <circle cx="58" cy="206" r="30"/>
+    <circle cx="104" cy="214" r="38"/>
+    <circle cx="158" cy="210" r="34"/>
+    <circle cx="202" cy="204" r="28"/>
+    <rect x="50" y="206" width="158" height="30" rx="15"/>
+  </g>
+  <!-- table: underside, then the lit top with its warm rim -->
+  <path d="M32 140 L128 206 L224 140 Z" fill="#6E7488"/>
+  <ellipse cx="128" cy="140" rx="96" ry="34" fill="#A79F94" stroke="#FFC845" stroke-width="5"/>
+  <!-- teammate piece -->
+  <ellipse cx="108" cy="146" rx="28" ry="10" fill="#0A1022" opacity="0.35"/>
+  <path d="M82 144 Q88 104 100 96 L116 96 Q128 104 134 144 Q108 156 82 144 Z" fill="#3BA4FF"/>
+  <circle cx="108" cy="82" r="22" fill="#3BA4FF"/>
+  <!-- the call -->
+  <g fill="none" stroke="#FFC845" stroke-width="12" stroke-linecap="round">
+    <path d="M150 62 Q166 82 150 102"/>
+    <path d="M174 46 Q204 82 174 118"/>
+  </g>
+</svg>

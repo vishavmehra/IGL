@@ -48,7 +48,26 @@ public static class RoundGenerator
         // Counted from the last enemy, so there is always time to call it and still rotate.
         double hitAt = lastEnemyAt + cfg.HitDelayAfterLastRevealMin
                        + (rng.NextDouble() * (cfg.HitDelayAfterLastRevealMax - cfg.HitDelayAfterLastRevealMin));
+        if (index == 1)
+        {
+            EnsureGroup(rng, reveals, arena.ApproachZones(site), cfg);
+        }
+
         return new RoundScript(index, reveals, site, hitAt, hitAt, seed);
+    }
+
+    // Drawn after everything else, so it shifts no other roll in the round.
+    private static void EnsureGroup(IRng rng, List<RevealEvent> reveals, IReadOnlyList<ZoneId> approach, Balance cfg)
+    {
+        int[] push = Enumerable.Range(0, reveals.Count)
+            .Where(i => !reveals[i].Friendly && approach.Contains(reveals[i].Zone)).ToArray();
+        if (push.Any(i => reveals[i].Count >= cfg.Round2MinGroup))
+        {
+            return;
+        }
+
+        int chosen = push[rng.Next(push.Length)];
+        reveals[chosen] = reveals[chosen] with { Count = cfg.Round2MinGroup };
     }
 
     private static ZoneId PickSite(IRng rng, IReadOnlyList<ZoneId> previousSites, Balance cfg)

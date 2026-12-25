@@ -26,6 +26,7 @@ public sealed class VoicePipeline
         public double EndAt = double.PositiveInfinity;
         public long Samples;
         public double? OnsetAt;
+        public bool Assumed;
         public string Partial = "";
 
         // What the fast path already sent, so the final does not repeat it.
@@ -155,6 +156,9 @@ public sealed class VoicePipeline
         }
     }
 
+    /// <summary>Presses so far whose phrase carried an assumed onset; never reset.</summary>
+    public int AssumedOnsets { get; private set; }
+
     public bool TryDequeue(out PipelineEvent? e) => _events.TryDequeue(out e);
 
     /// <summary>Reset between players: drops audio, results, events and the replay. Keeps the noise floor.</summary>
@@ -256,7 +260,13 @@ public sealed class VoicePipeline
         _quiet = 0;
     }
 
-    private double OnsetOf(Utterance u) => u.OnsetAt ?? u.PressAt + _config.NoOnsetSeconds;
+    private double OnsetOf(Utterance u)
+    {
+        if (u.OnsetAt is { } heard) return heard;
+        if (!u.Assumed) AssumedOnsets++;   // once per press, though it may send two phrases
+        u.Assumed = true;
+        return u.PressAt + _config.NoOnsetSeconds;
+    }
 
     private void Complete(Utterance u, SpeechResult result)
     {

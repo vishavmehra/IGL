@@ -33,7 +33,11 @@ public sealed partial class AttractView : ScreenView
 
     protected override void Paint(IGameHost host, SessionView view)
     {
-        ScreenKit.Backdrop(this);
+        if (view.Phase != Phase.Attract)
+        {
+            ScreenKit.Backdrop(this);   // attract leaves the arena and its demo round visible
+        }
+
         if (view.Phase == Phase.Reset)
         {
             return;   // a plain board for its second, instead of an empty map that looks broken
@@ -55,9 +59,15 @@ public sealed partial class AttractView : ScreenView
         ScreenKit.Text(this, Strings.Get(Strings.UiAttractTag), 960, 220, 190, Palette.CloudWhite, font: ScreenKit.Heavy);
         DrawRect(new Rect2(760, 340, 400, 8), Palette.Gold);
 
-        Icons.TalkButton(this, new Vector2(960, 550), 105, Shown);
-
-        ScreenKit.Text(this, Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt), 960, 780, 82, Palette.Gold, font: ScreenKit.Heavy);
+        if (!keyboard && host.VoiceLoading)
+        {
+            ScreenKit.Text(this, Strings.Get(Strings.UiAttractLoading), 960, 660, 70, Palette.SkyBlue);
+        }
+        else
+        {
+            Icons.TalkButton(this, new Vector2(960, 550), 105, Shown);
+            ScreenKit.Text(this, Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt), 960, 780, 82, Palette.Gold, font: ScreenKit.Heavy);
+        }
 
         // A commander shout briefly takes over the line that otherwise shows the score to beat.
         bool showCaption = _caption is not null && Shown < _captionUntil;

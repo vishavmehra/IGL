@@ -8,9 +8,10 @@ namespace IGL.Game.Dev;
 /// User arguments (after --) for the automatic player. Example:
 /// -- --auto=cycle --minutes=10. Any of them moves the leaderboard to a separate file.
 /// --voice=1 fakes a working recogniser; --mic=1 runs the real one while the player injects the words.
+/// --wav=folder runs the real voice path on recorded clips instead of the microphone, which stays shut.
 /// </summary>
 public sealed record DevOptions(string Auto, double Minutes, int Sessions, string Shots, string Log,
-                                string Board, bool Voice, bool Mic)
+                                string Board, bool Voice, bool Mic, string Wav)
 {
     public static DevOptions? Parse()
     {
@@ -32,10 +33,15 @@ public sealed record DevOptions(string Auto, double Minutes, int Sessions, strin
         }
 
         // The player presses no keys for calls in voice mode, which the real source needs too.
-        var mic = Value("mic") == "1";
+        var wav = Value("wav");
+        var mic = wav.Length == 0 && Value("mic") == "1";
         return new DevOptions(auto, minutes, sessions, Value("shots"), Value("log"), board,
-                              mic || Value("voice") == "1", mic);
+                              mic || wav.Length > 0 || Value("voice") == "1", mic, wav);
     }
+
+    /// <summary>--seed=&lt;n&gt; works with or without the automatic player.</summary>
+    public static ulong? Seed() =>
+        ulong.TryParse(Value("seed"), NumberStyles.None, CultureInfo.InvariantCulture, out var seed) ? seed : null;
 
     private static string Value(string name)
     {

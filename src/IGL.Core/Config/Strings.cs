@@ -29,6 +29,7 @@ public static partial class Strings
         var table = new Dictionary<string, string>(StringComparer.Ordinal);
         AddScreen(table);
         AddNames(table);
+        AddSpeech(table);
         foreach (var line in VoiceLines.All)
         {
             table.Add(line.Id, line.Text);

@@ -10,6 +10,12 @@ public interface ISpeechSource
     /// <summary>False forces keyboard mode (technical-doc 7.6).</summary>
     bool Available { get; }
 
+    /// <summary>True while the recogniser is starting and a voice game would hear nothing.</summary>
+    bool Loading => false;
+
+    /// <summary>Presses so far whose speech onset had to be assumed (voice-pipeline 4).</summary>
+    int AssumedOnsets => 0;
+
     /// <summary>Null when the source keeps no audio.</summary>
     IReplayAudioSource? Replay { get; }
 

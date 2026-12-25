@@ -19,7 +19,7 @@ public sealed class ArenaGraph
     {
         (ZoneId.A_LONG, ZoneId.A_SITE), (ZoneId.A_SHORT, ZoneId.A_SITE), (ZoneId.A_SHORT, ZoneId.MID),
         (ZoneId.MID, ZoneId.TOWER), (ZoneId.MID, ZoneId.GARDEN), (ZoneId.GARDEN, ZoneId.B_SITE),
-        (ZoneId.B_MAIN, ZoneId.B_SITE), (ZoneId.VENT, ZoneId.B_SITE),
+        (ZoneId.B_MAIN, ZoneId.B_SITE), (ZoneId.VENT, ZoneId.B_SITE), (ZoneId.GARDEN, ZoneId.VENT),
     };
 
     // Spawn is walkable but is not a callout zone, so it links into the graph without being adjacent.

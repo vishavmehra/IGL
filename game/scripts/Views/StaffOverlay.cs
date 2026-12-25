@@ -160,6 +160,9 @@ public sealed partial class StaffOverlay : Control, IGameView
             ScreenKit.Text(this, rows[i], 960, 290 + i * 66, 40, Palette.CloudWhite, 1300);
         }
 
+        // Where the board and the session log are, for whoever has to copy them off the booth PC.
+        ScreenKit.Text(this, ProjectSettings.GlobalizePath("user://"), 960, 975, 22, Palette.SkyBlue, 1300);
+
         if (_host!.StorageProblem is { } problem)
         {
             ScreenKit.Text(this, problem, 960, 860, 40, Palette.SignalRed, 1300);
@@ -176,8 +179,8 @@ public sealed partial class StaffOverlay : Control, IGameView
     private static string[] WithoutDeadKeys(string[] rows) => rows
         .Where(r => !r.StartsWith("D ", System.StringComparison.Ordinal)
                     && !r.StartsWith("K ", System.StringComparison.Ordinal)
-                    // The board may not use the game's monitor, so moving it needs a third one.
-                    && (DisplayServer.GetScreenCount() > 2 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
+                    // With one monitor there is nothing to move or swap.
+                    && (DisplayServer.GetScreenCount() > 1 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
         .Select(r => r.StartsWith("M ", System.StringComparison.Ordinal) ? Strings.Get(Strings.StaffListKey) : r)
         .ToArray();
 

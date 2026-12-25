@@ -69,11 +69,10 @@ public class RoundGeneratorTests
         {
             var reveals = x.Script.Reveals;
             Assert.Equal(Cfg.FirstRevealAt, reveals[0].At);
-            double allowed = x.Script.Index < 2 ? 0 : Cfg.OverlapAllowedRound3;
             for (int i = 1; i < reveals.Count; i++)
             {
                 Assert.Equal(x.Params.Gap, reveals[i].At - reveals[i - 1].At, 9);
-                Assert.True(reveals[i - 1].At + reveals[i - 1].Window - reveals[i].At <= allowed + Eps);
+                Assert.True(reveals[i - 1].At + reveals[i - 1].Window - reveals[i].At <= Eps);
             }
         });
     }
@@ -88,6 +87,26 @@ public class RoundGeneratorTests
         }));
         Assert.Equal(Enumerable.Range(1, Cfg.MaxSilhouettesPerReveal),
             All.SelectMany(x => x.Script.Reveals).Select(r => r.Count).Distinct().Order());
+    }
+
+    [Fact]
+    public void Generate_RoundTwo_AlwaysHasAPushGroup()
+    {
+        Assert.All(All.Where(x => x.Script.Index == 1), x =>
+        {
+            var approach = Arena.ApproachZones(x.Script.HitSite);
+            Assert.Contains(Enemies(x.Script), r => approach.Contains(r.Zone) && r.Count >= Cfg.Round2MinGroup);
+        });
+
+        // A new player: the start skill, many seeds.
+        var levers = Director.Params(DirectorState.Initial(Cfg), 1, Cfg);
+        for (int seed = 0; seed < 500; seed++)
+        {
+            var script = RoundGenerator.Generate(1, levers, new SeededRng((ulong)seed), Arena,
+                Array.Empty<ZoneId>(), Cfg);
+            Assert.Contains(script.Reveals, r => r.Count == 2);
+            Assert.All(script.Reveals, r => Assert.InRange(r.Count, 1, 2));
+        }
     }
 
     [Fact]
@@ -124,19 +143,29 @@ public class RoundGeneratorTests
     }
 
     [Fact]
-    public void Generate_Fakes_OnlyInRoundThreeOnTheOtherSitesApproach()
+    public void Generate_Fakes_AlwaysInRoundThreeOnlyOnTheOtherSitesApproach()
     {
         Assert.All(All, x =>
         {
             var fakes = x.Script.Reveals.Where(r => r.Friendly).ToList();
-            Assert.True(fakes.Count <= (x.Script.Index == 2 ? 1 : 0));
+            Assert.Equal(x.Script.Index == 2 ? 1 : 0, fakes.Count);
             var other = x.Script.HitSite == ZoneId.A_SITE ? ZoneId.B_SITE : ZoneId.A_SITE;
             Assert.All(fakes, f => Assert.Contains(f.Zone, Arena.ApproachZones(other)));
         });
+    }
 
-        // p runs from 0.20 to 0.45 over the sweep, so the rate sits near the middle.
-        var last = All.Where(x => x.Script.Index == 2).ToList();
-        Assert.InRange(last.Count(x => x.Script.Reveals.Any(r => r.Friendly)) / (double)last.Count, 0.27, 0.38);
+    /// <summary>The fake must be readable: it has the screen to itself and time to answer it before the hit.</summary>
+    [Fact]
+    public void Generate_Fake_IsShownAloneWithTimeToAnswer()
+    {
+        Assert.All(All.Where(x => x.Script.Index == 2), x =>
+        {
+            var fake = Assert.Single(x.Script.Reveals, r => r.Friendly);
+            Assert.Equal(x.Params.RevealWindow, fake.Window);
+            Assert.All(x.Script.Reveals.Where(r => !r.Friendly),
+                r => Assert.True(r.At + r.Window <= fake.At + Eps || fake.At + fake.Window <= r.At + Eps));
+            Assert.True(fake.At + fake.Window + Cfg.ReadFakeGrace < x.Script.HitAt);
+        });
     }
 
     [Fact]

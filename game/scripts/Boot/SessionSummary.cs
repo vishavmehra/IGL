@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using IGL.Core.Rules;
 using IGL.Core.Session;
@@ -17,6 +19,9 @@ public sealed class SessionSummary
     private readonly Func<DateTimeOffset> _localTime;
     private Play? _play;
 
+    /// <summary>Running total of assumed speech onsets; a play records how much it grew.</summary>
+    public Func<int> AssumedOnsets { get; set; } = () => 0;
+
     public SessionSummary(Func<DateTimeOffset> localTime) => _localTime = localTime;
 
     /// <summary>The finished line when this event ended a play, otherwise null.</summary>
@@ -31,7 +36,7 @@ public sealed class SessionSummary
         switch (e)
         {
             case PhaseChanged { From: Phase.Attract, To: not Phase.Attract } start:
-                _play = new Play { Time = _localTime(), StartedAt = start.At, Now = start.At, Phase = start.To };
+                _play = new Play { Time = _localTime(), StartedAt = start.At, Now = start.At, Phase = start.To, AssumedBefore = AssumedOnsets() };
                 break;
             case PhaseChanged { To: Phase.Reset or Phase.Attract } end when _play is not null:
                 _play.Phase = end.From;
@@ -54,8 +59,8 @@ public sealed class SessionSummary
                 _play.Reactions++;
                 _play.ReactionSum += call.Record.ReactionSec;
                 break;
-            case RoundEnded { Won: true } when _play is not null:
-                _play.RoundsWon++;
+            case RoundEnded round when _play is not null:
+                _play.RoundWins.Add(round.Won);   // rounds end in order, so index 0 is round 1
                 break;
             case SessionResult result when _play is not null:
                 _play.Finished = true;
@@ -92,7 +97,8 @@ public sealed class SessionSummary
             schema = Schema,
             time = p.Time.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
             score = Math.Max(0, p.Score),             // as the screen and the board show it
-            roundsWon = p.RoundsWon,
+            roundsWon = p.RoundWins.Count(won => won),
+            roundWins = p.RoundWins,                  // one entry per round that ended
             mode = p.Keyboard ? "keyboard" : "voice",
             durationSec = Math.Round(p.Now - p.StartedAt, 1, MidpointRounding.AwayFromZero),
             heard = p.Heard,
@@ -103,6 +109,7 @@ public sealed class SessionSummary
             avgReactionMs = p.Reactions == 0
                 ? (int?)null
                 : (int)Math.Round(1000 * p.ReactionSum / p.Reactions, MidpointRounding.AwayFromZero),
+            onsetAssumed = AssumedOnsets() - p.AssumedBefore,
             finished = p.Finished,
             abandonedIn = p.Finished ? null : p.Phase.ToString(),
         });
@@ -117,8 +124,9 @@ public sealed class SessionSummary
         public bool Keyboard;
         public bool Finished;
         public int Score;
-        public int RoundsWon;
+        public readonly List<bool> RoundWins = new();
         public int Heard;
+        public int AssumedBefore;
         public int Recognised;
         public int Reactions;
         public double ReactionSum;

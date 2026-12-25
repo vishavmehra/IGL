@@ -2,10 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
+uid="uid://7llwcv4yvo76"
+path="res://.godot/imported/s07_ambient_pad.wav-3c3fb53285c5c34b034f8fd3356b62a8.sample"
 
 [deps]
 
 source_file="res://audio/music/s07_ambient_pad.wav"
+dest_files=["res://.godot/imported/s07_ambient_pad.wav-3c3fb53285c5c34b034f8fd3356b62a8.sample"]
 
 [params]
 

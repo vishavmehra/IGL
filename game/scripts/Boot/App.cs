@@ -12,6 +12,7 @@ using IGL.Game.Bridge;
 using IGL.Game.Dev;
 #endif
 using IGL.Game.Fx;
+using IGL.Game.Playback;
 using IGL.Game.Speech;
 using IGL.Game.Views;
 
@@ -26,7 +27,9 @@ public sealed partial class App : Control
         GetTree().AutoAcceptQuit = false;
         RenderingServer.SetDefaultClearColor(Palette.Navy);
         var settings = Settings.Load();
-        var config = new Balance();
+        var config = settings.VadMarginOverrideDb is { } margin
+            ? new Balance { VadMarginDb = margin, VadLoudMarginDb = margin }
+            : new Balance();
         var day = new SystemDayProvider();
         var board = "leaderboard.json";
         var realVoice = true;
@@ -37,17 +40,29 @@ public sealed partial class App : Control
         if (dev is not null)
         {
             board = dev.Board;
-            realVoice = dev.Mic;
-            fakeVoice = dev.Voice && !dev.Mic;
+            realVoice = dev.Mic || dev.Wav.Length > 0;
+            fakeVoice = dev.Voice && !realVoice;
             logSessions = false;
+            Settings.ReadOnly = true;
             settings = new Settings(false, false);
         }
 #endif
-        var speech = CreateSpeech(config, settings, realVoice, fakeVoice);
+        // Before any view is built: the board window places itself around the game's monitor.
+        StaffHotkeys.RestoreGameScreen(settings.GameScreen);
+        var seed = (ulong)DateTime.UtcNow.Ticks;
+#if DEBUG
+        seed = DevOptions.Seed() ?? seed;   // --seed=<n> replays a session's rounds
+#endif
+        IAudioInput? input = null;
+#if DEBUG
+        var wav = dev is { Wav.Length: > 0 } ? new WavFeed(dev.Wav) : null;
+        input = wav;
+#endif
+        var speech = CreateSpeech(config, settings, realVoice, fakeVoice, input);
         var store = new JsonLeaderboardStore(
             ProjectSettings.GlobalizePath("user://" + board), day, config);
         var engine = new SessionEngine(
-            config, new SeededRngFactory(), store, day, (ulong)DateTime.UtcNow.Ticks);
+            config, new SeededRngFactory(), store, day, seed);
 
         var host = new CoreHost();
         host.Setup(engine, config, store, speech);
@@ -70,16 +85,28 @@ public sealed partial class App : Control
         }
 
         AddChild(host);
-        foreach (var view in views.Concat(nodes))
+        // The arena views and HUD are fed through the live/replay/demo switch instead of by the host.
+        var stage = views.Where(v => v is ArenaView or EnemyView or SquadView or ImpactFx).ToArray();
+        var hud = views.OfType<HudView>().FirstOrDefault();
+        var feed = new StageFeed(stage, hud, () => speech.Replay, host.Dispatch);
+        AddChild(feed);
+        host.AddView(feed);
+
+        foreach (var view in views.Where(v => !stage.Contains(v) && v != (IGameView?)hud).Concat(nodes))
         {
             host.AddView(view);
         }
 
 #if DEBUG
+        var overlay = new DebugOverlay();
+        overlay.Setup(seed, speech as IMicMonitor);
+        AddChild(overlay);
+        host.AddView(overlay);
         if (dev is not null)
         {
             var auto = new AutoPlayer();
             auto.Setup(dev);
+            auto.UseVoice(speech as VoiceSpeechSource, wav);
             AddChild(auto);
             host.AddView(auto);
         }
@@ -99,12 +126,12 @@ public sealed partial class App : Control
     }
 
     // The real source goes into the tree at once: it opens the microphone there and then runs itself.
-    private ISpeechSource CreateSpeech(Balance config, Settings settings, bool real, bool fake)
+    private ISpeechSource CreateSpeech(Balance config, Settings settings, bool real, bool fake, IAudioInput? input)
     {
         if (real)
         {
             var source = new VoiceSpeechSource();
-            source.Setup(config, settings.MicDevice);
+            source.Setup(config, settings.MicDevice, input);
             AddChild(source);
             return source;
         }

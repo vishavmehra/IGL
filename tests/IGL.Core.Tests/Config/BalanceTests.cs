@@ -16,12 +16,12 @@ public class BalanceTests
             _cfg.ResultSeconds, _cfg.ReplayMaxSeconds, _cfg.InitialsTimeoutSeconds, _cfg.LeaderboardShowSeconds,
             _cfg.WalkAwaySeconds, _cfg.MaxSessionSeconds,
         });
-        Assert.Equal(new[] { 3, 2.5, 1.6, 0.8, 4.0, 2.2, 8.5, 10.0, 26, 2, 3, 0.20, 0.45, 3, 0.5, 2 }, new[]
+        Assert.Equal(new[] { 3, 2.5, 1.6, 0.8, 4.0, 2.2, 8.5, 10.0, 26, 3, 1.0, 1.0, 3, 2, 2 }, new[]
         {
             _cfg.RoundCount, _cfg.FirstRevealAt, _cfg.RevealWindowMax, _cfg.RevealWindowMin, _cfg.GapMax,
             _cfg.GapMin, _cfg.HitDelayAfterLastRevealMin, _cfg.HitDelayAfterLastRevealMax, _cfg.RoundMaxSeconds,
-            _cfg.LurkerFromRound, _cfg.FakeFromRound, _cfg.FakePMin, _cfg.FakePMax, _cfg.MaxSilhouettesPerReveal,
-            _cfg.OverlapAllowedRound3, _cfg.SameSiteMaxStreak,
+            _cfg.FakeFromRound, _cfg.FakePMin, _cfg.FakePMax, _cfg.MaxSilhouettesPerReveal,
+            _cfg.Round2MinGroup, _cfg.SameSiteMaxStreak,
         });
     }
 
@@ -34,7 +34,7 @@ public class BalanceTests
             _cfg.EarlyOnsetTolerance, _cfg.LateCallGrace, _cfg.MinReaction, _cfg.SpamCount, _cfg.SpamWindow,
             _cfg.SpamLockout,
         });
-        Assert.Equal(new[] { 100, 40, -50, -75, 50, -10, 150, 0.40, 3.00, 200, 80, -100, 120, 300, 25, 100 }, new[]
+        Assert.Equal(new[] { 100, 40, -50, -75, 50, -10, 150, 0.40, 3.00, 200, 80, -100, 120, 200, 25, 100 }, new[]
         {
             _cfg.PtsZoneCorrect, _cfg.PtsZoneAdjacent, _cfg.PtsZoneWrong, _cfg.PtsFriendlyFire,
             _cfg.PtsCountCorrect, _cfg.PtsCountWrong, _cfg.SpeedBonusMax, _cfg.SpeedFloor, _cfg.SpeedCeiling,
@@ -46,10 +46,10 @@ public class BalanceTests
     [Fact]
     public void Fight_director_and_board_numbers_match_balance_doc()
     {
-        Assert.Equal(new[] { 5.0, 2.5, 0.15, 0.50, 0.18, 0.15, 1.5, 0.20, 0.03, 0.09, 0.05, 0.95, 0.85, 1, 0.25 }, new[]
+        Assert.Equal(new[] { 5.0, 2.5, 0.15, 0.45, 0.18, 0.15, 1.5, 0.20, 0.50, 0.03, 0.09, 0.05, 0.95, 0.85, 1, 0.30 }, new[]
         {
             _cfg.RotationSeconds, _cfg.PushMidSeconds, _cfg.OrderReactSeconds, _cfg.FightBase, _cfg.FightPerBodyDiff,
-            _cfg.FightSetupBonus, _cfg.SetupLeadSeconds, _cfg.FightLatePenalty, _cfg.FightInfoPerCall,
+            _cfg.FightSetupBonus, _cfg.SetupLeadSeconds, _cfg.FightLatePenalty, _cfg.FightRetakePenalty, _cfg.FightInfoPerCall,
             _cfg.FightInfoCap, _cfg.PWinMin, _cfg.PWinMax, _cfg.RoundOnePWinFloor, _cfg.MercyRerolls,
             _cfg.MercySkillThreshold,
         });
@@ -71,8 +71,12 @@ public class BalanceTests
     }
 
     [Fact]
-    public void Director_starts_above_the_mercy_threshold() =>
-        Assert.Equal(0.5 * (0.2 / 1.2) + 0.4 * 0.5, DirectorState.Initial(_cfg).SkillEstimate, 9);
+    public void Director_starts_just_below_the_mercy_threshold()
+    {
+        double start = DirectorState.Initial(_cfg).SkillEstimate;
+        Assert.Equal(0.5 * (0.2 / 1.2) + 0.4 * 0.5, start, 9);
+        Assert.True(start < _cfg.MercySkillThreshold);
+    }
 
     [Fact]
     public void Every_string_id_has_text_and_placeholders_format()

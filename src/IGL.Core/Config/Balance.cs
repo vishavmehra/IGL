@@ -30,12 +30,11 @@ public sealed class Balance
     public double HitDelayAfterLastRevealMin { get; init; } = 8.5;
     public double HitDelayAfterLastRevealMax { get; init; } = 10.0;
     public double RoundMaxSeconds { get; init; } = 26;
-    public int LurkerFromRound { get; init; } = 2;                // 1-based
     public int FakeFromRound { get; init; } = 3;                  // 1-based
-    public double FakePMin { get; init; } = 0.20;
-    public double FakePMax { get; init; } = 0.45;
+    public double FakePMin { get; init; } = 1.0;               // owner: round 3 always has its fake
+    public double FakePMax { get; init; } = 1.0;
     public int MaxSilhouettesPerReveal { get; init; } = 3;
-    public double OverlapAllowedRound3 { get; init; } = 0.5;
+    public int Round2MinGroup { get; init; } = 2;                 // one push reveal in round 2 is at least this big
     public int SameSiteMaxStreak { get; init; } = 2;
     public IReadOnlyList<int> PathRevealsPerRound { get; init; } = new[] { 2, 2, 2 };
     public IReadOnlyList<int> LurkersPerRound { get; init; } = new[] { 0, 1, 0 };
@@ -76,7 +75,7 @@ public sealed class Balance
     public int PtsOrderWrong { get; init; } = -100;
     public int PtsReadFake { get; init; } = 120;
     public double ReadFakeGrace { get; init; } = 1.0;             // technical-doc 5.3
-    public int PtsRoundWin { get; init; } = 300;
+    public int PtsRoundWin { get; init; } = 200;
     public int StreakStep { get; init; } = 25;
     public int StreakCap { get; init; } = 100;
 
@@ -84,18 +83,19 @@ public sealed class Balance
     public double RotationSeconds { get; init; } = 5.0;
     public double PushMidSeconds { get; init; } = 2.5;
     public double OrderReactSeconds { get; init; } = 0.15;
-    public double FightBase { get; init; } = 0.50;
+    public double FightBase { get; init; } = 0.45;
     public double FightPerBodyDiff { get; init; } = 0.18;
     public double FightSetupBonus { get; init; } = 0.15;
     public double SetupLeadSeconds { get; init; } = 1.5;
     public double FightLatePenalty { get; init; } = 0.20;         // subtracted from pWin
+    public double FightRetakePenalty { get; init; } = 0.50;       // FALL_BACK: subtracted from pWin
     public double FightInfoPerCall { get; init; } = 0.03;
     public double FightInfoCap { get; init; } = 0.09;
     public double PWinMin { get; init; } = 0.05;
     public double PWinMax { get; init; } = 0.95;
     public double RoundOnePWinFloor { get; init; } = 0.85;
     public int MercyRerolls { get; init; } = 1;
-    public double MercySkillThreshold { get; init; } = 0.25;
+    public double MercySkillThreshold { get; init; } = 0.30;   // just above the 0.283 start skill
     public int MinAttackers { get; init; } = 2;                   // technical-doc 5.5
 
     // Director

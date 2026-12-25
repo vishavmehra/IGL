@@ -94,6 +94,10 @@ internal sealed class BotPlayer
                 {
                     StartRound();
                 }
+                else if (change.To == Phase.RoundLive && _bot.Chant is string chant)
+                {
+                    _plans.Add((change.At + 1, now => Say(chant, now)));
+                }
                 else if (change.To == Phase.RoundResolve)
                 {
                     _plans.Clear();

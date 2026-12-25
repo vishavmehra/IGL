@@ -23,6 +23,27 @@ public class VoicePipelineTests
     }
 
     [Fact]
+    public void An_assumed_onset_is_counted_once_per_press()
+    {
+        var rig = new Rig();
+        rig.Press();
+        rig.Quiet(0.5);
+        rig.Release();
+        rig.Quiet(0.5);
+        rig.Worker.Final(1, "rotate a");
+        rig.Update();
+        Assert.Equal(1, rig.Pipeline.AssumedOnsets);
+
+        rig.Press();
+        rig.Speak(0.5);
+        rig.Release();
+        rig.Quiet(0.5);
+        rig.Worker.Final(2, "rotate a");
+        rig.Update();
+        Assert.Equal(1, rig.Pipeline.AssumedOnsets);
+    }
+
+    [Fact]
     public void Calibration_reports_the_floor_once_and_starts_nothing()
     {
         var rig = new Rig();

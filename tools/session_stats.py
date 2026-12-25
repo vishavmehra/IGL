@@ -11,7 +11,7 @@ from pathlib import Path
 
 NUMBERS = ("score", "durationSec", "heard", "recognised")
 HEADER = ("day", "plays", "plays/hour", "median length", "finish rate",
-          "recognised", "keyboard", "avg score")
+          "recognised", "keyboard", "avg score", "round 1 won")
 
 
 def parse(line):
@@ -22,6 +22,10 @@ def parse(line):
             return None
         if any(type(play[key]) not in (int, float) for key in NUMBERS):
             return None
+        wins = play.get("roundWins", [])   # absent in lines written before it was logged
+        if type(wins) is not list or any(type(won) is not bool for won in wins):
+            return None
+        play["roundWins"] = wins
         play["time"] = datetime.fromisoformat(play["time"])
         return play
     except (ValueError, KeyError, TypeError):
@@ -52,6 +56,7 @@ def row(label, plays):
     hours = len({(p["time"].date(), p["time"].hour) for p in plays})
     finished = [p["score"] for p in plays if p["finished"]]
     voice = [p for p in plays if p["mode"] == "voice"]
+    first = [p["roundWins"][0] for p in plays if p["roundWins"]]
     return (label,
             str(len(plays)),
             f"{len(plays) / hours:.1f}",
@@ -59,7 +64,8 @@ def row(label, plays):
             percent(len(finished), len(plays)),
             percent(sum(p["recognised"] for p in voice), sum(p["heard"] for p in voice)),
             percent(len(plays) - len(voice), len(plays)),
-            f"{statistics.mean(finished):.0f}" if finished else "-")
+            f"{statistics.mean(finished):.0f}" if finished else "-",
+            percent(sum(first), len(first)))
 
 
 def table(plays):
@@ -82,7 +88,7 @@ def main(argv=None):
     print(table(plays) if plays else "No plays found.")
     if plays:
         print("\nplays/hour: per clock hour with at least one play. recognised: voice plays only."
-              " avg score: finished plays only.")
+              " avg score: finished plays only. round 1 won: plays in which round 1 ended.")
     print(f"Damaged lines skipped: {damaged}")
     return 0
 
