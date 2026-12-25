@@ -10,6 +10,25 @@ public sealed class SessionRoundTests
     private static string Rotate(Rig rig) =>
         rig.State.CurrentRound!.HitSite == ZoneId.A_SITE ? "rotate a" : "rotate b";
 
+    [Theory]
+    [InlineData("[unk]", true)]
+    [InlineData("rotate b", false)]
+    public void Speech_that_ends_after_the_hit_is_shown_but_never_scored(string text, bool unrecognised)
+    {
+        var rig = new Rig();
+        rig.DriveTo(Phase.RoundLive);
+        double onset = rig.Now;
+        rig.RunUntil(Phase.RoundResolve);
+        int total = rig.View.Score.Total;
+
+        var events = rig.Send(new SpeechFinal(onset, rig.Now, text, 0.9f));
+
+        Assert.Equal(unrecognised, Assert.Single(events.OfType<UtteranceHeard>()).Utterance.Unrecognised);
+        Assert.Empty(events.OfType<CallScored>());
+        Assert.Empty(events.OfType<OrderAccepted>());
+        Assert.Equal(total, rig.View.Score.Total);
+    }
+
     [Fact]
     public void An_old_input_stamp_does_not_make_bots_skip_forward()
     {
