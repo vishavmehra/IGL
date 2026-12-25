@@ -75,6 +75,9 @@ public partial class HudView : Node2D, IGameView
     private bool _intro;
 
     /// <summary>Speech level 0..1 for the voice strip, set by the meter; 0 without a microphone.</summary>
+    /// <summary>The frames are a recording: only the words, the captions and the table remain.</summary>
+    public bool Replaying { get; set; }
+
     internal static float MicLevel { get; set; }
 
     public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;

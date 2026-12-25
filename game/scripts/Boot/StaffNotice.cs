@@ -41,8 +41,8 @@ public sealed partial class StaffNotice : Control
     public override void _Draw()
     {
         // Lower than the clear-board box, so the two never hide each other.
-        ScreenKit.Panel(this, new Rect2(360, 700, 1200, 160), Palette.Navy, Palette.SignalRed, 8, 24);
-        ScreenKit.Text(this, _text, 960, 765, 56, Palette.CloudWhite, 1100, ScreenKit.Heavy);
-        ScreenKit.TimeBar(this, new Rect2(460, 825, 1000, 12), _left / _total, Palette.SignalRed);
+        ScreenKit.Surface(this, new Rect2(460, 704, 1000, 150), 0.96f, 28);
+        ScreenKit.Text(this, _text, 960, 762, 64, Palette.CloudWhite, 920, ScreenKit.Heavy);
+        ScreenKit.TimeBar(this, new Rect2(560, 822, 800, 8), _left / _total, Palette.Gold);
     }
 }

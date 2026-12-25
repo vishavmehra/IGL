@@ -149,9 +149,11 @@ public sealed partial class StaffOverlay : Control, IGameView
         // Rounds have their own HUD along the top, so the banner stays off them.
         if ((_keyboard || !_host.VoiceAvailable) && !MapDraw.InMatch(_phase))
         {
-            ScreenKit.Surface(this, new Rect2(560, -20, 800, 74), 0.94f, 20);
-            DrawCircle(new Vector2(600, 26), 9, Palette.SignalRed);
-            ScreenKit.Text(this, Strings.Get(Strings.UiKeyboardBanner), 975, 26, ScreenKit.Small, Palette.CloudWhite, 700);
+            // The board's table starts at the very top, so there the tab moves over to its empty left.
+            float tab = _phase == Phase.LeaderboardShow ? ScreenKit.Edge : 560;
+            ScreenKit.Surface(this, new Rect2(tab, -20, 800, 74), 0.94f, 20);
+            DrawCircle(new Vector2(tab + 40, 26), 9, Palette.SignalRed);
+            ScreenKit.Text(this, Strings.Get(Strings.UiKeyboardBanner), tab + 415, 26, ScreenKit.Small, Palette.CloudWhite, 700);
         }
 
         if (_staffOpen)

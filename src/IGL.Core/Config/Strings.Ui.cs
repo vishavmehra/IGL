@@ -13,6 +13,9 @@ public static partial class Strings
     public const string UiResultCalls = "UI_RESULT_CALLS";
     public const string UiResultOrders = "UI_RESULT_ORDERS";
     public const string UiResultRoundWins = "UI_RESULT_ROUND_WINS";
+    public const string StaffQuitAgain = "STAFF_QUIT_AGAIN";
+    public const string StaffRemoved = "STAFF_REMOVED";
+    public const string StaffNothingToRemove = "STAFF_NOTHING_TO_REMOVE";
     public const string UiMicClipping = "UI_MIC_CLIPPING";
     public const string UiMicHearing = "UI_MIC_HEARING";
     public const string MicTitle = "MIC_TITLE";
@@ -51,6 +54,9 @@ public static partial class Strings
             [UiResultCalls] = "CALL POINTS",
             [UiResultOrders] = "ORDER POINTS",
             [UiResultRoundWins] = "WIN POINTS",
+            [StaffQuitAgain] = "Press Q again to quit",
+            [StaffRemoved] = "Last leaderboard entry removed",
+            [StaffNothingToRemove] = "No leaderboard entry to remove",
             [UiMicClipping] = "Too loud: move the mic away a little",
             [UiMicHearing] = "HEARING YOU",
             [MicTitle] = "MIC TEST",

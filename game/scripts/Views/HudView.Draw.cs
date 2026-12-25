@@ -21,11 +21,32 @@ public partial class HudView
 
         // Ink at the edges only, so text reads over bright cloud and the table stays clear.
         Shade();
-        DrawScore();
-        DrawSquad();
+        // A replayed frame carries the score of its own moment, which would read as the player's total.
+        if (!Replaying)
+        {
+            DrawScore();
+        }
+
         DrawCaptions();
-        DrawHints();
-        DrawVoice();
+        if (Replaying)
+        {
+            // The title and the time bar belong to the replay screen; no orders row, keys or clock.
+            if (_heardLeft > 0 || _orderLeft > 0)
+            {
+                DrawVoice();
+            }
+
+            return;
+        }
+
+        DrawSquad();
+
+        // The round result takes the feedback place, so the table and its names stay clear.
+        if (!(_resolving && _roundResult.Length > 0))
+        {
+            DrawHints();
+            DrawVoice();
+        }
         if (_intro)
         {
             DrawRoundTitle();
@@ -198,25 +219,25 @@ public partial class HudView
         float t = Motion.At(_time - _resolveAt, 0, 0.45);
         float alpha = Motion.Out(t);
         var colour = ScreenKit.Fade(_roundWon ? Palette.Mint : Palette.SignalRed, alpha);
-        ScreenKit.Glow(this, new Vector2(960, 190), new Vector2(1500, 520), ScreenKit.Fade(Palette.Navy, 0.85f * alpha));
+        ScreenKit.Glow(this, new Vector2(1100, 990), new Vector2(1900, 420), ScreenKit.Fade(Palette.Navy, 0.9f * alpha));
 
-        int size = Motion.Reduced ? 180 : (int)(180 * (1.18f - (0.18f * Motion.Land(t))));
-        float width = ScreenKit.Measure(ScreenKit.Heavy, _roundResult, size);
-        float left = 960 - ((width + 150) / 2);
-        var mark = new Vector2(left + 54, 170);
-        DrawArc(mark, 54, 0, Mathf.Tau, 48, colour, 10, true);
+        // Along the bottom, where the voice strip stands: neither site nor any name is covered.
+        int size = Motion.Reduced ? 140 : (int)(140 * (1.18f - (0.18f * Motion.Land(t))));
+        float left = 660;
+        var mark = new Vector2(left + 50, 980);
+        DrawArc(mark, 48, 0, Mathf.Tau, 48, colour, 9, true);
         // Shape first: a tick or a cross, so the colour is never the only message.
         if (_roundWon)
         {
-            Icons.Check(this, mark, 28, colour);
+            Icons.Check(this, mark, 26, colour);
         }
         else
         {
-            DrawLine(mark + new Vector2(-22, -22), mark + new Vector2(22, 22), colour, 14, true);
-            DrawLine(mark + new Vector2(-22, 22), mark + new Vector2(22, -22), colour, 14, true);
+            DrawLine(mark + new Vector2(-20, -20), mark + new Vector2(20, 20), colour, 12, true);
+            DrawLine(mark + new Vector2(-20, 20), mark + new Vector2(20, -20), colour, 12, true);
         }
 
-        ScreenKit.Text(this, _roundResult, left + 150, 170, size, colour, 1500, ScreenKit.Heavy, HorizontalAlignment.Left);
-        ScreenKit.Text(this, _roundScore, 960, 300, 56, ScreenKit.Fade(Palette.Gold, alpha));
+        ScreenKit.Text(this, _roundResult, left + 130, 980, size, colour, 720, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Over(this, _roundScore, ScreenKit.Width - ScreenKit.Edge - 16, 990, 40, ScreenKit.Fade(Palette.Gold, alpha), 360, align: HorizontalAlignment.Right);
     }
 }

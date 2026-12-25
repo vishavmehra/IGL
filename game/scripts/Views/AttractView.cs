@@ -13,11 +13,6 @@ namespace IGL.Game.Views;
 public sealed partial class AttractView : ScreenView
 {
     private const double CaptionSeconds = 2.5;
-    private const float SidePixels = 390;
-    private const float WideFov = 36; // the whole table fits beside the title
-    private const float MatchFov = 26; // the stage's own
-    private const float LiftPixels = 70; // the leaderboard line runs under the table
-    private const float FocalPixels = 1662; // 540 / tan(WideFov / 2)
 
     // Set by the export (project setting); empty in a dev run without it.
     private readonly string _version = ProjectSettings.GetSetting("application/config/version", "").AsString();
@@ -71,6 +66,11 @@ public sealed partial class AttractView : ScreenView
     private void PaintAttract(IGameHost host, bool keyboard)
     {
         const float x = ScreenKit.Margin;
+
+        // The live demo is the background: only soft ink behind the two blocks of words.
+        ScreenKit.Glow(this, new Vector2(240, 300), new Vector2(1500, 900), ScreenKit.Fade(Palette.Navy, 0.8f));
+        ScreenKit.Glow(this, new Vector2(480, 820), new Vector2(1900, 760), ScreenKit.Fade(Palette.Navy, 0.85f));
+        ScreenKit.Glow(this, new Vector2(1400, 1040), new Vector2(1700, 300), ScreenKit.Fade(Palette.Navy, 0.85f));
         ScreenKit.Over(this, "IGL", x - 8, 244, 440, Palette.CloudWhite, font: ScreenKit.Heavy);
         ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 2, 486, 128, Palette.Gold, font: ScreenKit.Heavy);
 
@@ -111,23 +111,6 @@ public sealed partial class AttractView : ScreenView
         {
             ScreenKit.Over(this, _version, ScreenKit.Width - x, 40, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
         }
-    }
-
-    // The table stands to the right of the title: the camera is widened and slid sideways, not turned.
-    public override void _Process(double delta)
-    {
-        base._Process(delta);
-        if (GetViewport().GetCamera3D() is not { } camera)
-        {
-            return;
-        }
-
-        bool aside = Visible && View?.Phase == Phase.Attract;
-        float wanted = aside ? -SidePixels * camera.GlobalPosition.Length() / FocalPixels : 0;
-        float weight = Motion.Reduced ? 1 : 1 - Mathf.Exp(-4 * (float)delta);
-        camera.Fov = Mathf.Lerp(camera.Fov, aside ? WideFov : MatchFov, weight);
-        camera.HOffset = Mathf.Lerp(camera.HOffset, wanted, weight);
-        camera.VOffset = Mathf.Lerp(camera.VOffset, aside ? -LiftPixels * camera.GlobalPosition.Length() / FocalPixels : 0, weight);
     }
 
     // The score to beat, as one line along the bottom right: nothing lies over the table or the tower.

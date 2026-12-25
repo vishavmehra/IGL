@@ -28,6 +28,9 @@ public sealed partial class SkyStage : Node3D
 {
     private const float Fov = 26f;
     private const float FocalPixels = 2338.8f; // 540 / tan(Fov / 2)
+    private const float AsideFov = 39f;
+    private const float AsideRight = 340f; // design pixels
+    private const float AsideUp = 100f;     // the leaderboard line runs under the table
 
     private static SkyStage? _current;
 
@@ -50,6 +53,7 @@ public sealed partial class SkyStage : Node3D
     private float _focus;
     private Vector3 _focusA;
     private Vector3 _focusB;
+    private float _aside; // 0 = framed for play, 1 = moved right of the start screen's title
     private bool _low;
     private StageMood? _forced;
     private StageMood _auto = StageMood.Match;
@@ -119,7 +123,12 @@ public sealed partial class SkyStage : Node3D
         Project(To3D(plane, Table.HeightAt(plane) + above));
 
     // Own projection rather than Camera3D.UnprojectPosition: it stays in design pixels at any window size.
-    private Vector2 Project(Vector3 world) => Project(world, _camera.Transform);
+    private Vector2 Project(Vector3 world)
+    {
+        var v = (_camera.Transform.AffineInverse() * world) - new Vector3(_camera.HOffset, _camera.VOffset, 0);
+        var k = Focal(_camera.Fov) / Mathf.Max(0.1f, -v.Z);
+        return new Vector2(960f + (v.X * k), 540f - (v.Y * k));
+    }
 
     private static Vector2 Project(Vector3 world, Transform3D camera)
     {
@@ -200,6 +209,7 @@ public sealed partial class SkyStage : Node3D
         Highlight(step);
 
         var weight = ReducedMotion ? 1f : 1f - Mathf.Exp(-4.5f * step);
+        Frame(mood == StageMood.Attract ? 1f : 0f, weight);
         var next = _eye.Lerp(eye, weight);
         var at = _look.Lerp(look, weight);
         if (next.DistanceSquaredTo(_eye) > 1e-7f || at.DistanceSquaredTo(_look) > 1e-7f)
@@ -251,6 +261,26 @@ public sealed partial class SkyStage : Node3D
             Table.Focus(_focusA, _focusB, _focus);
         }
     }
+
+    // The start screen's title and action own the left: the lens widens and slides, so the whole table
+    // stays visible on the right.
+    private void Frame(float wanted, float weight)
+    {
+        var next = Mathf.Lerp(_aside, wanted, weight);
+        if (Mathf.Abs(next - _aside) < 1e-4f)
+        {
+            return;
+        }
+
+        _aside = next;
+        _camera.Fov = Mathf.Lerp(Fov, AsideFov, next);
+        var perPixel = _eye.DistanceTo(_look) / Focal(_camera.Fov);
+        _camera.HOffset = -AsideRight * next * perPixel;
+        _camera.VOffset = -AsideUp * next * perPixel;
+        Version++;
+    }
+
+    private static float Focal(float fov) => 540f / Mathf.Tan(Mathf.DegToRad(fov) / 2f);
 
     private void Aim()
     {

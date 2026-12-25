@@ -52,7 +52,7 @@ public sealed partial class ScreensPreview : Node, IGameHost
         var attract = Add(new AttractView());
         var briefing = Add(new BriefingView());
         var result = Add(new ResultView());
-        var replay = Add(new ReplayView { ZoneCentres = Centre });
+        var replay = Add(new ReplayView());
         var initials = Add(new InitialsView());
         var board = Add(new LeaderboardShowView());
         var staff = Add(new StaffOverlay());

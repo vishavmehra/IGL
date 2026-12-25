@@ -21,7 +21,7 @@ public sealed partial class ReplayView : ScreenView
         // Top left, clear of the tower in the middle and the score on the right.
         ScreenKit.Glow(this, new Vector2(300, 80), new Vector2(1000, 300), ScreenKit.Fade(Palette.Navy, 0.75f));
         string title = Strings.Get(view.Result?.BestCall is null ? Strings.UiReplayNoCall : Strings.UiReplayTitle);
-        ScreenKit.Over(this, title, x, 92 + Motion.Rise(t, -24), 96, ScreenKit.Fade(Palette.Gold, Motion.Out(t)), 660, ScreenKit.Heavy);
+        ScreenKit.Over(this, title, x, 132 + Motion.Rise(t, -24), 96, ScreenKit.Fade(Palette.Gold, Motion.Out(t)), 660, ScreenKit.Heavy);
 
         double total = host.Config.ReplayMaxSeconds;
         ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
