@@ -14,8 +14,8 @@ public class BoothFrameStatsTests
             stats.Add(i);
         }
 
-        Assert.InRange(stats.Percentile(0.99), 98.95, 99.05);
-        Assert.InRange(stats.Percentile(0.5), 49.95, 50.05);
+        Assert.Equal(99, stats.Percentile(0.99), 0.06);   // one step, plus rounding
+        Assert.Equal(50, stats.Percentile(0.5), 0.06);
         Assert.Equal(100, stats.Worst);
         Assert.Equal(50.5, stats.Average, 6);
     }
