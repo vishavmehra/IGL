@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using IGL.Core.Config;
@@ -198,6 +199,8 @@ public sealed partial class StaffOverlay : Control, IGameView
     /// <summary>Why voice is off, in words for staff; null asks the speech source.</summary>
     public System.Func<string?>? VoiceReason { get; set; }
 
+    private bool ModelMissing => GetParent().GetChildren().OfType<VoiceSpeechSource>().Any(s => s.ModelMissing);
+
     // The speech source is a sibling in the game; previews and dev runs have none.
     private string? SourceReason()
     {
@@ -232,11 +235,16 @@ public sealed partial class StaffOverlay : Control, IGameView
 
             Glyphs.KeyLine(this, text, 760, y, ScreenKit.Body, Palette.CloudWhite);
             DrawRect(new Rect2(760, y + 46, 1060, 1), ScreenKit.Fade(Palette.CloudWhite, 0.1f));
-            y += 92;
+            y += 84;
         }
 
         // Where the board and the session log are, for whoever has to copy them off the booth PC.
-        ScreenKit.Over(this, ProjectSettings.GlobalizePath("user://"), x, 410, ScreenKit.Small, Palette.Dim, 620);
+        float line = 410;
+        foreach (string part in Wrap(ProjectSettings.GlobalizePath("user://"), 620))
+        {
+            ScreenKit.Over(this, part, x, line, ScreenKit.Small, Palette.Dim);
+            line += 40;
+        }
 
         if (_host!.StorageProblem is { } problem)
         {
@@ -251,8 +259,29 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     // STAFF_TITLE lists the finished game's keys. Without a microphone there is no mic test or mic
     // to cycle, keyboard mode cannot be turned off, and M only opens and closes this list.
-    private static string[] WithoutDeadKeys(string[] rows) => rows
-        .Where(r => !r.StartsWith("D ", System.StringComparison.Ordinal)
+    // A path has no spaces, so it breaks after a slash and never shrinks.
+    private static IEnumerable<string> Wrap(string path, float width)
+    {
+        string line = "";
+        foreach (string part in path.TrimEnd('/').Split('/'))
+        {
+            string next = line.Length == 0 ? part : line + "/" + part;
+            if (line.Length > 0 && ScreenKit.Measure(ScreenKit.Narrow, next + "/", ScreenKit.Small) > width)
+            {
+                yield return line + "/";
+                next = part;
+            }
+
+            line = next;
+        }
+
+        yield return line + "/";
+    }
+
+    // A key is left out only when pressing it would do nothing: K while keyboard mode is forced, D
+    // without a speech model, S with one monitor.
+    private string[] WithoutDeadKeys(string[] rows) => rows
+        .Where(r => !(r.StartsWith("D ", System.StringComparison.Ordinal) && ModelMissing)
                     && !r.StartsWith("K ", System.StringComparison.Ordinal)
                     // With one monitor there is nothing to move or swap.
                     && (DisplayServer.GetScreenCount() > 1 || !r.StartsWith("S ", System.StringComparison.Ordinal)))

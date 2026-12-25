@@ -31,7 +31,7 @@ public partial class HudView
         if (Replaying)
         {
             // The title and the time bar belong to the replay screen; no orders row, keys or clock.
-            if (_heardLeft > 0 || _orderLeft > 0)
+            if (_heardLeft > 0 || _orderLeft > 0 || VoicePlaying)
             {
                 DrawVoice();
             }
@@ -85,7 +85,7 @@ public partial class HudView
         bool timed = _tenths >= 0;
         // Ink light behind it instead of a plate. Compact: the tower stands just below.
         ScreenKit.Glow(this, new Vector2(960, 20), new Vector2(760, timed ? 260 : 170), ScreenKit.Fade(Palette.Navy, 0.6f));
-        ScreenKit.Over(this, _round, 960, 26, 32, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
+        ScreenKit.Over(this, _round, 960, 48, 32, Palette.CloudWhite, 500, ScreenKit.Heavy, HorizontalAlignment.Center);
         if (!timed)
         {
             return;
@@ -93,13 +93,13 @@ public partial class HudView
 
         bool close = _tenths <= 30;
         var colour = close ? Palette.SignalRed : Palette.Gold;
-        float width = ScreenKit.FiguresWidth(_hitIn, 88);
-        var clock = new Vector2(960 - (width / 2) - 12, 80);
+        float width = ScreenKit.FiguresWidth(_hitIn, 80);
+        var clock = new Vector2(960 - (width / 2) - 12, 114);
         float beat = close && !Motion.Reduced ? 1 + (0.18f * Mathf.Abs(Mathf.Sin((float)_time * Mathf.Pi))) : 1;
         DrawArc(clock, 15 * beat, 0, Mathf.Tau, 40, colour, 4, true);
         DrawLine(clock, clock + new Vector2(0, -9), colour, 4, true);
         DrawLine(clock, clock + new Vector2(7, 0), colour, 4, true);
-        ScreenKit.Figures(this, _hitIn, 960 + 14, 80, 88, colour, HorizontalAlignment.Center);
+        ScreenKit.Figures(this, _hitIn, 960 + 14, 114, 80, colour, HorizontalAlignment.Center);
     }
 
     private void DrawScore()

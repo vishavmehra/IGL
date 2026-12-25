@@ -86,6 +86,12 @@ public partial class ArenaView : Node2D, IGameView
             DrawName(i);
         }
 
+        // On the start screen the table is small and this name would run into B SITE.
+        if (_stage.Aside)
+        {
+            return;
+        }
+
         // Beside its deck: the middle of the lower edge belongs to the HUD.
         var home = _stage.ScreenOf(new Vector2(1165, 1004), 0.1f);
         var half = MapDraw.TitleWidth(_fallback, 34) / 2f;
@@ -97,6 +103,16 @@ public partial class ArenaView : Node2D, IGameView
     {
         var zone = ArenaLayout.Zones[index];
         var at = _stage.ScreenOf(zone.Label, zone.Lift);
+        // The fight camera pans; no name may slide under the score or the clock (HudView.Draw).
+        if (at.X > 1480f)
+        {
+            at.Y = Mathf.Max(at.Y, 218f);
+        }
+        else if (at.X is > 780f and < 1140f)
+        {
+            at.Y = Mathf.Max(at.Y, 186f);
+        }
+
         var colour = zone.Site ? Palette.CloudWhite : new Color(0.93f, 0.91f, 0.87f);
         if (!_keyboard)
         {

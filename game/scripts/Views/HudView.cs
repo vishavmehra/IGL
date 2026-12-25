@@ -78,6 +78,22 @@ public partial class HudView : Node2D, IGameView
     /// <summary>The frames are a recording: only the words, the captions and the table remain.</summary>
     public bool Replaying { get; set; }
 
+    /// <summary>The player's recording is coming out of the speakers, so the replay shows who is talking.</summary>
+    public bool VoicePlaying
+    {
+        get => _voicePlaying;
+        set
+        {
+            if (_voicePlaying != value)
+            {
+                _voicePlaying = value;
+                QueueRedraw();
+            }
+        }
+    }
+
+    private bool _voicePlaying;
+
     internal static float MicLevel { get; set; }
 
     public override void _EnterTree() => VoiceLinePlayer.Started += OnLine;
@@ -142,7 +158,7 @@ public partial class HudView : Node2D, IGameView
                 _roundResult = Strings.Get(ended.Won ? Strings.UiRoundWon : Strings.UiRoundLost);
                 // Labelled, so a lost round's points do not read as a reward for losing.
                 _roundScore = Strings.Format(Strings.UiRoundPoints,
-                    ("points", ended.RoundScore.ToString("+0;-0;0", System.Globalization.CultureInfo.InvariantCulture)));
+                    ("points", ended.RoundScore.ToString("+#,0;-#,0;0", System.Globalization.CultureInfo.InvariantCulture)));
                 break;
             case ResetCompleted:
                 _scoredThisTick = false;
@@ -285,7 +301,7 @@ public partial class HudView : Node2D, IGameView
 
     // Short moves after an event, and in voice mode the strip breathes; a keyboard HUD rests.
     private bool Animating =>
-        !_keyboard || _talking || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
+        !_keyboard || _talking || _voicePlaying || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
         || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || (_tenths >= 0 && _tenths <= 30)
         || _time - System.Math.Max(System.Math.Max(_botChangedAt[0], _botChangedAt[1]), System.Math.Max(_botChangedAt[2], _botChangedAt[3])) < 0.6;
 

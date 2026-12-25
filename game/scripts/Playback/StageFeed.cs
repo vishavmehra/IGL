@@ -89,6 +89,11 @@ public sealed partial class StageFeed : Node, IGameView
             _voice.Stream = clip;
             _voice.Play();
         }
+
+        if (_hud is HudView speaking)
+        {
+            speaking.VoicePlaying = _voice.Playing;
+        }
     }
 
     // One broken view must not take the others with it.

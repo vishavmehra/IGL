@@ -107,6 +107,9 @@ public sealed partial class SkyStage : Node3D
 
     internal void SetPhaseMood(StageMood mood) => _auto = mood;
 
+    /// <summary>The start screen's framing: the table is small and off to the right.</summary>
+    internal bool Aside => (_forced ?? _auto) == StageMood.Attract;
+
     /// <summary>A gentle lean towards a plane point; amount 0..1.</summary>
     internal void Push(Vector2 plane, float amount)
     {

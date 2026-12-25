@@ -48,7 +48,7 @@ public static partial class Strings
             [ZoneBMain] = "B MAIN",
             [ZoneBSite] = "B SITE",
             [ZoneVent] = "VENT",
-            [StaffTitle] = "STAFF — Ctrl+Shift+ R reset · L clear board · I remove last entry · M mic test · D next mic · K keyboard · S board screen · Q quit",
+            [StaffTitle] = "STAFF — Ctrl+Shift+ R reset · L clear board (press twice) · I remove last entry · M mic test · D next mic · K keyboard · S board screen · Q quit (press twice) · F11 fullscreen (no Ctrl+Shift)",
             [StaffMicMissing] = "No microphone found — keyboard mode is on",
             [StaffModelMissing] = "Speech model missing — run tools/fetch_model and restart",
             [StaffConfirmClear] = "Clear today's leaderboard? Press L again within 3 s",

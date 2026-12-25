@@ -271,7 +271,9 @@ public partial class EnemyView : Node2D, IGameView
         }
 
         // Beside the figures, on the side nearer the middle of the screen, so names stay clear.
-        var x = (left + right) / 2f > 960f ? left - 88f : right + 88f;
+        // The start screen's table is small, so there the badge goes outwards: inwards it lands on names.
+        var inward = ArenaLayout.ToGodot(RevealPoints.For(slot.Zone)[0]).X > 960f;
+        var x = inward != _stage.Aside ? left - 88f : right + 88f;
         var centre = new Vector2(x, middle);
         var colour = slot.Friendly ? Palette.SkyBlue : Palette.SignalRed;
         DrawCircle(centre, 38f, new Color(Palette.Navy, 0.94f), true, -1f, true);

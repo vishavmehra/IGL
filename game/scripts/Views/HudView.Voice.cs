@@ -27,6 +27,12 @@ public partial class HudView
     // else the waveform. In keyboard mode it takes the key help's place for that moment.
     private void DrawVoice()
     {
+        if (Replaying && VoicePlaying)
+        {
+            DrawOwnVoice();
+            return;
+        }
+
         bool heard = _heardLeft > 0 && !_talking;
         bool order = !heard && _orderLeft > 0 && !_talking;
         if (_keyboard && !heard && !order)
@@ -117,6 +123,37 @@ public partial class HudView
             float h = Mathf.Max(6, idle + (level * (height - 40)));
             var colour = _talking ? ScreenKit.Fade(Palette.Gold, 0.45f + (0.55f * i / WaveBars)) : ScreenKit.Fade(Palette.CloudWhite, 0.3f);
             DrawRect(new Rect2(from + (i * step), mid - (h / 2), step - 3.5f, h), colour);
+        }
+    }
+
+    // In the replay: a lit microphone with moving bars says "this is your voice", beside the words.
+    private void DrawOwnVoice()
+    {
+        bool words = _heardLeft > 0 && !_unrecognised;
+        int size = words ? ScreenKit.FitSize(ScreenKit.Heavy, _heard, 84, StripWideMost - 200) : 0;
+        float text = words ? ScreenKit.Measure(ScreenKit.Heavy, _heard, size) : 0;
+        float width = Mathf.Max(StripWidth, text + 228);
+        var strip = new Rect2(960 - (width / 2), StripBottom - 124, width, 124);
+        ScreenKit.Surface(this, strip, 0.95f, 62);
+        float mid = strip.GetCenter().Y;
+        var button = new Vector2(strip.Position.X + 62, mid);
+        DrawCircle(button, 40, Palette.Gold);
+        Microphone(button, Palette.Navy);
+
+        // Six bars while there are words to read, the whole strip while there are none.
+        int bars = words ? 6 : WaveBars;
+        float step = words ? 11 : (width - 200) / WaveBars;
+        float from = strip.Position.X + 122;
+        for (var i = 0; i < bars; i++)
+        {
+            float phase = Motion.Reduced ? i : (float)(_time * 9) + i;
+            float h = 12 + (42 * Mathf.Abs(Mathf.Sin(phase * 0.9f) * Mathf.Sin((phase * 0.37f) + 1)));
+            DrawRect(new Rect2(from + (i * step), mid - (h / 2), step - 3.5f, h), Palette.Gold);
+        }
+
+        if (words)
+        {
+            ScreenKit.Over(this, _heard, from + (bars * step) + 24, mid, size, Palette.CloudWhite, font: ScreenKit.Heavy);
         }
     }
 

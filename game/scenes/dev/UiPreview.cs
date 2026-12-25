@@ -10,6 +10,7 @@ using IGL.Core.Squad;
 using IGL.Core.Voice;
 using IGL.Game.Board;
 using IGL.Game.Bridge;
+using IGL.Game.Fx;
 using IGL.Game.Views;
 
 namespace IGL.Game.Dev;
@@ -80,7 +81,7 @@ public sealed partial class UiPreview : Node, IGameHost
         _staff = new StaffOverlay();
         foreach (var node in new Node[]
         {
-            new ArenaView(), new EnemyView(), new SquadView(), new HudView(), new MicMeter(), new AttractView(), new BriefingView(), new ResultView(),
+            new ArenaView(), new EnemyView(), new SquadView(), new ImpactFx(), new HudView(), new MicMeter(), new AttractView(), new BriefingView(), new ResultView(),
             new ReplayView(), new InitialsView(), new LeaderboardShowView(), _staff,
         })
         {
@@ -294,6 +295,31 @@ public sealed partial class UiPreview : Node, IGameHost
             _staff.VoiceReason = () => Strings.Get(Strings.StaffSpeechSlow);
             _staff.ToggleStaffScreen();
         }, After: null, Voice: false));
+        // Every zone with a full group, its badge and its points: none may cover another or a name.
+        foreach (var (name, first, last) in new[] { ("zones_low", 0, 5), ("zones_high", 5, 9) })
+        {
+            var seen = new List<RevealView>();
+            for (int i = first; i < last; i++)
+            {
+                seen.Add(new RevealView(i, (ZoneId)i, 3, false, 2));
+            }
+
+            _cases.Add(new(name, State(Phase.RoundLive, hit: 6.1, round: 1) with { Reveals = seen.ToArray() }, 1.2, After: () =>
+            {
+                foreach (var r in seen)
+                {
+                    Emit(new CallScored(0, new CallRecord(r.Id, 0, 0.5, r.Zone, 3, CallVerdict.Correct, 248)));
+                }
+            }));
+        }
+
+        // The fight camera at full lean: names must stay out from under the score and the clock.
+        foreach (var (name, site) in new[] { ("fight_a", ZoneId.A_SITE), ("fight_b", ZoneId.B_SITE) })
+        {
+            _cases.Add(new(name, State(Phase.RoundLive, hit: 0.1, score: sheet, round: 2), 4,
+                Before: () => Emit(new FightResolved(0, site, true, 0.6, 6))));
+        }
+
         _cases.Add(new("staff_confirm", State(Phase.Attract), 1.2, Before: _staff.RequestClear));
     }
 
