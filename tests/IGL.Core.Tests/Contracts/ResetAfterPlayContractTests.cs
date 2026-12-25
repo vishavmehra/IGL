@@ -83,7 +83,7 @@ public sealed class ResetAfterPlayContractTests
     }
 
     // The generator is left out: Session/ResetContractTests compares its internals.
-    private static string Dump(SessionState state)
+    internal static string Dump(SessionState state)
     {
         var options = new JsonSerializerOptions { IncludeFields = true };
         return string.Join("\n", typeof(SessionState).GetFields()
