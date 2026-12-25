@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text.Json;
 using IGL.Core.Rules;
 using IGL.Core.Session;
@@ -54,8 +56,8 @@ public sealed class SessionSummary
                 _play.Reactions++;
                 _play.ReactionSum += call.Record.ReactionSec;
                 break;
-            case RoundEnded { Won: true } when _play is not null:
-                _play.RoundsWon++;
+            case RoundEnded round when _play is not null:
+                _play.RoundWins.Add(round.Won);   // rounds end in order, so index 0 is round 1
                 break;
             case SessionResult result when _play is not null:
                 _play.Finished = true;
@@ -92,7 +94,8 @@ public sealed class SessionSummary
             schema = Schema,
             time = p.Time.ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture),
             score = Math.Max(0, p.Score),             // as the screen and the board show it
-            roundsWon = p.RoundsWon,
+            roundsWon = p.RoundWins.Count(won => won),
+            roundWins = p.RoundWins,                  // one entry per round that ended
             mode = p.Keyboard ? "keyboard" : "voice",
             durationSec = Math.Round(p.Now - p.StartedAt, 1, MidpointRounding.AwayFromZero),
             heard = p.Heard,
@@ -117,7 +120,7 @@ public sealed class SessionSummary
         public bool Keyboard;
         public bool Finished;
         public int Score;
-        public int RoundsWon;
+        public readonly List<bool> RoundWins = new();
         public int Heard;
         public int Recognised;
         public int Reactions;

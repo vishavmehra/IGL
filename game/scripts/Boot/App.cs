@@ -40,14 +40,21 @@ public sealed partial class App : Control
             realVoice = dev.Mic;
             fakeVoice = dev.Voice && !dev.Mic;
             logSessions = false;
+            Settings.ReadOnly = true;
             settings = new Settings(false, false);
         }
+#endif
+        // Before any view is built: the board window places itself around the game's monitor.
+        StaffHotkeys.RestoreGameScreen(settings.GameScreen);
+        var seed = (ulong)DateTime.UtcNow.Ticks;
+#if DEBUG
+        seed = DevOptions.Seed() ?? seed;   // --seed=<n> replays a session's rounds
 #endif
         var speech = CreateSpeech(config, settings, realVoice, fakeVoice);
         var store = new JsonLeaderboardStore(
             ProjectSettings.GlobalizePath("user://" + board), day, config);
         var engine = new SessionEngine(
-            config, new SeededRngFactory(), store, day, (ulong)DateTime.UtcNow.Ticks);
+            config, new SeededRngFactory(), store, day, seed);
 
         var host = new CoreHost();
         host.Setup(engine, config, store, speech);
@@ -76,6 +83,10 @@ public sealed partial class App : Control
         }
 
 #if DEBUG
+        var overlay = new DebugOverlay();
+        overlay.Setup(seed, speech as IMicMonitor);
+        AddChild(overlay);
+        host.AddView(overlay);
         if (dev is not null)
         {
             var auto = new AutoPlayer();
