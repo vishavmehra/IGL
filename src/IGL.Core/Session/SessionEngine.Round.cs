@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Rounds;
@@ -105,7 +106,8 @@ public sealed partial class SessionEngine
         var input = new FightInput(
             site, hitAt, FightModel.CountAttackers(round, _arena, _cfg), SquadMovement.ArrivalTimes(s.Squad, site),
             order.CorrectSite ? s.RoundOrderAt : null, s.CorrectCallsThisRound, s.RoundIndex,
-            s.Director.SkillEstimate, s.MercyRerollsLeft);
+            s.Director.SkillEstimate, s.MercyRerollsLeft,
+            s.RoundOrder == OrderId.FALL_BACK ? s.Squad.Bots.Count : 0);
         FightOutcome outcome = FightModel.Resolve(input, s.Rng, _cfg);
         if (outcome.MercyUsed)
         {
@@ -115,6 +117,12 @@ public sealed partial class SessionEngine
         s.Director = Director.RecordOrder(s.Director, order.CorrectSite && order.OnTime, _cfg);
         int winPoints = outcome.DefendersWon ? ScoreModel.ApplyRoundWin(s.Score, _cfg) : 0;
         s.LastDelta = order.Points + winPoints;
+        // Before the result: squad events come ahead of fight events within a tick.
+        if (input.Retakers > 0)
+        {
+            Retake(site, events);
+        }
+
         events.All.Add(new FightResolved(s.Now, site, outcome.DefendersWon, outcome.PWin));
 
         double spare = hitAt - _cfg.RotationSeconds - s.RoundOrderAt;
@@ -122,6 +130,17 @@ public sealed partial class SessionEngine
         Say(!outcome.DefendersWon ? VoiceEvent.RoundLost : clutch ? VoiceEvent.Clutch : VoiceEvent.RoundWon,
             events.All);
         events.All.Add(new RoundEnded(s.Now, s.RoundIndex, outcome.DefendersWon, s.Score.Total - s.RoundStartTotal));
+    }
+
+    /// <summary>Only movement: the fight is already decided, this shows the squad coming back.</summary>
+    private void Retake(ZoneId site, TickEvents events)
+    {
+        SessionState s = _state;
+        OrderId rotate = site == ZoneId.A_SITE ? OrderId.ROTATE_A : OrderId.ROTATE_B;
+        BotPlan[] plans = Squad.Orders.Plan(rotate, s.Squad, s.Squad.Time, _arena, _cfg)
+            .Select(p => p with { Order = OrderId.FALL_BACK }).ToArray();
+        SquadMovement.Apply(s.Squad, plans);
+        events.All.Add(new SquadPlanChanged(s.Now, plans));   // speech buckets are already flushed here
     }
 
     private void RunRoundEnd(TickEvents events)

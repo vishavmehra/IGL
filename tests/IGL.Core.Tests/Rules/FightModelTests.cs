@@ -139,7 +139,39 @@ public class FightModelTests
     }
 
     [Theory]
-    [InlineData(0.25, 1, 10.0)]   // not a novice
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public void PWin_Retake_BeatsSilenceButNeverAnOnTimeRotate(int attackers)
+    {
+        for (int calls = 0; calls <= 3; calls++)
+        {
+            double retake = FightModel.PWin(
+                Input(Array.Empty<double>(), attackers, calls: calls) with { Retakers = 4 }, Cfg);
+            // The worst on-time rotate: everyone arrives in time but too late for the setup bonus.
+            double rotate = FightModel.PWin(Input(At(4, HitAt), attackers, orderAt: OnTime, calls: calls), Cfg);
+            double silent = FightModel.PWin(Input(At(1), attackers, calls: calls), Cfg);
+
+            Assert.True(retake <= rotate);
+            Assert.True(retake >= silent);
+            if (rotate < Cfg.PWinMax) Assert.True(retake < rotate || rotate == Cfg.PWinMin);
+        }
+    }
+
+    [Fact]
+    public void Resolve_Retake_CountsTheWholeSquadAndTakesThePenalty()
+    {
+        FightInput input = Input(Array.Empty<double>(), attackers: 3) with { Retakers = 4 };
+
+        FightOutcome outcome = FightModel.Resolve(input, new FixedRng(0.0), Cfg);
+
+        Assert.Equal((true, 4, false), (outcome.DefendersWon, outcome.Present, outcome.MercyUsed));
+        Assert.Equal(Cfg.FightBase + Cfg.FightPerBodyDiff - Cfg.FightRetakePenalty, outcome.PWin, 9);
+    }
+
+    [Theory]
+    [InlineData(0.30, 1, 10.0)]   // not a novice
     [InlineData(0.1, 0, 10.0)]    // already spent
     [InlineData(0.1, 1, null)]    // no correct order
     public void Resolve_Mercy_NotGranted(double skill, int left, double? orderAt)

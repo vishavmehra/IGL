@@ -102,6 +102,16 @@ public class DirectorTests
         Assert.Equal(Cfg.MaxSilhouettesPerReveal, previous.MaxPerReveal);
     }
 
+    [Theory]
+    [InlineData(0.0, 1, 2)]     // round 2 always allows a pair
+    [InlineData(0.0, 2, 1)]
+    [InlineData(0.34, 2, 2)]
+    [InlineData(0.66, 2, 2)]
+    [InlineData(0.67, 1, 3)]    // three is reachable without a perfect score
+    [InlineData(1.0, 2, 3)]
+    public void Params_GroupSize_FollowsSkill(double skill, int round, int expected) =>
+        Assert.Equal(expected, Director.Params(AtSkill(skill), round, Cfg).MaxPerReveal);
+
     [Fact]
     public void Params_FirstRound_IsEasiestAtAnySkill()
     {
