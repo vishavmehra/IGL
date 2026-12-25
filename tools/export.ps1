@@ -26,6 +26,12 @@ if (-not $Godot -and $env:LOCALAPPDATA) {
 }
 if (-not $Godot -or -not (Test-Path $Godot)) { throw "Godot .NET not found. Pass -Godot or set `$env:GODOT." }
 
+# A compiler server started by the export outlives it and holds Godot's console wrapper open, so this
+# script would hang for as long as the server lives. Build without any.
+$env:UseSharedCompilation = "false"
+$env:MSBUILDDISABLENODEREUSE = "1"
+$env:DOTNET_CLI_USE_MSBUILD_SERVER = "0"
+
 # Godot can exit 0 after a failed build or export, so its output is checked too.
 function Invoke-Godot([string]$step, [string]$arguments) {
     $stdout = [IO.Path]::GetTempFileName()

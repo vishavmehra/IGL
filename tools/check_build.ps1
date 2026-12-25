@@ -54,6 +54,12 @@ $dllPath = Join-Path $build "$data\IGL.Game.dll"
 $pck = if (Test-Path $pckPath) { Read-Bytes $pckPath } else { "" }
 $dll = if (Test-Path $dllPath) { Read-Bytes $dllPath } else { "" }
 
+# The imported sample, not just the file name: a sound whose import failed is silent in the build.
+Write-Check "music and sound effects packed" $(foreach ($sound in "s01_reveal_ping", "s02_call_correct", "s03_call_wrong",
+    "s04_squad_whoosh", "s05_round_win", "s06_round_lose", "s07_ambient_pad", "s08_count_tick", "s09_start_confirm",
+    "s10_hit_tick", "s11_tension_layer") {
+        if (-not $pck.Contains("imported/$sound.wav-")) { "$sound.wav is not in IGL.pck" }
+    })
 Write-Check "voice manifest packed" $(if (-not $pck.Contains('"VL_CALL_OK_NOVA"')) { "voice_manifest.json is not in IGL.pck" })
 
 $debug = @()
