@@ -1,11 +1,14 @@
 # Builds a release of IGL into the gitignored export/ folder.
-# Usage: .\tools\export.ps1 [-Platform windows|macos] [-Godot <path to the .NET console exe>]
+# Usage: .\tools\export.ps1 [-Platform windows|macos] [-Godot <path to the .NET console exe>] [-Soak]
+# -Soak makes a DEBUG build with the automatic player in export\soak, for tools\soak.ps1. It is not
+# a release: never zipped, and check_build.ps1 rejects it.
 # The speech model is taken from game\models (tools\fetch_model.ps1). A Windows build is checked by
 # check_build.ps1. A macOS build needs python, and must be signed again on a Mac (see the end).
 # Godot is taken from -Godot, then $env:GODOT, then PATH, then a winget install.
 param(
     [ValidateSet("windows", "macos")][string]$Platform = "windows",
-    [string]$Godot = $env:GODOT
+    [string]$Godot = $env:GODOT,
+    [switch]$Soak
 )
 $ErrorActionPreference = "Stop"
 
@@ -14,6 +17,14 @@ $project = Join-Path $root "game"
 $outDir = Join-Path $root "export\$Platform"
 $preset = @{ windows = "Windows Desktop"; macos = "macOS" }[$Platform]
 $out = Join-Path $outDir @{ windows = "IGL.exe"; macos = "IGL.zip" }[$Platform]
+$mode = "--export-release"
+if ($Soak) {
+    if ($Platform -ne "windows") { throw "-Soak is for Windows only." }
+    $outDir = Join-Path $root "export\soak"
+    $preset = "Windows Soak"
+    $out = Join-Path $outDir "IGL-soak.exe"
+    $mode = "--export-debug"
+}
 
 if (-not $Godot) {
     $found = Get-Command godot-mono, godot -ErrorAction SilentlyContinue | Select-Object -First 1
@@ -55,8 +66,8 @@ function Invoke-Godot([string]$step, [string]$arguments) {
     }
 }
 
-# Licence texts are copied from what is really shipped or installed, never retyped. Anything that
-# cannot be confirmed that way says VERIFY in the file and is warned about here.
+# Licence texts are copied from what is really shipped or installed, or from tools\licences (each file
+# names its source), never retyped. What cannot be confirmed says VERIFY and is warned about here.
 function Write-ThirdParty([string]$file) {
     $nuget = $env:NUGET_PACKAGES
     if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
@@ -66,9 +77,6 @@ function Write-ThirdParty([string]$file) {
         $godotText = Get-Content $engine -Raw -Encoding UTF8
     }
     finally { Remove-Item $engine -ErrorAction SilentlyContinue }
-    $apache = [regex]::Match($godotText, "(?s)---- Apache-2\.0 ----\s*(.*?)(?=\r?\n---- |\z)").Groups[1].Value
-    if (-not $apache) { throw "Export FAILED: the engine gave no Apache-2.0 text." }
-
     $runtime = (Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw |
         ConvertFrom-Json).runtimeOptions
     $version = @($runtime.includedFrameworks + $runtime.framework | Where-Object { $_ })[0].version
@@ -82,13 +90,14 @@ function Write-ThirdParty([string]$file) {
     $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
         "1. Godot Engine (IGL.exe, GodotSharp.dll) - MIT, with the notices of its components",
         "2. .NET runtime $version (data folder) - MIT, with its notices",
-        "3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0 (stated by the NuGet package)",
+        "3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0. libvosk.dll also contains,",
+        "   statically linked: Kaldi and OpenFst (Apache-2.0), OpenBLAS (BSD-3-Clause), CLAPACK (modified BSD),",
+        "   libf2c (AT&T, Lucent and Bellcore permissive notice) and the MinGW-w64 runtime.",
+        "   VERIFY: that list follows travis/Dockerfile.win of vosk-api v0.3.38, which fetches unpinned branches,",
+        "   so the exact versions inside the NuGet binary cannot be proven.",
         "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0",
-        "   VERIFY: the model download carries no licence text; Apache-2.0 is what alphacephei.com lists.",
-        "5. libgcc_s_seh-1.dll, libstdc++-6.dll (GCC runtime) and libwinpthread-1.dll (mingw-w64), shipped",
-        "   inside the Vosk package, which includes no licence text for them.",
-        "   VERIFY: GCC runtime libraries are GPL-3.0 with the GCC Runtime Library Exception 3.1;",
-        "   winpthreads is under the MIT and BSD style licences of the mingw-w64 project.",
+        "5. libgcc_s_seh-1.dll and libstdc++-6.dll, GCC 8.3 runtime, unmodified - GPL-3.0 with the GCC Runtime",
+        "   Library Exception 3.1. libwinpthread-1.dll, mingw-w64 winpthreads - MIT and BSD style.",
         "6. Teammate voice lines, generated in advance with Piper. Licences as stated on the model cards:",
         "   Vale: en_GB-alba-medium, trained on the Alba speech corpus (Cassia Valentini-Botinhao and",
         "   Junichi Yamagishi, University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3270) and",
@@ -106,13 +115,18 @@ function Write-ThirdParty([string]$file) {
     }
     $text += "", "==================== Godot Engine ====================", "", $godotText
     $text += "", "==================== .NET runtime ====================", "", $dotnet
-    $text += "", "==================== Apache License 2.0 (Vosk and the speech model) ====================", "", $apache
+    $texts = @(Get-ChildItem (Join-Path $PSScriptRoot "licences") -Filter *.txt | Sort-Object Name)
+    if ($texts.Count -lt 11) { throw "Export FAILED: licence texts are missing from tools\licences." }
+    foreach ($licence in $texts) {
+        $text += "", "==================== $($licence.BaseName) ====================", ""
+        $text += Get-Content $licence.FullName -Raw -Encoding UTF8
+    }
     foreach ($font in $fonts) {
         $text += "", "==================== Font $($font.BaseName) ====================", ""
         $text += Get-Content (Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt") -Raw -Encoding UTF8
     }
     $text | Set-Content $file -Encoding UTF8
-    Write-Warning "THIRD-PARTY.txt has VERIFY notes (speech model and MinGW DLL licences): check before release."
+    Write-Warning "THIRD-PARTY.txt has a VERIFY note (libvosk.dll contents): check before release."
 }
 
 # One folder "IGL" inside the zip. Written entry by entry: PowerShell 5.1's own zip helpers write
@@ -170,7 +184,7 @@ catch {
     Write-Warning "Import failed, trying once more: $_"
     Invoke-Godot "Import" "--import"
 }
-Invoke-Godot "Export" "--export-release `"$preset`" `"$out`""
+Invoke-Godot "Export" "$mode `"$preset`" `"$out`""
 
 if (-not (Test-Path $out) -or (Get-Item $out).Length -eq 0) { throw "Export FAILED, missing or empty: $out" }
 
@@ -180,6 +194,16 @@ if ($Platform -eq "windows") {
         New-Item -ItemType Directory -Force (Join-Path $outDir "models") | Out-Null
         Copy-Item $model (Join-Path $outDir "models") -Recurse -Force
     }
+}
+if ($Soak) {
+    # The soak is meaningless without the automatic player, so prove DEBUG was defined in this export.
+    $dll = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes(
+        (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.dll")))
+    if (-not $dll.Contains("AutoPlayer")) { throw "Export FAILED: the soak build has no automatic player." }
+    "Debug build for tools\soak.ps1. Never release or copy it to a booth." |
+        Set-Content (Join-Path $outDir "SOAK-BUILD-NOT-FOR-RELEASE.txt")
+}
+elseif ($Platform -eq "windows") {
     Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
     Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt")
     & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)
