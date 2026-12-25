@@ -85,7 +85,7 @@ public sealed partial class App : Control
         }
 #endif
 
-        AddControls(host, speech, sfx, music);
+        AddControls(host, speech, voice, sfx, music);
 
         if (settings.KeyboardMode && speech.Available)
         {
@@ -125,12 +125,13 @@ public sealed partial class App : Control
         meter.Setup(mic);
         var panel = new MicPanel();
         panel.Setup(mic);
+        panel.DeviceChosen += device => Settings.SaveMicDevice(device);
         return new IGameView[]
         {
             new ArenaView(), new EnemyView(), new SquadView(),
             new ImpactFx { ReducedMotion = settings.ReducedMotion }, new HudView(), meter,
             new AttractView(), new BriefingView(), new ResultView(), new ReplayView(),
-            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), panel, new LeaderboardWindow(),
+            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), panel, new LeaderboardWindow { BoardScreen = settings.BoardScreen },
         };
     }
 
@@ -148,10 +149,11 @@ public sealed partial class App : Control
         }
     }
 
-    private void AddControls(CoreHost host, ISpeechSource speech, SfxPlayer sfx, MusicPlayer music)
+    private void AddControls(CoreHost host, ISpeechSource speech, VoiceLinePlayer voice, SfxPlayer sfx, MusicPlayer music)
     {
         var input = new PlayerInput();
         input.Setup(host, speech);
+        input.TalkingChanged += voice.SetDucked;
         input.TalkingChanged += sfx.SetDucked;
         input.TalkingChanged += music.SetDucked;
         AddChild(input);
