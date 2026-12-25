@@ -21,6 +21,12 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
 
     public bool ReducedMotion { get; init; }
 
+    /// <summary>Screen index of the game window; -1 means where the system puts it.</summary>
+    public int GameScreen { get; init; } = -1;
+
+    /// <summary>Set by developer runs, which press staff keys and must not change the booth's choices.</summary>
+    public static bool ReadOnly { get; set; }
+
     public static Settings Load(string path = DefaultPath)
     {
         bool booth = !OS.HasFeature("editor");   // VERIFY IN GODOT EXPORT: absent in exported builds
@@ -43,17 +49,25 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
         bool keyboard = Flag(file, "input", "keyboard_mode", Flag(file, "input", "keyboard_mode_default", false));
         var mic = file.GetValue("audio", "input_device", "");
         var screen = file.GetValue("display", "board_screen", -1);
+        var game = file.GetValue("display", "game_screen", -1);
         return new Settings(keyboard, Flag(file, "display", "fullscreen", booth))
         {
             MicDevice = mic.VariantType == Variant.Type.String ? mic.AsString() : "",
             BoardScreen = screen.VariantType == Variant.Type.Int ? screen.AsInt32() : -1,
             ReducedMotion = Flag(file, "display", "reduced_motion", false),
+            GameScreen = game.VariantType == Variant.Type.Int ? game.AsInt32() : -1,
         };
     }
 
     public static bool SaveMicDevice(string device) => Save("audio", "input_device", device);
 
     public static bool SaveBoardScreen(int screen) => Save("display", "board_screen", screen);
+
+    public static bool SaveGameScreen(int screen) => Save("display", "game_screen", screen);
+
+    public static bool SaveFullscreen(bool full) => Save("display", "fullscreen", full);
+
+    public static bool SaveKeyboardMode(bool keyboard) => Save("input", "keyboard_mode", keyboard);
 
     /// <summary>
     /// Changes one value and keeps every other one, known or not. Comments are not kept: ConfigFile
@@ -62,6 +76,11 @@ public sealed record Settings(bool KeyboardMode, bool Fullscreen)
     /// </summary>
     public static bool Save(string section, string key, Variant value, string path = DefaultPath)
     {
+        if (ReadOnly && path == DefaultPath)
+        {
+            return false;
+        }
+
         try
         {
             string target = ProjectSettings.GlobalizePath(path);

@@ -176,8 +176,8 @@ public sealed partial class StaffOverlay : Control, IGameView
     private static string[] WithoutDeadKeys(string[] rows) => rows
         .Where(r => !r.StartsWith("D ", System.StringComparison.Ordinal)
                     && !r.StartsWith("K ", System.StringComparison.Ordinal)
-                    // The board may not use the game's monitor, so moving it needs a third one.
-                    && (DisplayServer.GetScreenCount() > 2 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
+                    // With one monitor there is nothing to move or swap.
+                    && (DisplayServer.GetScreenCount() > 1 || !r.StartsWith("S ", System.StringComparison.Ordinal)))
         .Select(r => r.StartsWith("M ", System.StringComparison.Ordinal) ? Strings.Get(Strings.StaffListKey) : r)
         .ToArray();
 

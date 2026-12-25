@@ -15,6 +15,8 @@
     <Compile Include="../../game/scripts/Speech/Engine/**/*.cs" LinkBase="Engine" />
     <Compile Include="../../game/scripts/Boot/SessionSummary.cs" LinkBase="Boot" />
     <Compile Include="../../game/scripts/Audio/LineQueue.cs" LinkBase="Audio" />
+    <Compile Include="../../game/scripts/Board/ScreenPlan.cs" LinkBase="Board" />
+    <Compile Include="../../game/scripts/Dev/FrameStats.cs" LinkBase="Dev" />
     <ProjectReference Include="..\..\src\IGL.Core\IGL.Core.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
