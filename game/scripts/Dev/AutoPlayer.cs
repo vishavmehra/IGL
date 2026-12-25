@@ -117,7 +117,9 @@ public sealed partial class AutoPlayer : Node, IGameView
         CheckReplay(view);
         _clock += Step;
         _inPhase += Step;
-        _log.Watch(view.Phase, Step);
+        // Waiting in attract for the speech model, or for a dead microphone, is not being stuck.
+        var waiting = view.Phase == Phase.Attract && (_host.VoiceLoading || _feed?.Dead == true);
+        _log.Watch(view.Phase, waiting ? 0 : Step);
         _keys.Tick();
         if (view.Phase != _phase || view.RoundIndex != _round)
         {
