@@ -37,29 +37,29 @@ class SessionStatsTests(unittest.TestCase):
 
     def test_metrics_per_day_over_two_logs(self):
         first = "\n".join([
-            line(),
-            line("2027-01-20T14:30:00+05:30", score=300, durationSec=100.0, heard=6, recognised=6),
+            line(roundWins=[True, False, True]),
+            line("2027-01-20T14:30:00+05:30", score=300, durationSec=100.0, heard=6, recognised=6, roundWins=[False, True]),
             line("2027-01-20T16:00:00+05:30", finished=False, score=5, durationSec=20.0, heard=0, recognised=0),
         ])
-        second = line("2027-01-21T10:00:00+05:30", mode="keyboard", heard=2, recognised=0, score=500)
+        second = line("2027-01-21T10:00:00+05:30", mode="keyboard", heard=2, recognised=0, score=500, roundWins=[True])
 
         out = self.run_tool(first, second)
 
         self.assertEqual(self.cells(out, "2027-01-20"),
-                         ["2027-01-20", "3", "1.5", "90 s", "67%", "90%", "0%", "200"])
+                         ["2027-01-20", "3", "1.5", "90 s", "67%", "90%", "0%", "200", "50%"])
         self.assertEqual(self.cells(out, "2027-01-21"),
-                         ["2027-01-21", "1", "1.0", "90 s", "100%", "-", "100%", "500"])
-        self.assertEqual(self.cells(out, "all"), ["all", "4", "1.3", "90 s", "75%", "90%", "25%", "300"])
+                         ["2027-01-21", "1", "1.0", "90 s", "100%", "-", "100%", "500", "100%"])
+        self.assertEqual(self.cells(out, "all"), ["all", "4", "1.3", "90 s", "75%", "90%", "25%", "300", "67%"])
         self.assertIn("Damaged lines skipped: 0", out)
 
     def test_damaged_lines_are_skipped_and_counted(self):
-        bad = [line()[:40], "[1]", line(schema=2), line(score="12"), line(time="yesterday")]
+        bad = [line()[:40], "[1]", line(schema=2), line(score="12"), line(time="yesterday"), line(roundWins=[1])]
         data = ("\n".join([line(), "", *bad]) + "\n").encode("utf-8") + b"\xff\xfe\n"
 
         out = self.run_tool(data)
 
         self.assertEqual(self.cells(out, "all")[1], "1")
-        self.assertIn("Damaged lines skipped: 6", out)
+        self.assertIn("Damaged lines skipped: 7", out)
 
     def test_empty_log(self):
         out = self.run_tool("")
