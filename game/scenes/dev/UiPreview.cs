@@ -44,6 +44,10 @@ public sealed partial class UiPreview : Node, IGameHost
 
     public LeaderboardData Board { get; private set; } = new();
 
+    private bool _loading;
+
+    public bool VoiceLoading => _loading;
+
     public bool VoiceAvailable { get; private set; } = true;
 
     public string? StorageProblem => null;
@@ -283,6 +287,12 @@ public sealed partial class UiPreview : Node, IGameHost
             Before: () => Emit(new LeaderboardUpdated(0, 23, 1240))));
         _cases.Add(new("board_empty", State(Phase.LeaderboardShow, 3), 1.2, Full: false));
         _cases.Add(new("staff", State(Phase.Attract), 1.2, Before: _staff.ToggleStaffScreen, After: null, Voice: false));
+        _cases.Add(new("attract_loading", State(Phase.Attract), 1.2, Before: () => _loading = true, After: () => _loading = false));
+        _cases.Add(new("staff_slow", State(Phase.Attract), 1.2, Before: () =>
+        {
+            _staff.VoiceReason = () => Strings.Get(Strings.StaffSpeechSlow);
+            _staff.ToggleStaffScreen();
+        }, After: null, Voice: false));
         _cases.Add(new("staff_confirm", State(Phase.Attract), 1.2, Before: _staff.RequestClear));
     }
 

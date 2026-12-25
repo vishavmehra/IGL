@@ -6,6 +6,7 @@ namespace IGL.Core.Config;
 public static partial class Strings
 {
     public const string UiAttractLoading = "UI_ATTRACT_LOADING";
+    public const string StaffSpeechSlow = "STAFF_SPEECH_SLOW";
     public const string StaffSpeechFailed = "STAFF_SPEECH_FAILED";
     public const string StaffSpeechStalled = "STAFF_SPEECH_STALLED";
     public const string StaffSpeechNotStarted = "STAFF_SPEECH_NOT_STARTED";
@@ -25,6 +26,7 @@ public static partial class Strings
         foreach (var (id, text) in new Dictionary<string, string>
         {
             [UiAttractLoading] = "Getting ready...",
+            [StaffSpeechSlow] = "Speech is still loading. Keyboard mode is on until it is ready.",
             [StaffSpeechFailed] = "Speech recognition failed. Restart the game.",
             [StaffSpeechStalled] = "The speech engine keeps freezing.",
             [StaffSpeechNotStarted] = "Speech could not start: {what} ({error})",

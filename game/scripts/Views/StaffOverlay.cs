@@ -195,8 +195,15 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
     }
 
+    /// <summary>Why voice is off, in words for staff; null asks the speech source.</summary>
+    public System.Func<string?>? VoiceReason { get; set; }
+
     // The speech source is a sibling in the game; previews and dev runs have none.
-    private bool ModelMissing => GetParent().GetChildren().OfType<VoiceSpeechSource>().Any(s => s.ModelMissing);
+    private string? SourceReason()
+    {
+        var source = GetParent().GetChildren().OfType<VoiceSpeechSource>().FirstOrDefault();
+        return source?.Problem ?? (source?.SlowLoad == true ? Strings.Get(Strings.StaffSpeechSlow) : null);
+    }
 
     private void PaintStaff()
     {
@@ -229,7 +236,7 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
 
         // Where the board and the session log are, for whoever has to copy them off the booth PC.
-        ScreenKit.Text(this, ProjectSettings.GlobalizePath("user://"), 960, 975, 22, Palette.SkyBlue, 1300);
+        ScreenKit.Over(this, ProjectSettings.GlobalizePath("user://"), x, 410, ScreenKit.Small, Palette.Dim, 620);
 
         if (_host!.StorageProblem is { } problem)
         {
@@ -238,7 +245,7 @@ public sealed partial class StaffOverlay : Control, IGameView
 
         if (!_host.VoiceAvailable)
         {
-            ScreenKit.Over(this, Strings.Get(ModelMissing ? Strings.StaffModelMissing : Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
+            ScreenKit.Over(this, (VoiceReason ?? SourceReason)() ?? Strings.Get(Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
         }
     }
 

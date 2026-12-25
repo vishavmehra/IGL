@@ -126,6 +126,9 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     /// <summary>The speech model folder is absent, which staff fix differently from a missing microphone.</summary>
     public bool ModelMissing => _modelMissing;
 
+    /// <summary>Given up waiting for the model, which may still arrive: not a microphone fault.</summary>
+    public bool SlowLoad => _startup.GaveUp && _worker.State != WorkerState.Failed;
+
     public bool Working => Available && _worker.State == WorkerState.Ready && _mic.Problem is null
                            && Now() - _heardAt <= AudioFreshSeconds;
 
