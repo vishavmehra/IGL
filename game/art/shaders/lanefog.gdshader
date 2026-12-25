@@ -19,6 +19,8 @@ void fragment() {
 	float n = fbm(wpos.xz * 0.95 + vec2(TIME * 0.07 * drift + seed, seed * 1.7));
 	float body = smoothstep(0.38, 0.80, n);
 	float fade = 1.0 - smoothstep(0.45, 1.0, length(q) * 0.85 + (n - 0.5) * 0.7);
+	// Nothing may reach the sheet's own border, or it shows as a straight line.
+	fade *= 1.0 - smoothstep(0.7, 1.0, max(abs(q.x), abs(q.y)));
 	float r = length(q) + (n - 0.5) * 0.45;
 	float open = smoothstep(part * 1.9 - 0.45, part * 1.9, r);
 	float torn = part * (1.0 - smoothstep(0.0, 0.35, abs(r - part * 1.55)));

@@ -33,6 +33,9 @@ public sealed partial class SkyStage : Node3D
 
     private readonly Camera3D _camera = new() { Fov = Fov, Current = true };
     private static readonly StringName Shade = "shade";
+    private static readonly StringName Spot = "spot";
+    private float _spot;
+    private Vector2 _spotAt;
 
     private ShaderMaterial _grade = null!;
     private readonly ColorRect _dim = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -210,6 +213,13 @@ public sealed partial class SkyStage : Node3D
 
         _shade = Mathf.MoveToward(_shade, shade, step * (ReducedMotion ? 4f : 1.6f));
         _grade.SetShaderParameter(Shade, _shade);
+        if (Fight is { } fight)
+        {
+            _spotAt = ScreenOf(fight) / new Vector2(1920, 1080);
+        }
+
+        _spot = Mathf.MoveToward(_spot, Fight is null ? 0f : 0.3f, step * 1.2f);
+        _grade.SetShaderParameter(Spot, new Vector3(_spotAt.X, _spotAt.Y, _spot));
     }
 
     /// <summary>The place a fight is deciding; lit like a revealed zone.</summary>
@@ -235,7 +245,7 @@ public sealed partial class SkyStage : Node3D
         if (Fight is { } fight)
         {
             _focusA = _focusB = To3D(fight, 0f);
-            wanted = 1f;
+            wanted = 0.8f;
         }
         else if (first >= 0)
         {
@@ -304,8 +314,8 @@ public sealed partial class SkyStage : Node3D
         _env.BackgroundMode = Godot.Environment.BGMode.Color;
         _env.BackgroundColor = new Color("0a1022");
         _env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        _env.AmbientLightColor = new Color("4766b8");
-        _env.AmbientLightEnergy = 0.46f;
+        _env.AmbientLightColor = new Color("5a6bb8");
+        _env.AmbientLightEnergy = 0.62f;
         _env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         _env.TonemapExposure = 1.05f;
         _env.SsaoRadius = 0.45f;
@@ -316,20 +326,19 @@ public sealed partial class SkyStage : Node3D
         _env.GlowBloom = 0.02f;
         AddChild(new WorldEnvironment { Environment = _env });
 
-        // Low in the west, a little towards the viewer: long warm shadows running right and back.
-        _sun.LightColor = new Color(1f, 0.70f, 0.44f);
+        // Low in the upper left: long warm shadows running right and towards the viewer.
+        _sun.LightColor = new Color("ffc58a");
         _sun.LightEnergy = 2.9f;
         _sun.ShadowEnabled = true;
-        _sun.ShadowBlur = 1.4f;
+        _sun.ShadowBlur = 2.2f;
         _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
         _sun.DirectionalShadowMaxDistance = 40f;
-        _sun.RotationDegrees = new Vector3(-21f, -60f, 0f);
+        _sun.RotationDegrees = new Vector3(-22f, -122f, 0f);
         AddChild(_sun);
 
-        // A faint cool fill from the far side so shadowed faces keep their shape.
-        var fill = new DirectionalLight3D { LightColor = new Color(0.45f, 0.62f, 1f), LightEnergy = 0.28f };
-        fill.LightEnergy = 0.34f;
-        fill.RotationDegrees = new Vector3(-42f, 112f, 0f);
+        // Sky fill from the front right, about a third of the key, so shadowed faces keep their shape.
+        var fill = new DirectionalLight3D { LightColor = new Color("5a6bb8"), LightEnergy = 0.95f };
+        fill.RotationDegrees = new Vector3(-42f, 48f, 0f);
         AddChild(fill);
     }
 
