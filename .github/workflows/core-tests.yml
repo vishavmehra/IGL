@@ -1,0 +1,40 @@
+# Unit, contract and tool tests. No secrets, no speech model, no Godot editor.
+name: core-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet test tests/IGL.Core.Tests --configuration Release
+      - run: dotnet test tests/IGL.Voice.Tests --configuration Release
+      # Compile only. Godot.NET.Sdk and Vosk come from NuGet, so this needs no editor;
+      # exporting does, and is done by hand with tools/export.ps1.
+      - run: dotnet build game/IGL.Game.csproj
+
+  tools:
+    # Windows: the committed sound effects were generated there and are compared byte for byte.
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: python -m unittest discover -s tools/tests
