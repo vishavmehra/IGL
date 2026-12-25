@@ -199,7 +199,7 @@ public sealed class VoicePipeline
         var part = pcm[from..to]; // a copy: the worker keeps it
         _replay.Append(part);
         _talkVad.Push(part);
-        _worker.Audio(part);
+        if (_worker.State == WorkerState.Ready) _worker.Audio(part); // nothing piles up on a dead worker
         u.Samples += part.Length;
 
         if (u.OnsetAt is null && _talkVad.OnsetSeconds is { } onset)
