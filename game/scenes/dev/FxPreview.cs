@@ -196,7 +196,7 @@ public partial class FxPreview : Node, IGameHost
                 var won = scene == 5;
                 Squad(ZoneId.B_SITE, ZoneId.B_SITE, ZoneId.B_SITE, ZoneId.B_SITE);
                 _phase = Phase.RoundResolve;
-                Emit(new FightResolved(0, ZoneId.B_SITE, won, 0.6));
+                Emit(new FightResolved(0, ZoneId.B_SITE, won, 0.6, 3));
                 Emit(new RoundEnded(0, 1, won, won ? 650 : 0));
                 break;
         }
