@@ -76,7 +76,7 @@ internal static class Pieces
         Gem(kit, new Vector3(0, 0.73f, 0), 0.14f, 0.15f, red.Darkened(0.12f), 4);
         foreach (var s in new[] { -1f, 1f })
         {
-            Fin(kit, new Vector3(s * 0.05f, 0.76f, 0), new Vector3(s * 0.3f, 1.06f, 0), new Vector3(s * 0.14f, 0.72f, 0), 0.07f, red.Lightened(0.08f));
+            Fin(kit, new Vector3(s * 0.05f, 0.76f, 0), new Vector3(s * 0.21f, 1.08f, 0), new Vector3(s * 0.11f, 0.72f, 0), 0.07f, red.Lightened(0.08f));
         }
 
         kit.Box(new Vector3(0, 0.74f, 0.13f), new Vector3(0.16f, 0.035f, 0.03f), new Color("fff0d8"));

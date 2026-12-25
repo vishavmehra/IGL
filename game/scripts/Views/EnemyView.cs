@@ -240,7 +240,7 @@ public partial class EnemyView : Node2D, IGameView
             figure.Position = SkyStage.To3D(plane, height + drop);
             figure.Scale = Vector3.One * pop * 1.4f;
             _marks[slot.Body, f].Style(colour, 0.14f, slot.Friendly ? 8f : 0f, 0.35f);
-            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.42f + (0.24f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
+            _marks[slot.Body, f].Show(SkyStage.To3D(plane, height + 0.03f), 0.34f + (0.2f * phase), Visible ? 1f - (phase * 0.7f) : 0f);
         }
     }
 
@@ -252,7 +252,7 @@ public partial class EnemyView : Node2D, IGameView
         var row = index - ((count - 1) / 2f);
         return zone == ZoneId.VENT
             ? first + new Vector2(index % 2 == 0 ? -18f : 18f, row * 78f)
-            : first + new Vector2(row * (count > 3 ? 50f : 66f), index % 2 * 16f);
+            : first + new Vector2(row * (count > 3 ? 56f : 80f), index % 2 * 22f);
     }
 
     // A big number beside the group, inside a ring that drains with the time left.
@@ -271,7 +271,7 @@ public partial class EnemyView : Node2D, IGameView
         }
 
         // Beside the figures, on the side nearer the middle of the screen, so names stay clear.
-        var x = (left + right) / 2f > 960f ? left - 72f : right + 72f;
+        var x = (left + right) / 2f > 960f ? left - 88f : right + 88f;
         var centre = new Vector2(x, middle);
         var colour = slot.Friendly ? Palette.SkyBlue : Palette.SignalRed;
         DrawCircle(centre, 38f, new Color(Palette.Navy, 0.94f), true, -1f, true);

@@ -56,12 +56,16 @@ void fragment() {
 	vec3 pool = vec3(0.0);
 	for (int i = 0; i < lamp_count; i++) {
 		vec3 d = wpos - (lamps[i] - vec3(0.0, 0.3, 0.0));
-		pool += vec3(1.0, 0.50, 0.17) * exp(-dot(d, d) * 7.0);
+		pool += vec3(1.0, 0.46, 0.12) * exp(-dot(d, d) * 3.6);
 	}
+	// The west end stands in the last sun, the east has already cooled.
+	base *= mix(vec3(1.0), mix(vec3(1.20, 1.06, 0.90), vec3(0.74, 0.82, 1.04), smoothstep(-6.0, 7.0, wpos.x + wpos.z * 0.5)), mottle);
+	// Sun-struck faces turned west catch a hard warm edge.
+	vec3 edge_light = vec3(1.0, 0.56, 0.26) * smoothstep(0.55, 0.95, -wnrm.x) * (1.0 - depth) * 0.22 * mottle;
 	ALBEDO = base * (1.0 - depth) * lit;
 	ROUGHNESS = roughness;
 	METALLIC = metal;
 	SPECULAR = 0.3;
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
-	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) * lit + vec3(0.040, 0.066, 0.150) * depth + base * glow + pool * base * 1.5 * (1.0 - glow * 0.4);
+	EMISSION = vec3(1.0, 0.55, 0.28) * fres * rim * (1.0 - depth) * lit + vec3(0.040, 0.066, 0.150) * depth + base * glow + (pool * 3.2 * base + edge_light * base * 3.0) * (1.0 - min(glow, 1.0)) * lit;
 }

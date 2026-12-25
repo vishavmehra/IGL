@@ -67,8 +67,9 @@ internal sealed partial class CloudField : Node3D
     {
         (float X, float Y, float Z, float S)[] islands =
         {
-            (-11.6f, -2.6f, -9.6f, 1.5f), (-8.4f, -3.2f, -11.8f, 0.7f), (7.6f, -3.0f, -11.4f, 1.0f),
-            (12.6f, -2.4f, -7.2f, 1.2f), (-13.2f, -2.8f, 4.2f, 0.8f), (13.4f, -3.0f, 4.8f, 0.9f),
+            (-12.2f, -3.0f, -9.0f, 0.85f), (-10.2f, -3.3f, -10.4f, 0.4f), (-7.4f, -3.4f, -11.2f, 0.28f),
+            (7.0f, -3.2f, -11.0f, 0.5f), (11.8f, -2.9f, -8.2f, 0.75f), (13.6f, -3.3f, -9.8f, 0.35f),
+            (-13.4f, -3.0f, 3.6f, 0.6f), (13.8f, -3.1f, 3.9f, 0.65f),
         };
         var haze = new StandardMaterial3D
         {
@@ -79,7 +80,8 @@ internal sealed partial class CloudField : Node3D
         foreach (var (x, y, z, s) in islands)
         {
             var at = new Vector3(x, y, z);
-            var rock = new Color("161f3d").Lerp(new Color("232c50"), (z + 12f) / 17f);
+            // Paler and warmer the further and the nearer the sun: haze, not black card.
+            var rock = new Color("3c4072").Lerp(new Color("7a5a78"), Mathf.Clamp(-(x + z) / 24f, 0f, 1f));
             kit.Lathe(at, new[] { new Vector2(0, -1.7f * s), new Vector2(0.45f * s, -0.8f * s), new Vector2(0.9f * s, -0.15f * s), new Vector2(s, 0) }, 7, rock, x);
             kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0, 0.06f) }, 7, rock.Lightened(0.22f), x);
             kit.Lathe(at + new Vector3(0.2f * s, 0, -0.1f), new[] { new Vector2(0.2f * s, 0), new Vector2(0.17f * s, 0.6f * s), new Vector2(0, 0.95f * s) }, 6, rock.Lightened(0.08f));

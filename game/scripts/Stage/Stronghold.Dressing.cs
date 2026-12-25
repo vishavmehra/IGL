@@ -77,6 +77,12 @@ internal sealed partial class Stronghold
             _prop.Box(At(1590, y, H(ZoneId.B_MAIN) + 0.003f), new Vector3(0.05f, 0.006f, 0.22f), Paint.Darkened(0.3f));
         }
 
+        foreach (var y in new[] { 178, 330 })
+        {
+            Banner(246, y, H(ZoneId.A_LONG), new Color("b8743c"));
+            Banner(1674, y + 76, H(ZoneId.B_MAIN), new Color("3f7f86"));
+        }
+
         Crates(392, 505, H(ZoneId.A_LONG));
         Crates(1528, 505, H(ZoneId.B_MAIN));
 
@@ -90,6 +96,16 @@ internal sealed partial class Stronghold
 
         LampPost(800, 992, 0, 0.34f);
         LampPost(1120, 992, 0, 0.34f);
+    }
+
+    private void Banner(float px, float py, float height, Color cloth)
+    {
+        var at = At(px, py, height);
+        _prop.Lathe(at, new[] { new Vector2(0.035f, 0), new Vector2(0.025f, 0.86f), new Vector2(0.05f, 0.9f), new Vector2(0, 0.94f) }, 8, Metal);
+        _prop.Box(at + new Vector3(0, 0.82f, 0.16f), new Vector3(0.04f, 0.03f, 0.36f), Metal);
+        _prop.Box(at + new Vector3(0, 0.6f, 0.17f), new Vector3(0.025f, 0.4f, 0.28f), cloth);
+        _prop.Box(at + new Vector3(0, 0.36f, 0.09f), new Vector3(0.025f, 0.1f, 0.12f), cloth);
+        _prop.Box(at + new Vector3(0, 0.36f, 0.25f), new Vector3(0.025f, 0.1f, 0.12f), cloth);
     }
 
     private void Ring(Vector3 at, float inner, float outer, Color colour) =>

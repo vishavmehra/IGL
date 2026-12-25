@@ -192,8 +192,8 @@ public sealed partial class SkyStage : Node3D
         {
             // A slow breath of parallax, and the lean towards the fight.
             _clock += step;
-            look = _homeLook.Lerp(_pushAt, _push * 0.2f);
-            eye = look + (arm * (1f - (_push * 0.075f)))
+            look = _homeLook.Lerp(_pushAt, _push * 0.26f);
+            eye = look + (arm * (1f - (_push * 0.1f)))
                 + new Vector3(Mathf.Sin(_clock * 0.21f) * 0.22f, Mathf.Sin(_clock * 0.13f) * 0.12f, 0f);
         }
 
@@ -273,7 +273,7 @@ public sealed partial class SkyStage : Node3D
 
         points.Add(To3D(new Vector2(960, 1050), 0f));
         points.Add(To3D(new Vector2(960, 172), 2.0f)); // with room above it // the tower's roof
-        var frame = new Rect2(60, 140, 1800, 732);
+        var frame = new Rect2(60, 156, 1800, 718);
 
         var pitch = Mathf.DegToRad(50f);
         var back = new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch));
@@ -304,8 +304,8 @@ public sealed partial class SkyStage : Node3D
         _env.BackgroundMode = Godot.Environment.BGMode.Color;
         _env.BackgroundColor = new Color("0a1022");
         _env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
-        _env.AmbientLightColor = new Color("43609f");
-        _env.AmbientLightEnergy = 0.55f;
+        _env.AmbientLightColor = new Color("4766b8");
+        _env.AmbientLightEnergy = 0.46f;
         _env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
         _env.TonemapExposure = 1.05f;
         _env.SsaoRadius = 0.45f;
@@ -317,17 +317,18 @@ public sealed partial class SkyStage : Node3D
         AddChild(new WorldEnvironment { Environment = _env });
 
         // Low in the west, a little towards the viewer: long warm shadows running right and back.
-        _sun.LightColor = new Color(1f, 0.80f, 0.60f);
-        _sun.LightEnergy = 2.3f;
+        _sun.LightColor = new Color(1f, 0.70f, 0.44f);
+        _sun.LightEnergy = 2.9f;
         _sun.ShadowEnabled = true;
         _sun.ShadowBlur = 1.4f;
         _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
         _sun.DirectionalShadowMaxDistance = 40f;
-        _sun.RotationDegrees = new Vector3(-25f, -62f, 0f);
+        _sun.RotationDegrees = new Vector3(-21f, -60f, 0f);
         AddChild(_sun);
 
         // A faint cool fill from the far side so shadowed faces keep their shape.
         var fill = new DirectionalLight3D { LightColor = new Color(0.45f, 0.62f, 1f), LightEnergy = 0.28f };
+        fill.LightEnergy = 0.34f;
         fill.RotationDegrees = new Vector3(-42f, 112f, 0f);
         AddChild(fill);
     }

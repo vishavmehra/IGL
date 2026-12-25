@@ -16,9 +16,16 @@ public sealed partial class ImpactFx
     private const float SiteReach = 200f; // a bot this close to the site centre is in the fight
     private const float MarkDrop = 150f;  // plane units towards the viewer, below the pieces
 
+    private const int Raiders = 3;
+    private const int Puffs = 10;
+
+    // Staging only, not a count: the reveals and Core's result already said what happened.
+    private readonly Node3D[] _raiders = new Node3D[Raiders];
+    private readonly MeshInstance3D[] _dust = new MeshInstance3D[Puffs];
     private readonly MeshInstance3D[] _tracers = new MeshInstance3D[Tracers];
     private readonly MeshInstance3D[] _shards = new MeshInstance3D[Shards];
     private readonly GroundFx.Ribbon[] _walls = new GroundFx.Ribbon[9];
+    private static readonly StringName DustAlpha = "alpha";
     private GroundFx.Disc _wash = null!;
     private OmniLight3D _burst = null!;
     private ZoneId _site;
@@ -28,7 +35,23 @@ public sealed partial class ImpactFx
 
     private void BuildFight()
     {
-        var bolt = new BoxMesh { Size = new Vector3(1f, 0.035f, 0.035f) };
+        var bolt = new BoxMesh { Size = new Vector3(1f, 0.06f, 0.06f) };
+        var stone = GD.Load<Shader>("res://art/shaders/stone.gdshader");
+        for (var i = 0; i < Raiders; i++)
+        {
+            _raiders[i] = Pieces.Enemy(stone);
+            _stage.Ground.AddChild(_raiders[i]);
+        }
+
+        var quad = new QuadMesh { Size = Vector2.One };
+        var puff = GD.Load<Shader>("res://art/shaders/puff.gdshader");
+        for (var i = 0; i < Puffs; i++)
+        {
+            var material = new ShaderMaterial { Shader = puff, RenderPriority = 3 };
+            material.SetShaderParameter("seed", i * 3.7f);
+            _dust[i] = new MeshInstance3D { Mesh = quad, MaterialOverride = material, Visible = false, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            _stage.Ground.AddChild(_dust[i]);
+        }
         for (var i = 0; i < Tracers; i++)
         {
             var colour = (i % 2 == 0 ? Palette.SignalRed : Palette.SkyBlue).Lightened(0.35f);
@@ -88,10 +111,16 @@ public sealed partial class ImpactFx
         _wash.Style(colour, 0.02f, 0f, 0.4f);
         var centre = Ground(Site, 0.07f);
         _wash.Show(centre, ReducedMotion ? 2f : 0.9f + (0.7f * EaseOut(age / 0.7f)), alpha * 0.7f);
-        _burst.Visible = alpha > 0f;
+        ShowRaiders(on);
+        ShowDust(on);
+
+        // Two soft swells of light as the sides clash, then the verdict's colour.
+        var clash = on ? Swell(_fightAge - 0.18f) + Swell(_fightAge - 0.56f) : 0f;
+        var strength = ReducedMotion ? alpha * 1.4f : (clash * 3.2f) + (alpha * 1.6f);
+        _burst.Visible = strength > 0.01f;
         _burst.Position = centre + new Vector3(0, 0.9f, 0);
-        _burst.LightColor = colour;
-        _burst.LightEnergy = alpha * 1.4f;
+        _burst.LightColor = new Color(1f, 0.72f, 0.4f).Lerp(colour, alpha);
+        _burst.LightEnergy = strength;
 
         var outline = ArenaLayout.Zones[(int)_site].Outline;
         for (var i = 0; i < Shards; i++)
@@ -108,6 +137,64 @@ public sealed partial class ImpactFx
             shard.Position = Ground(plane, lift);
             shard.Rotation = new Vector3(0, ReducedMotion ? 0f : age * 3f + i, 0);
             shard.Transparency = 1f - alpha;
+        }
+    }
+
+    private static float Swell(float age) => age is < 0f or > 0.34f ? 0f : Mathf.Sin(age / 0.34f * Mathf.Pi);
+
+    private Vector2 Approach(int index)
+    {
+        var approaches = _arena!.ApproachZones(_site is ZoneId.A_SITE or ZoneId.B_SITE ? _site : ZoneId.A_SITE);
+        return ArenaLayout.ToGodot(_arena.Center(approaches[index % approaches.Count]));
+    }
+
+    // Raiders pour in from the approaches; held, they are thrown back; lost, they take the middle.
+    private void ShowRaiders(bool on)
+    {
+        var centre = Site;
+        for (var i = 0; i < Raiders; i++)
+        {
+            var raider = _raiders[i];
+            raider.Visible = on;
+            if (!on)
+            {
+                continue;
+            }
+
+            var from = centre.Lerp(Approach(i), 0.8f) + new Vector2((i - 1) * 46f, 0);
+            var line = centre + new Vector2((i - 1) * 96f, -92f - (i % 2 * 24f));
+            var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.07f)) / 0.5f);
+            var after = ReducedMotion ? (_fightAge > WashAt ? 1f : 0f) : EaseOut((_fightAge - WashAt - 0.1f) / 0.55f);
+            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 90f, 40f);
+            var plane = from.Lerp(line, rush).Lerp(end, after);
+            var hop = ReducedMotion || rush >= 1f ? 0f : Mathf.Abs(Mathf.Sin(_fightAge * 17f + i)) * 0.14f;
+            raider.Position = Ground(plane, hop);
+            var away = plane.DirectionTo(centre);
+            var toppled = _held && !ReducedMotion ? after : 0f;
+            raider.Rotation = new Vector3(-1.25f * toppled, Mathf.Atan2(away.X, away.Y), 0f);
+            raider.Scale = Vector3.One * 1.35f * (_held ? 1f - (after * 0.55f) : 1f);
+        }
+    }
+
+    // Dust kicked up where the two lines meet.
+    private void ShowDust(bool on)
+    {
+        var centre = Site;
+        for (var i = 0; i < Puffs; i++)
+        {
+            var age = _fightAge - 0.3f - (i * 0.06f);
+            var puff = _dust[i];
+            puff.Visible = on && !ReducedMotion && age is > 0f and < 0.8f;
+            if (!puff.Visible)
+            {
+                continue;
+            }
+
+            var spread = new Vector2(((i * 67) % 230) - 115, ((i * 41) % 90) - 80);
+            puff.Position = Ground(centre + spread, 0.25f + (age * 0.5f));
+            puff.Scale = Vector3.One * (0.5f + (EaseOut(age / 0.8f) * 0.9f));
+            puff.Transparency = 0f;
+            ((ShaderMaterial)puff.MaterialOverride).SetShaderParameter(DustAlpha, (1f - (age / 0.8f)) * 0.75f);
         }
     }
 

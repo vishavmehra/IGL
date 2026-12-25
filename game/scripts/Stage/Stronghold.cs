@@ -228,7 +228,7 @@ internal sealed partial class Stronghold : Node3D
             var at = centre.Lerp(edge, 0.55f + (r2 * 0.4f));
             var top = height - 0.3f;
             var long_ = 0.5f + (r2 * 1.3f);
-            _stone.Lathe(new Vector3(at.X, top - long_, at.Y), new[] { new Vector2(0, 0), new Vector2(0.06f + (r * 0.1f), long_ * 0.55f), new Vector2(0.14f + (r * 0.16f), long_) },
+            _stone.Lathe(new Vector3(at.X, top - long_, at.Y), new[] { new Vector2(0, 0), new Vector2(0.13f + (r * 0.14f), long_ * 0.6f), new Vector2(0.24f + (r * 0.2f), long_) },
                 5, rock.Darkened(r * 0.2f), r * 6f);
         }
     }
