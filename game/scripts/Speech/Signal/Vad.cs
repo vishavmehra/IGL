@@ -65,7 +65,7 @@ public sealed class Vad
             }
 
             _filled = 0;
-            if (FrameDb(_frame) > _thresholdDb)
+            if (Levels.Db(_frame) > _thresholdDb)
             {
                 if (_run == 0)
                 {
@@ -86,18 +86,5 @@ public sealed class Vad
 
             _frameStart += _frame.Length;
         }
-    }
-
-    // Same formula as Levels.Db (voice-pipeline.md 4).
-    private static double FrameDb(ReadOnlySpan<short> pcm)
-    {
-        double sum = 0;
-        foreach (short s in pcm)
-        {
-            double x = s / 32768.0;
-            sum += x * x;
-        }
-
-        return 10 * Math.Log10(sum / pcm.Length + 1e-10);
     }
 }

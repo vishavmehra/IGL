@@ -147,7 +147,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
                 if (_awaiting.Remove(stuck.Utterance) || wasOpen) _results.Enqueue(Empty(stuck.Utterance));
             }
 
-            if (++_recreations > MaxRecreations) Fail("The speech engine keeps freezing.");
+            if (++_recreations > MaxRecreations) Fail(Strings.Get(Strings.StaffSpeechStalled));
             else StartLane();
             Monitor.PulseAll(_gate); // lets an idle abandoned thread leave
         }
@@ -239,9 +239,9 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
         catch (Exception e)
         {
             var cause = e.GetBaseException();
-            var what = cause is DllNotFoundException ? "a speech library is missing" : "the speech model did not load";
+            var what = Strings.Get(cause is DllNotFoundException ? Strings.StaffSpeechNoLibrary : Strings.StaffSpeechNoLoad);
             lock (_gate)
-                if (Live(lane)) Fail($"Speech could not start: {what} ({cause.Message})");
+                if (Live(lane)) Fail(Strings.Format(Strings.StaffSpeechNotStarted, ("what", what), ("error", cause.Message)));
             return null;
         }
     }
@@ -292,7 +292,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
                     if (!Live(lane)) break;
                     if (++_recreations > MaxRecreations)
                     {
-                        Fail($"The speech engine keeps failing ({e.GetBaseException().Message})");
+                        Fail(Strings.Format(Strings.StaffSpeechFailing, ("error", e.GetBaseException().Message)));
                         break;
                     }
                     _state = WorkerState.Loading;

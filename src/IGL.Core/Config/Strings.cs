@@ -30,6 +30,7 @@ public static partial class Strings
         AddScreen(table);
         AddNames(table);
         AddUi(table);
+        AddSpeech(table);
         foreach (var line in VoiceLines.All)
         {
             table.Add(line.Id, line.Text);

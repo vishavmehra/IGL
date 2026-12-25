@@ -42,6 +42,8 @@ public sealed class FastPath
     // Nothing but the order: with a zone, a count or any other word, more of the sentence may follow.
     private static bool IsBareOrder(string text)
     {
+        // The tokeniser drops [unk], but it stands for a word: "[unk] wait" is a sentence, not an order.
+        if (text.Contains(Grammar.Unknown, StringComparison.Ordinal)) return false;
         var parsed = CallParser.Parse(text, 1f, Defaults);
         if (parsed.Order is not { } order || parsed.Zone is not null) return false;
         var words = Synonyms.Tokenise(text);

@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Threading;
+using IGL.Core.Config;
 using IGL.Game.Speech.Engine;
 
 namespace IGL.Game.Speech.Vosk;
@@ -19,10 +21,15 @@ public sealed class VoskEngine : IRecognizer
     private readonly List<string> _closed = new();
     private float _confidence = 1f;
     private bool _disposed;
+    private static int _resolverSet;
 
-    /// <summary>Slow: loads the model. grammarJson comes from Grammar.Json().</summary>
-    public VoskEngine(string modelPath, string grammarJson)
+    /// <summary>
+    /// Slow: loads the model. grammarJson comes from Grammar.Json(). libraryFolder is where the native
+    /// Vosk library was copied, for a host that does not search there itself.
+    /// </summary>
+    public VoskEngine(string modelPath, string grammarJson, string? libraryFolder = null)
     {
+        FindLibrary(libraryFolder);
         global::Vosk.Vosk.SetLogLevel(-1);
         _model = new global::Vosk.Model(modelPath);
 
@@ -32,7 +39,7 @@ public sealed class VoskEngine : IRecognizer
         {
             _model.Dispose();
             throw new InvalidOperationException(
-                $"Vosk could not load a speech model from '{modelPath}'. Is the model folder there and complete?");
+                Strings.Format(Strings.StaffModelUnreadable, ("path", modelPath)));
         }
 
         _recognizer = new global::Vosk.VoskRecognizer(_model, SampleRate, grammarJson);
@@ -40,10 +47,34 @@ public sealed class VoskEngine : IRecognizer
         {
             _recognizer.Dispose();
             _model.Dispose();
-            throw new InvalidOperationException("Vosk could not create a recogniser for this grammar.");
+            throw new InvalidOperationException(Strings.Get(Strings.StaffNoRecogniser));
         }
 
         _recognizer.SetWords(true);
+    }
+
+    // Godot loads assemblies from memory, so .NET does not look for native libraries beside them.
+    private static void FindLibrary(string? folder)
+    {
+        if (Interlocked.Exchange(ref _resolverSet, 1) != 0) return;
+
+        var file = OperatingSystem.IsWindows() ? "libvosk.dll"
+            : OperatingSystem.IsMacOS() ? "libvosk.dylib" : "libvosk.so";
+        NativeLibrary.SetDllImportResolver(typeof(global::Vosk.Model).Assembly, (name, _, _) =>
+        {
+            if (name != "libvosk") return IntPtr.Zero;
+            foreach (var candidate in new[] { folder, AppContext.BaseDirectory })
+            {
+                // A full path also lets Windows find the libraries this one depends on.
+                if (!string.IsNullOrEmpty(candidate)
+                    && NativeLibrary.TryLoad(System.IO.Path.Combine(candidate, file), out var handle))
+                {
+                    return handle;
+                }
+            }
+
+            return IntPtr.Zero; // the normal search, and its error if that fails too
+        });
     }
 
     public void Reset()
@@ -118,7 +149,7 @@ public sealed class VoskEngine : IRecognizer
     private static bool IsNull(object wrapper)
     {
         var field = wrapper.GetType().GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("The Vosk package changed: no native handle to check.");
+            ?? throw new InvalidOperationException(Strings.Get(Strings.StaffVoskChanged));
         return ((HandleRef)field.GetValue(wrapper)!).Handle == IntPtr.Zero;
     }
 }

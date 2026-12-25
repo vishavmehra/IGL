@@ -1,12 +1,13 @@
 using System;
 using System.Collections.Generic;
 using Godot;
+using IGL.Core.Config;
 using IGL.Game.Speech.Signal;
 
 namespace IGL.Game.Speech;
 
 /// <summary>The microphone as mono samples at the device rate. Its bus is muted: we never play it live.</summary>
-public sealed partial class MicCapture : Node
+public sealed partial class MicCapture : Node, IAudioInput
 {
     private const string BusName = "MicBus";
     private const string DefaultDevice = "Default";
@@ -19,11 +20,6 @@ public sealed partial class MicCapture : Node
 
     // A dead stream (device pulled or switched) is reopened, but not so often that it never settles.
     private const double ReopenSeconds = 3.0;
-
-    private const string NoDeviceText = "No microphone found. Plug in the headset.";
-    private const string NoFramesText = "No audio from the microphone. Check the cable or pick it again.";
-    private const string SilenceText =
-        "Microphone is silent. Check mute, the chosen device and the system microphone permission.";
 
     private AudioEffectCapture? _capture;
     private AudioStreamPlayer? _player;
@@ -44,9 +40,9 @@ public sealed partial class MicCapture : Node
     /// <summary>No microphone, or no frames, or pure digital silence; null when audio arrives.</summary>
     public string? Problem => _fault switch
     {
-        MicFault.NoDevice => NoDeviceText,
-        MicFault.NoFrames => NoFramesText,
-        MicFault.DigitalSilence => SilenceText,
+        MicFault.NoDevice => Strings.Get(Strings.StaffMicNone),
+        MicFault.NoFrames => Strings.Get(Strings.StaffMicNoFrames),
+        MicFault.DigitalSilence => Strings.Get(Strings.StaffMicSilent),
         _ => null,
     };
 

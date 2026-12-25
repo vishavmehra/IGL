@@ -228,6 +228,9 @@ public sealed partial class StaffOverlay : Control, IGameView
             y += 92;
         }
 
+        // Where the board and the session log are, for whoever has to copy them off the booth PC.
+        ScreenKit.Text(this, ProjectSettings.GlobalizePath("user://"), 960, 975, 22, Palette.SkyBlue, 1300);
+
         if (_host!.StorageProblem is { } problem)
         {
             ScreenKit.Over(this, problem, x, 960, ScreenKit.Label, Palette.SignalRed, 1720);

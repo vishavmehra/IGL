@@ -20,41 +20,41 @@ public class FightModelTests
 
     // balance.md 2.4 worked examples.
     [Fact]
-    public void PWin_WorkedExample_EarlyRotate_Is089() =>
-        Assert.Equal(0.89, FightModel.PWin(Input(At(4), orderAt: OnTime, calls: 2), Cfg), 9);
+    public void PWin_WorkedExample_EarlyRotate_Is084() =>
+        Assert.Equal(0.84, FightModel.PWin(Input(At(4), orderAt: OnTime, calls: 2), Cfg), 9);
 
     [Fact]
-    public void PWin_WorkedExample_Silence_Is014() =>
-        Assert.Equal(0.14, FightModel.PWin(Input(At(1, 0)), Cfg), 9);
+    public void PWin_WorkedExample_Silence_Is009() =>
+        Assert.Equal(0.09, FightModel.PWin(Input(At(1, 0)), Cfg), 9);
 
     [Fact]
-    public void PWin_WorkedExample_LateRotate_Is015() =>
-        Assert.Equal(0.15, FightModel.PWin(Input(new[] { 0, 19.5, 20.1, 20.1 }, orderAt: Late, calls: 1), Cfg), 9);
+    public void PWin_WorkedExample_LateRotate_Is010() =>
+        Assert.Equal(0.10, FightModel.PWin(Input(new[] { 0, 19.5, 20.1, 20.1 }, orderAt: Late, calls: 1), Cfg), 9);
 
     [Theory]
-    [InlineData(18.5, 0.65)]     // exactly SetupLeadSeconds early
-    [InlineData(18.501, 0.50)]
+    [InlineData(18.5, 0.60)]     // exactly SetupLeadSeconds early
+    [InlineData(18.501, 0.45)]
     public void PWin_SetupBonus_NeedsEveryPresentArrivalEarly(double last, double expected) =>
         Assert.Equal(expected, FightModel.PWin(Input(new[] { 0, 0, last }, orderAt: OnTime), Cfg), 9);
 
     [Fact]
     public void PWin_SetupBonus_IgnoresDefendersStillRunning() =>
-        Assert.Equal(0.47, FightModel.PWin(Input(new[] { 0, 0, 25.0 }, orderAt: OnTime), Cfg), 9);
+        Assert.Equal(0.42, FightModel.PWin(Input(new[] { 0, 0, 25.0 }, orderAt: OnTime), Cfg), 9);
 
     [Fact]
     public void PWin_NoCorrectOrder_GetsNoSetupBonus() =>
-        Assert.Equal(0.50, FightModel.PWin(Input(At(3, 0)), Cfg), 9);
+        Assert.Equal(0.45, FightModel.PWin(Input(At(3, 0)), Cfg), 9);
 
     [Theory]
-    [InlineData(15.0, 0.65)]     // exactly RotationSeconds before the hit
-    [InlineData(15.001, 0.45)]
+    [InlineData(15.0, 0.60)]     // exactly RotationSeconds before the hit
+    [InlineData(15.001, 0.40)]
     public void PWin_LatePenalty_StartsInsideRotationTime(double orderAt, double expected) =>
         Assert.Equal(expected, FightModel.PWin(Input(At(3, 0), orderAt: orderAt), Cfg), 9);
 
     [Theory]
-    [InlineData(1, 0.53)]
-    [InlineData(3, 0.59)]
-    [InlineData(10, 0.59)]
+    [InlineData(1, 0.48)]
+    [InlineData(3, 0.54)]
+    [InlineData(10, 0.54)]
     public void PWin_InfoBonus_IsCapped(int calls, double expected) =>
         Assert.Equal(expected, FightModel.PWin(Input(At(3, 0), calls: calls), Cfg), 9);
 
@@ -108,14 +108,14 @@ public class FightModelTests
     }
 
     [Theory]
-    [InlineData(0.49, true)]
-    [InlineData(0.50, false)]
+    [InlineData(0.44, true)]
+    [InlineData(0.45, false)]
     public void Resolve_WinsWhenRollIsBelowPWin(double roll, bool won)
     {
         FightOutcome outcome = FightModel.Resolve(Input(new[] { 0, 20.0, 20.001 }, attackers: 2), new FixedRng(roll), Cfg);
 
         Assert.Equal((won, 2, false), (outcome.DefendersWon, outcome.Present, outcome.MercyUsed));
-        Assert.Equal(0.50, outcome.PWin, 9);
+        Assert.Equal(0.45, outcome.PWin, 9);
     }
 
     [Fact]
@@ -157,6 +157,17 @@ public class FightModelTests
             Assert.True(retake >= silent);
             if (rotate < Cfg.PWinMax) Assert.True(retake < rotate || rotate == Cfg.PWinMin);
         }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void PWin_LateRetake_StillBeatsSilence(int attackers)
+    {
+        // A retake ignores when it was called, so the latest possible call is worth this too.
+        double retake = FightModel.PWin(Input(Array.Empty<double>(), attackers) with { Retakers = 4 }, Cfg);
+
+        Assert.True(retake > FightModel.PWin(Input(At(1, 0), attackers), Cfg));
     }
 
     [Fact]

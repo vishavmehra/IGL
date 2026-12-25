@@ -75,7 +75,7 @@ public sealed class Balance
     public int PtsOrderWrong { get; init; } = -100;
     public int PtsReadFake { get; init; } = 120;
     public double ReadFakeGrace { get; init; } = 1.0;             // technical-doc 5.3
-    public int PtsRoundWin { get; init; } = 300;
+    public int PtsRoundWin { get; init; } = 200;
     public int StreakStep { get; init; } = 25;
     public int StreakCap { get; init; } = 100;
 
@@ -83,12 +83,12 @@ public sealed class Balance
     public double RotationSeconds { get; init; } = 5.0;
     public double PushMidSeconds { get; init; } = 2.5;
     public double OrderReactSeconds { get; init; } = 0.15;
-    public double FightBase { get; init; } = 0.50;
+    public double FightBase { get; init; } = 0.45;
     public double FightPerBodyDiff { get; init; } = 0.18;
     public double FightSetupBonus { get; init; } = 0.15;
     public double SetupLeadSeconds { get; init; } = 1.5;
     public double FightLatePenalty { get; init; } = 0.20;         // subtracted from pWin
-    public double FightRetakePenalty { get; init; } = 0.35;       // FALL_BACK: subtracted from pWin
+    public double FightRetakePenalty { get; init; } = 0.50;       // FALL_BACK: subtracted from pWin
     public double FightInfoPerCall { get; init; } = 0.03;
     public double FightInfoCap { get; init; } = 0.09;
     public double PWinMin { get; init; } = 0.05;

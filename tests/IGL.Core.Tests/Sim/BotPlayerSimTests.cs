@@ -16,7 +16,7 @@ public sealed class BotRuns
     private readonly Dictionary<string, Lazy<BotRun>> _runs = new[]
     {
         BotProfile.Silent, BotProfile.Novice, BotProfile.Average, BotProfile.Gamer, BotProfile.Expert,
-        BotProfile.Spammer,
+        BotProfile.Spammer, BotProfile.Retreater,
     }.ToDictionary(b => b.Name, b => new Lazy<BotRun>(() => BotSim.Run(b, Sessions)));
 
     internal BotRun this[string name] => _runs[name].Value;
@@ -24,10 +24,7 @@ public sealed class BotRuns
     internal IEnumerable<BotRun> All => _runs.Values.Select(r => r.Value);
 }
 
-/// <summary>
-/// docs/balance.md section 4. The silent-bot and median-score rows are not asserted: the current Balance
-/// values miss them and changing the values is the owner's decision. Report_ prints their measurements.
-/// </summary>
+/// <summary>docs/balance.md section 4, one test per row.</summary>
 public sealed class BotPlayerSimTests : IClassFixture<BotRuns>
 {
     private readonly BotRuns _runs;
@@ -55,6 +52,27 @@ public sealed class BotPlayerSimTests : IClassFixture<BotRuns>
         double rate = _runs["Novice"].RoundWinRate(0);
         _output.WriteLine($"novice R1 win rate {rate:P2}");
         Assert.InRange(rate, 0.85, 1);
+    }
+
+    [Theory]
+    [InlineData("Silent")]
+    [InlineData("Retreater")]       // "fall back" every round, knowing nothing, must be no better than silence
+    public void NoInformation_RarelyWinsARound(string bot)
+    {
+        double rate = _runs[bot].AnyRoundWinRate;
+        _output.WriteLine($"{bot} round win rate {rate:P2}");
+        Assert.InRange(rate, 0, 0.25);
+    }
+
+    [Theory]
+    [InlineData("Novice", 700, 1200)]
+    [InlineData("Average", 1500, 2200)]
+    [InlineData("Expert", 3300, 3900)]
+    public void MedianScore_IsInTheTargetBand(string bot, int min, int max)
+    {
+        double median = _runs[bot].Score(0.5);
+        _output.WriteLine($"{bot} median {median}");
+        Assert.InRange(median, min, max);
     }
 
     [Fact]

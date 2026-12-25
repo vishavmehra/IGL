@@ -76,28 +76,36 @@ public sealed partial class AttractView : ScreenView
 
         // The second focus and the only action: the button and its words, two big lines.
         string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
+        // Until the recogniser is loaded there is nothing to hold, so the action says so.
         float left = x;
-        if (keyboard)
+        if (!keyboard && host.VoiceLoading)
         {
-            left += Glyphs.Cap(this, "Space", left, 750, 56) + 44;
+            ScreenKit.Over(this, Strings.Get(Strings.UiAttractLoading), x, 750, 112, Palette.SkyBlue, 1100, ScreenKit.Heavy);
         }
         else
         {
-            Icons.TalkButton(this, new Vector2(left + 80, 750), 74, Shown);
-            left += 220;
-        }
+            if (keyboard)
+            {
+                left += Glyphs.Cap(this, "Space", left, 750, 56) + 44;
+            }
+            else
+            {
+                Icons.TalkButton(this, new Vector2(left + 80, 750), 74, Shown);
+                left += 220;
+            }
 
-        int cut = prompt.IndexOf(" AND ", StringComparison.Ordinal);
-        string first = cut > 0 ? prompt[..cut] : prompt;
-        int size = ScreenKit.FitSize(ScreenKit.Heavy, first, 144, 1180 - left);
-        if (cut > 0)
-        {
-            ScreenKit.Over(this, first, left, 690, size, Palette.CloudWhite, font: ScreenKit.Heavy);
-            ScreenKit.Over(this, prompt[(cut + 1)..], left, 690 + size, size, Palette.Gold, font: ScreenKit.Heavy);
-        }
-        else
-        {
-            ScreenKit.Over(this, first, left, 750, size, Palette.Gold, font: ScreenKit.Heavy);
+            int cut = prompt.IndexOf(" AND ", StringComparison.Ordinal);
+            string first = cut > 0 ? prompt[..cut] : prompt;
+            int size = ScreenKit.FitSize(ScreenKit.Heavy, first, 144, 1180 - left);
+            if (cut > 0)
+            {
+                ScreenKit.Over(this, first, left, 690, size, Palette.CloudWhite, font: ScreenKit.Heavy);
+                ScreenKit.Over(this, prompt[(cut + 1)..], left, 690 + size, size, Palette.Gold, font: ScreenKit.Heavy);
+            }
+            else
+            {
+                ScreenKit.Over(this, first, left, 750, size, Palette.Gold, font: ScreenKit.Heavy);
+            }
         }
 
         // A commander shout takes over the line under the action.

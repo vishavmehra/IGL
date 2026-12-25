@@ -127,6 +127,24 @@ class FilesTests(Folder):
         for expected in ("VL_C: in VoiceLines.cs", "missing file b.wav", "extra file old.wav", "at most 1.6 s"):
             self.assertIn(expected, report)
 
+    def test_check_reports_quiet_and_abrupt_files(self):
+        for name, level in (("a.wav", 0.01), ("b.wav", 0.18)):  # b is on level but not faded
+            tone(self.voice / name, level=level, silence=0, seconds=0.50025, rate=gen.SAMPLE_RATE, channels=1)
+        with wave.open(str(self.voice / "b.wav"), "rb") as w:
+            frames = w.readframes(w.getnframes())
+        with wave.open(str(self.voice / "b.wav"), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(gen.SAMPLE_RATE)
+            w.writeframes(frames[20:])  # drop the first 10 samples: the file now starts mid-wave
+        manifest = json.loads(self.manifest.read_text(encoding="utf-8"))
+        for line in manifest["lines"]:
+            line["durationSec"] = gen.check_wav(self.voice / line["file"])
+        gen.write_manifest(manifest, self.manifest)
+        report = "\n".join(gen.check())
+        self.assertIn("VL_A: level is", report)
+        self.assertIn("VC_B: starts or ends abruptly", report)
+
     def test_dry_run_writes_nothing(self):
         before = self.manifest.read_bytes()
         self.assertEqual(self.run_main("--dry-run"), 0)
