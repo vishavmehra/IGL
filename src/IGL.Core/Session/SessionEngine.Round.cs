@@ -123,7 +123,7 @@ public sealed partial class SessionEngine
             Retake(site, events);
         }
 
-        events.All.Add(new FightResolved(s.Now, site, outcome.DefendersWon, outcome.PWin));
+        events.All.Add(new FightResolved(s.Now, site, outcome.DefendersWon, outcome.PWin, input.Attackers));
 
         double spare = hitAt - _cfg.RotationSeconds - s.RoundOrderAt;
         bool clutch = order.CorrectSite && spare >= 0 && spare < _cfg.ClutchMarginSeconds;

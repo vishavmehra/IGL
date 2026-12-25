@@ -27,9 +27,9 @@ public static class DemoTimeline
     private sealed record Cue(double At, string? Line = null, ZoneId? Reveal = null, int Count = 0,
                               ZoneId? Call = null, OrderId? Order = null);
 
-    private static readonly (ZoneId Site, Cue[] Cues)[] Rounds =
+    private static readonly (ZoneId Site, int Attackers, Cue[] Cues)[] Rounds =
     {
-        (ZoneId.A_SITE, new Cue[]
+        (ZoneId.A_SITE, 2, new Cue[]
         {
             new(0.8, Reveal: ZoneId.A_LONG, Count: 2),
             new(1.6, "VC_TWO_A_LONG", Call: ZoneId.A_LONG),
@@ -37,7 +37,7 @@ public static class DemoTimeline
             new(4.6, Reveal: ZoneId.MID, Count: 1),
             new(5.4, "VC_ONE_MID", Call: ZoneId.MID),
         }),
-        (ZoneId.B_SITE, new Cue[]
+        (ZoneId.B_SITE, 3, new Cue[]
         {
             new(0.8, Reveal: ZoneId.VENT, Count: 3),
             new(1.6, "VC_THREE_VENT", Call: ZoneId.VENT),
@@ -52,7 +52,7 @@ public static class DemoTimeline
 
     public static MatchRecorder Build(int index, ArenaGraph arena, Balance cfg)
     {
-        var (site, cues) = Rounds[index];
+        var (site, attackers, cues) = Rounds[index];
         var recording = new MatchRecorder();
         var squad = SquadMovement.Default(arena);
         var reveals = new List<RevealInstance>();
@@ -83,7 +83,7 @@ public static class DemoTimeline
             if (!fought && now >= FightAt)
             {
                 fought = true;
-                events.Add(new FightResolved(now, site, true, 1));
+                events.Add(new FightResolved(now, site, true, 1, attackers));
                 events.Add(new RoundEnded(now, 0, true, 0));
             }
 

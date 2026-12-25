@@ -75,7 +75,7 @@ public sealed partial class ImpactFx : Control, IGameView
                 Acknowledge();
                 break;
             case FightResolved fight:
-                StartFight(fight.Site, fight.DefendersWon);
+                StartFight(fight.Site, fight.DefendersWon, fight.Attackers);
                 break;
             case RoundEnded ended:
                 Celebrate(ended.Won);

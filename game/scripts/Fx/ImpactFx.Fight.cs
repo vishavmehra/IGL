@@ -1,5 +1,8 @@
+using System;
+using System.Linq;
 using Godot;
 using IGL.Core.Arena;
+using IGL.Core.Config;
 using IGL.Game.Stage;
 using IGL.Game.Views;
 
@@ -16,11 +19,14 @@ public sealed partial class ImpactFx
     private const float SiteReach = 200f; // a bot this close to the site centre is in the fight
     private const float MarkAside = 250f; // plane units beside the site, clear of pieces and name
 
-    private const int Raiders = 3;
     private const int Puffs = 10;
 
-    // Staging only, not a count: the reveals and Core's result already said what happened.
-    private readonly Node3D[] _raiders = new Node3D[Raiders];
+    private const float RaiderGap = 122f; // plane units between raiders in one row
+
+    // As many as the rules can ever count; the fight shows the number Core decided it with.
+    private static readonly int MaxRaiders = new Balance().PathRevealsPerRound.Max() * new Balance().MaxSilhouettesPerReveal;
+    private readonly Node3D[] _raiders = new Node3D[MaxRaiders];
+    private int _attackers;
     private readonly MeshInstance3D[] _dust = new MeshInstance3D[Puffs];
     private readonly MeshInstance3D[] _tracers = new MeshInstance3D[Tracers];
     private readonly MeshInstance3D[] _shards = new MeshInstance3D[Shards];
@@ -38,7 +44,7 @@ public sealed partial class ImpactFx
     {
         var bolt = new BoxMesh { Size = new Vector3(1f, 0.1f, 0.1f) };
         var stone = GD.Load<Shader>("res://art/shaders/stone.gdshader");
-        for (var i = 0; i < Raiders; i++)
+        for (var i = 0; i < MaxRaiders; i++)
         {
             _raiders[i] = Pieces.Enemy(stone);
             _stage.Ground.AddChild(_raiders[i]);
@@ -109,8 +115,9 @@ public sealed partial class ImpactFx
         },
     };
 
-    private void StartFight(ZoneId site, bool defendersWon)
+    private void StartFight(ZoneId site, bool defendersWon, int attackers)
     {
+        _attackers = Math.Min(attackers, MaxRaiders);
         _walls[(int)_site].Visible = false;
         _site = site;
         _held = defendersWon;
@@ -189,24 +196,42 @@ public sealed partial class ImpactFx
         return ArenaLayout.ToGodot(_arena.Center(approaches[index % approaches.Count]));
     }
 
+    // Up to three stand in one row above the squad; more make a second row behind, set off
+    // sideways so no head hides another.
+    private static Vector2 RaiderSlot(int index, int count)
+    {
+        var front = count <= 3 ? count : (count + 1) / 2;
+        var back = count - front;
+        var rear = index >= front;
+        var inRow = rear ? index - front : index;
+        var x = (inRow - (((rear ? back : front) - 1) / 2f)) * RaiderGap;
+        if (front == back)
+        {
+            x += rear ? RaiderGap / 4f : -RaiderGap / 4f;
+        }
+
+        return new Vector2(x, rear ? -290f : -188f);
+    }
+
     // Raiders pour in from the approaches; held, they are thrown back; lost, they take the middle.
     private void ShowRaiders(bool on)
     {
         var centre = Site;
-        for (var i = 0; i < Raiders; i++)
+        for (var i = 0; i < MaxRaiders; i++)
         {
             var raider = _raiders[i];
-            raider.Visible = on;
-            if (!on)
+            raider.Visible = on && i < _attackers;
+            if (!raider.Visible)
             {
                 continue;
             }
 
-            var from = centre.Lerp(Approach(i), 0.8f) + new Vector2((i - 1) * 46f, 0);
-            var line = centre + new Vector2((i - 1) * 150f, -192f - (i % 2 * 16f));
-            var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.07f)) / 0.5f);
+            var slot = RaiderSlot(i, _attackers);
+            var from = centre.Lerp(Approach(i), 0.8f) + new Vector2(slot.X * 0.3f, 0);
+            var line = centre + slot;
+            var rush = ReducedMotion ? 1f : EaseOut((_fightAge - (i * 0.03f)) / 0.5f);
             var after = ReducedMotion ? (_fightAge > WashAt ? 1f : 0f) : EaseOut((_fightAge - WashAt - 0.1f) / 0.55f);
-            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2((i - 1) * 126f, -150f);
+            var end = _held ? line.Lerp(from, 0.3f) : centre + new Vector2(slot.X * 0.84f, slot.Y + 42f);
             var plane = from.Lerp(line, rush).Lerp(end, after);
             var hop = ReducedMotion || rush >= 1f ? 0f : Mathf.Abs(Mathf.Sin(_fightAge * 17f + i)) * 0.14f;
             raider.Position = Ground(plane, hop);

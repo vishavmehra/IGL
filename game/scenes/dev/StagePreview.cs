@@ -19,7 +19,7 @@ namespace IGL.Game.Dev;
 
 /// <summary>
 /// Plays the Sky Table through scripted moments, saves a picture of each and prints the GPU time.
-/// Run with "--fixed-fps 60 -- &lt;folder&gt; &lt;prefix&gt; [--lowq] [--keys] [--nohud] [--reduced]".
+/// Run with "--fixed-fps 60 -- &lt;folder&gt; &lt;prefix&gt; [--lowq] [--keys] [--nohud] [--reduced] [--attackers=N]".
 /// </summary>
 public partial class StagePreview : Node, IGameHost
 {
@@ -41,6 +41,7 @@ public partial class StagePreview : Node, IGameHost
     private string _folder = "";
     private string _prefix = "stage";
     private bool _keys;
+    private int _attackers = 3;
     private double? _hitIn = 6;
     private int _scene;
     private int _frame;
@@ -68,6 +69,14 @@ public partial class StagePreview : Node, IGameHost
         _folder = args.Length > 0 ? args[0] : "";
         _prefix = args.Length > 1 ? args[1] : _prefix;
         _keys = Array.IndexOf(args, "--keys") >= 0;
+        foreach (var arg in args)
+        {
+            if (arg.StartsWith("--attackers=", StringComparison.Ordinal))
+            {
+                _attackers = int.Parse(arg["--attackers=".Length..], System.Globalization.CultureInfo.InvariantCulture);
+            }
+        }
+
         var nodes = new List<Node> { new ArenaView(), new EnemyView(), new SquadView(), new ImpactFx { ReducedMotion = Array.IndexOf(args, "--reduced") >= 0 } };
         if (Array.IndexOf(args, "--nohud") < 0)
         {
@@ -252,7 +261,7 @@ public partial class StagePreview : Node, IGameHost
                 _phase = Phase.RoundResolve;
                 _hitIn = null;
                 var won = scene != 5;
-                Emit(new FightResolved(0, ZoneId.B_SITE, won, 0.6));
+                Emit(new FightResolved(0, ZoneId.B_SITE, won, 0.6, _attackers));
                 if (scene != 3)
                 {
                     Emit(new RoundEnded(0, 1, won, won ? 650 : 0));
