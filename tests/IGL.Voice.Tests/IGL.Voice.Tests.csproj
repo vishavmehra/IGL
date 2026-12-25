@@ -13,6 +13,7 @@
     <!-- The Godot-free speech code, compiled in: tests must not need the engine. -->
     <Compile Include="../../game/scripts/Speech/Signal/**/*.cs" LinkBase="Signal" />
     <Compile Include="../../game/scripts/Speech/Engine/**/*.cs" LinkBase="Engine" />
+    <Compile Include="../../game/scripts/Audio/LineQueue.cs" LinkBase="Audio" />
     <ProjectReference Include="..\..\src\IGL.Core\IGL.Core.csproj" />
     <Using Include="Xunit" />
   </ItemGroup>
