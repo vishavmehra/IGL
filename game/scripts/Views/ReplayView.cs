@@ -4,6 +4,7 @@ using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Rules;
 using IGL.Core.Session;
+using IGL.Core.Squad;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
@@ -18,9 +19,9 @@ public sealed partial class ReplayView : ScreenView
     private const double SpeakAt = 0.8;
     private const double AnswerAt = 1.9;
 
-    // Schematic placement: the 1920x1080 arena scaled into the area under the title.
-    private const float MapScale = 0.85f;
-    private static readonly Vector2 MapOrigin = new(72, 125);
+    // Schematic placement: the 1920x1080 arena scaled into the lower right.
+    private const float MapScale = 0.4f;
+    private static readonly Vector2 MapOrigin = new(1140, 590);
 
     private AudioStreamPlayer? _player;
     private bool _spoken;
@@ -68,66 +69,96 @@ public sealed partial class ReplayView : ScreenView
     {
         ScreenKit.Backdrop(this);
         CallRecord? best = view.Result?.BestCall;
-        if (best is not null)
-        {
-            ScreenKit.Text(this, Strings.Get(Strings.UiReplayTitle), 960, 110, 96, Palette.Gold, font: ScreenKit.Heavy);
-        }
-
         PaintMap(host, best?.Said);
+        const float x = ScreenKit.Margin;
+        double t = Shown % LoopSeconds;
 
         if (best is null)
         {
             // Nothing to replay: encourage, without praise for a call never made.
-            Caption(Strings.Get(Strings.UiReplayNoCall), Palette.SkyBlue);
+            ScreenKit.Over(this, Strings.Get(Strings.UiReplayNoCall), x, 420, 140, Palette.CloudWhite, 1600, ScreenKit.Heavy);
         }
-        else if (Shown % LoopSeconds >= AnswerAt)
+        else
         {
-            string line = best.Verdict == CallVerdict.Adjacent ? "VL_CALL_CLOSE_ECHO" : "VL_CALL_OK_NOVA";
-            Caption(Strings.Get(line), Palette.SkyBlue);
-        }
-        else if (Shown % LoopSeconds >= SpeakAt)
-        {
-            Caption("\u201C" + CallText.Phrase(best) + "\u201D", Palette.CloudWhite);
+            ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), x + 8, 150, 64, Palette.Gold, font: ScreenKit.Heavy);
+            float said = Motion.At(t, SpeakAt, 0.3);
+            PaintVoice(new Rect2(x, 520, 1060, 190), t);
+
+            // The words are the hero: they stay once spoken, and each loop strikes them again.
+            float alpha = Shown < SpeakAt ? 0 : 0.35f + (0.65f * (t >= SpeakAt ? Motion.Out(said) : 1));
+            string words = "\u201C" + CallText.Phrase(best) + "\u201D";
+            ScreenKit.Over(this, words, x - 6, 360 + Motion.Rise(said, 30), 300, ScreenKit.Fade(Palette.CloudWhite, alpha), 1500, ScreenKit.Heavy);
+            if (Shown >= AnswerAt && t >= AnswerAt)
+            {
+                PaintReply(best, Motion.At(t, AnswerAt, 0.3));
+            }
         }
 
         double total = host.Config.ReplayMaxSeconds;
-        ScreenKit.TimeBar(this, new Rect2(410, 1010, 1100, 12), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
+        ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
     }
 
-    private void Caption(string text, Color border)
+    // A drawn voice print, not the recording's samples: it moves while the call is playing.
+    private void PaintVoice(Rect2 area, double t)
     {
-        ScreenKit.Panel(this, new Rect2(360, 850, 1200, 130), Palette.Navy, border, 5, 36);
-        ScreenKit.Text(this, text, 960, 915, 72, Palette.CloudWhite, 1080, ScreenKit.Heavy);
+        const int bars = 88;
+        float step = area.Size.X / bars;
+        float played = Mathf.Clamp((float)((t - SpeakAt) / (AnswerAt - SpeakAt)), 0, 1);
+        for (int i = 0; i < bars; i++)
+        {
+            float u = (float)i / bars;
+            float shape = Mathf.Abs(Mathf.Sin(u * 23) * Mathf.Sin((u * 7) + 1)) * Mathf.Sin(u * Mathf.Pi);
+            float h = 8 + (shape * area.Size.Y);
+            var colour = u < played ? Palette.Gold : ScreenKit.Fade(Palette.CloudWhite, 0.22f);
+            DrawRect(new Rect2(area.Position.X + (i * step), area.GetCenter().Y - (h / 2), step - 5, h), colour);
+        }
     }
 
+    private void PaintReply(CallRecord best, float t)
+    {
+        bool close = best.Verdict == CallVerdict.Adjacent;
+        BotId bot = close ? BotId.Echo : BotId.Nova;
+        string line = Strings.Get(close ? "VL_CALL_CLOSE_ECHO" : "VL_CALL_OK_NOVA");
+        float alpha = Motion.Out(t);
+        float y = 860 + Motion.Rise(t, 24);
+        float width = ScreenKit.Measure(ScreenKit.Heavy, line, 72);
+        ScreenKit.Surface(this, new Rect2(ScreenKit.Margin, y - 72, Mathf.Min(width + 230, 1060), 144), 0.92f * alpha, 72);
+        Glyphs.Emblem(this, bot, new Vector2(ScreenKit.Margin + 80, y), 52);
+        ScreenKit.Text(this, line, ScreenKit.Margin + 164, y, 72, ScreenKit.Fade(Palette.CloudWhite, alpha), 850, ScreenKit.Heavy, HorizontalAlignment.Left);
+    }
+
+    // The table seen small on the right: where the call pointed, and what answered.
     private void PaintMap(IGameHost host, ZoneId? focus)
     {
         double t = Shown % LoopSeconds;
         Func<ZoneId, ArenaPoint> centres = ZoneCentres ?? host.Arena.Center;
+        ScreenKit.Glow(this, new Vector2(1550, 780), new Vector2(860, 560), ScreenKit.Fade(Palette.Navy, 0.85f));
         foreach (ZoneId zone in Enum.GetValues<ZoneId>())
         {
             ArenaPoint c = centres(zone);
-            Vector2 at = MapOrigin + new Vector2((float)c.X, (float)c.Y) * MapScale;
+            var at = MapOrigin + (new Vector2((float)c.X, (float)c.Y) * MapScale);
             bool lit = zone == focus;
-            var rect = new Rect2(at - new Vector2(100, 52), new Vector2(200, 104));
-            ScreenKit.Panel(this, rect, ScreenKit.Fade(lit ? Palette.SignalRed : Palette.ZoneOutline, lit ? 0.22f : 0.6f),
-                lit ? Palette.CloudWhite : Palette.ZoneOutline, lit ? 5 : 3, 16);
-            ScreenKit.Text(this, Strings.Get("ZONE_" + zone), at.X, lit ? at.Y + 26 : at.Y, lit ? 40 : 34, Palette.CloudWhite, 180);
+            DrawSetTransform(at, 0, new Vector2(1, 0.55f));
+            DrawCircle(new Vector2(0, 12), lit ? 62 : 38, new Color("262b48"));
+            DrawCircle(Vector2.Zero, lit ? 62 : 38, lit ? new Color("a79f94") : new Color("575c78"));
+            DrawSetTransform(Vector2.Zero, 0, Vector2.One);
             if (!lit)
             {
                 continue;
             }
 
             float ring = (float)(t % 1.0);
-            DrawArc(at, 40 + ring * 100, 0, Mathf.Tau, 64, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 6, true);
+            DrawArc(at, 56 + (ring * 60), 0, Mathf.Tau, 48, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 5, true);
             if (t >= AnswerAt)
             {
-                Icons.Check(this, at - new Vector2(0, 18), 30, Palette.Mint);
+                Icons.Check(this, at - new Vector2(0, 44), 30, Palette.Mint);
             }
             else
             {
-                Icons.Enemy(this, at - new Vector2(0, 18), 24);
+                Icons.Enemy(this, at - new Vector2(0, 44), 26);
             }
+
+            ScreenKit.Over(this, Strings.Get("ZONE_" + zone), at.X, at.Y + 76, 56, Palette.CloudWhite, 320, ScreenKit.Heavy, HorizontalAlignment.Center);
         }
     }
 }

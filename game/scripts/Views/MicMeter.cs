@@ -23,10 +23,8 @@ public sealed partial class MicMeter : Control, IGameView
     // Clipping is momentary; hold the words long enough to be read.
     private const double ClipHoldSeconds = 1.5;
 
-    private const int Segments = 14;
-    private const float Left = 1056;
-    private const float CentreY = 882; // the HUD talk pill
-    private const float Step = 16;
+    private const int Segments = 14; // redraw granularity
+    private const float WordsY = 1064; // under the HUD voice strip
 
     private IMicMonitor? _mic;
     private IGameHost? _host;
@@ -86,6 +84,8 @@ public sealed partial class MicMeter : Control, IGameView
             _clipLeft = _mic.Clipping ? ClipHoldSeconds : Math.Max(0, _clipLeft - delta);
 
             // Everything that can change the picture, so an unchanged meter is not redrawn.
+            // The voice strip draws the wave; speech sits in the top half of the meter scale.
+            HudView.MicLevel = Mathf.Clamp((Fraction(_shownDb) - 0.3f) / 0.6f, 0, 1);
             state = (int)(Fraction(_shownDb) * Segments)
                 | ((int)(Fraction(ThresholdDb(_mic, _host?.Config)) * Segments) << 8)
                 | (Held ? 1 << 16 : 0)
@@ -143,50 +143,25 @@ public sealed partial class MicMeter : Control, IGameView
     // Digital silence is -infinity and an unfinished reading may be NaN.
     private static double Clamp(double db) => double.IsNaN(db) ? BottomDb : Math.Clamp(db, BottomDb, 0);
 
+    // The strip itself is the meter; this only adds the words about the level.
     private void PaintMeter(IMicMonitor mic, Balance config)
     {
-        bool held = Held;
-        bool clipping = _clipLeft > 0;
-        float height = held ? 40 : 22;
-        var on = clipping ? Palette.SignalRed : held ? Palette.SkyBlue : ScreenKit.Fade(Palette.SkyBlue, 0.55f);
-        var box = new Rect2(Left - 8, CentreY - (height / 2) - 6, (Segments * Step) + 12, height + 12);
-        DrawRect(box, MapDraw.Panel);
-        DrawRect(box, clipping ? Palette.SignalRed : held ? Palette.SkyBlue : MapDraw.Dim, false, held || clipping ? 4 : 2);
-
-        int lit = (int)(Fraction(_shownDb) * Segments);
-        for (int i = 0; i < Segments; i++)
+        if (_clipLeft > 0)
         {
-            var segment = new Rect2(Left + (i * Step), CentreY - (height / 2), 12, height);
-            if (i < lit)
-            {
-                DrawRect(segment, on);
-            }
-            else
-            {
-                // A stub, so lit and unlit differ by height as well as colour.
-                DrawRect(new Rect2(segment.Position.X, CentreY - 2, 12, 4), Palette.ZoneOutline);
-            }
+            float width = ScreenKit.Measure(ScreenKit.Bold, ClipText, ScreenKit.Small);
+            WarningSign(new Vector2(960 - (width / 2) - 16, WordsY), Palette.SignalRed);
+            ScreenKit.Over(this, ClipText, 976, WordsY, ScreenKit.Small, Palette.CloudWhite, 600, align: HorizontalAlignment.Center);
         }
-
-        float mark = Left + (Fraction(ThresholdDb(mic, config)) * Segments * Step) - 2;
-        DrawLine(new Vector2(mark, box.Position.Y - 6), new Vector2(mark, box.End.Y + 6), Palette.CloudWhite, 3);
-
-        float words = box.End.X + 20;
-        if (clipping)
+        else if (Held && _shownDb > ThresholdDb(mic, config))
         {
-            WarningSign(new Vector2(words + 16, CentreY), Palette.SignalRed);
-            MapDraw.Text(this, new Vector2(words + 44, CentreY + 11), ClipText, 30, Palette.CloudWhite);
-        }
-        else if (held && _shownDb > ThresholdDb(mic, config))
-        {
-            MapDraw.Text(this, new Vector2(words, CentreY + 11), HearingText, 30, Palette.SkyBlue);
+            ScreenKit.Over(this, HearingText, 960, WordsY, ScreenKit.Small, Palette.Gold, align: HorizontalAlignment.Center);
         }
     }
 
     private void WarningSign(Vector2 centre, Color colour)
     {
-        DrawColoredPolygon(new[] { centre + new Vector2(0, -17), centre + new Vector2(19, 15), centre + new Vector2(-19, 15) }, colour);
-        DrawRect(new Rect2(centre.X - 2.5f, centre.Y - 7, 5, 12), Palette.Navy);
-        DrawRect(new Rect2(centre.X - 2.5f, centre.Y + 8, 5, 5), Palette.Navy);
+        DrawColoredPolygon(new[] { centre + new Vector2(0, -14), centre + new Vector2(16, 12), centre + new Vector2(-16, 12) }, colour);
+        DrawRect(new Rect2(centre.X - 2, centre.Y - 6, 4, 10), Palette.Navy);
+        DrawRect(new Rect2(centre.X - 2, centre.Y + 6, 4, 4), Palette.Navy);
     }
 }

@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
@@ -36,7 +38,7 @@ public sealed partial class AttractView : ScreenView
         ScreenKit.Backdrop(this);
         if (view.Phase == Phase.Reset)
         {
-            return;   // a plain board for its second, instead of an empty map that looks broken
+            return;   // the empty sky for its second
         }
 
         if (view.Phase == Phase.Calibrate)
@@ -51,48 +53,87 @@ public sealed partial class AttractView : ScreenView
 
     private void PaintAttract(IGameHost host, bool keyboard)
     {
-        var top = LeaderboardModel.Top(host.Board, false, host.Config);
-        ScreenKit.Text(this, Strings.Get(Strings.UiAttractTag), 960, 220, 190, Palette.CloudWhite, font: ScreenKit.Heavy);
-        DrawRect(new Rect2(760, 340, 400, 8), Palette.Gold);
+        const float x = ScreenKit.Margin;
+        ScreenKit.Over(this, "IGL", x - 10, 340, 600, Palette.CloudWhite, font: ScreenKit.Heavy);
+        DrawRect(new Rect2(x + 4, 568, 120, 10), Palette.Gold);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 4, 650, 104, Palette.Gold, font: ScreenKit.Heavy);
 
-        Icons.TalkButton(this, new Vector2(960, 550), 105, Shown);
-
-        ScreenKit.Text(this, Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt), 960, 780, 82, Palette.Gold, font: ScreenKit.Heavy);
-
-        // A commander shout briefly takes over the line that otherwise shows the score to beat.
-        bool showCaption = _caption is not null && Shown < _captionUntil;
-        if (showCaption)
+        // The one action: the button and its words, alone at the bottom left.
+        string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
+        float left = x;
+        if (keyboard)
         {
-            ScreenKit.Text(this, "\u201C" + _caption + "\u201D", 960, 910, 60, Palette.SkyBlue);
+            left += Glyphs.Cap(this, "Space", left, 866, 52) + 40;
         }
-        else if (top.Count > 0)
+        else
         {
-            string best = Strings.Format(Strings.UiAttractBest,
-                ("score", System.Math.Max(0, top[0].Score).ToString("N0", System.Globalization.CultureInfo.InvariantCulture)),
-                ("initials", top[0].Initials));
-            ScreenKit.Panel(this, new Rect2(460, 865, 1000, 90), ScreenKit.Fade(Palette.ZoneOutline, 0.7f), Palette.Gold);
-            ScreenKit.Text(this, best, 960, 910, 48, Palette.CloudWhite, 940);
+            Icons.TalkButton(this, new Vector2(left + 62, 866), 56, Shown);
+            left += 176;
         }
 
-        ScreenKit.Text(this, Strings.Get(Strings.UiAttractCredit), 960, 1015, 28, ScreenKit.Fade(Palette.CloudWhite, 0.6f));
+        ScreenKit.Over(this, prompt, left, 866, 68, Palette.CloudWhite, 1180 - left, ScreenKit.Heavy);
+
+        // A commander shout takes over the line under the action.
+        if (_caption is not null && Shown < _captionUntil)
+        {
+            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 946, ScreenKit.Label, Palette.SkyBlue, 900);
+        }
+
+        PaintGlimpse(host);
+        ScreenKit.Over(this, Strings.Get(Strings.UiAttractCredit), x, 1036, ScreenKit.Small, Palette.Dim);
     }
+
+    // The score to beat, standing on the right: the best huge, the next two quiet under it.
+    private void PaintGlimpse(IGameHost host)
+    {
+        var top = LeaderboardModel.Top(host.Board, false, host.Config);
+        if (top.Count == 0)
+        {
+            return;
+        }
+
+        const float right = ScreenKit.Width - ScreenKit.Margin;
+        const float left = 1330;
+        ScreenKit.Surface(this, new Rect2(left - 34, 60, right - left + 68, 250 + (Math.Min(top.Count, 3) - 1) * 76), 0.82f, 26);
+        string best = Strings.Format(Strings.UiAttractBest,
+            ("score", Number(top[0].Score)), ("initials", top[0].Initials));
+        ScreenKit.Text(this, Strings.Get(Strings.UiBoardTitle), left, 112, ScreenKit.Small, Palette.Dim, right - left, align: HorizontalAlignment.Left);
+        ScreenKit.Text(this, best, left, 178, 68, Palette.Gold, right - left, ScreenKit.Heavy, HorizontalAlignment.Left);
+        for (int i = 1; i < Math.Min(top.Count, 3); i++)
+        {
+            float y = 196 + (i * 76);
+            DrawRect(new Rect2(left, y - 40, right - left, 1), ScreenKit.Fade(Palette.CloudWhite, 0.14f));
+            ScreenKit.Text(this, (i + 1).ToString(CultureInfo.InvariantCulture), left, y, 40, Palette.Dim, 40, ScreenKit.Heavy, HorizontalAlignment.Left);
+            ScreenKit.Text(this, top[i].Initials, left + 56, y, 52, Palette.CloudWhite, 240, ScreenKit.Heavy, HorizontalAlignment.Left);
+            ScreenKit.Text(this, Number(top[i].Score), right, y, 52, Palette.CloudWhite, 200, ScreenKit.Heavy, HorizontalAlignment.Right);
+        }
+    }
+
+    private static string Number(int score) => Math.Max(0, score).ToString("N0", CultureInfo.InvariantCulture);
 
     private void PaintCalibrate(IGameHost host, SessionView view)
     {
-        var centre = new Vector2(960, 420);
+        var centre = new Vector2(1380, 540);
         double total = host.Config.CalibrateTimeoutSeconds;
         double left = view.PhaseTimeLeft ?? total;
-        float progress = (float)Mathf.Clamp(1 - left / total, 0, 1);
-        DrawArc(centre, 170, 0, Mathf.Tau, 96, Palette.ZoneOutline, 18, true);
-        DrawArc(centre, 170, -Mathf.Pi / 2, -Mathf.Pi / 2 + Mathf.Tau * progress, 96, Palette.SkyBlue, 18, true);
+        float progress = (float)Mathf.Clamp(1 - (left / total), 0, 1);
+        ScreenKit.Glow(this, centre, new Vector2(760, 760), ScreenKit.Fade(Palette.Navy, 0.8f));
+        DrawArc(centre, 210, 0, Mathf.Tau, 128, ScreenKit.Fade(Palette.CloudWhite, 0.14f), 8, true);
+        DrawArc(centre, 210, -Mathf.Pi / 2, (-Mathf.Pi / 2) + (Mathf.Tau * progress), 128, Palette.Gold, 14, true);
 
         // A nearly flat level line: "quiet" without any words.
-        for (int i = -6; i <= 6; i++)
+        for (int i = -9; i <= 9; i++)
         {
-            float h = 10 + 8 * Mathf.Abs(Mathf.Sin((float)Shown * 2 + i));
-            DrawRect(new Rect2(centre.X + i * 20 - 5, centre.Y - h, 10, h * 2), Palette.CloudWhite);
+            float h = 5 + (7 * Mathf.Abs(Mathf.Sin(((float)Shown * 2) + i)));
+            DrawRect(new Rect2(centre.X + (i * 17) - 4, centre.Y - h, 8, h * 2), Palette.CloudWhite);
         }
 
-        ScreenKit.Text(this, Strings.Get(Strings.UiCalibrate), 960, 720, 80, Palette.CloudWhite, font: ScreenKit.Heavy);
+        // The sentence is one text; its dash is where it breaks.
+        string[] parts = Strings.Get(Strings.UiCalibrate).Split(" \u2014 ", 2);
+        ScreenKit.Over(this, parts[0], ScreenKit.Margin, 480, 170, Palette.CloudWhite, 940, ScreenKit.Heavy);
+        if (parts.Length > 1)
+        {
+            ScreenKit.Over(this, parts[1], ScreenKit.Margin, 620, ScreenKit.Label, Palette.Dim, 900);
+        }
     }
 }

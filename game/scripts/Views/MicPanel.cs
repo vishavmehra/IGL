@@ -285,7 +285,7 @@ public sealed partial class MicPanel : Control, IGameView
     {
         ScreenKit.Panel(this, new Rect2(Left, 90, Wide, 740), Palette.Navy, Palette.SkyBlue, 5, 30);
         ScreenKit.Text(this, "MIC TEST", Middle, 140, 54, Palette.Gold, Wide - 50, ScreenKit.Heavy);
-        ScreenKit.Text(this, _position, Middle, 198, 30, MapDraw.Dim, Wide - 50);
+        ScreenKit.Text(this, _position, Middle, 198, 30, Palette.Dim, Wide - 50);
         bool two = _nameSecond.Length > 0;
         ScreenKit.Text(this, _nameFirst, Middle, two ? 238 : 256, 34, Palette.CloudWhite, Wide - 50);
         if (two)
@@ -296,12 +296,12 @@ public sealed partial class MicPanel : Control, IGameView
         if (_mic is not null)
         {
             PaintLevel(_mic);
-            ScreenKit.Text(this, "Last heard", Middle, 510, 28, MapDraw.Dim);
+            ScreenKit.Text(this, "Last heard", Middle, 510, 28, Palette.Dim);
             ScreenKit.Text(this, _heardText, Middle, 552, 42, Palette.CloudWhite, Wide - 50);
         }
 
         PaintStatus();
-        ScreenKit.Text(this, "Ctrl+Shift+ D next mic \u00B7 M close", Middle, 800, 26, MapDraw.Dim, Wide - 50);
+        ScreenKit.Text(this, "Ctrl+Shift+ D next mic \u00B7 M close", Middle, 800, ScreenKit.Small, Palette.Dim, Wide - 50);
     }
 
     private void PaintLevel(IMicMonitor mic)

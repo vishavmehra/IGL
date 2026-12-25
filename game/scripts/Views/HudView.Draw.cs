@@ -1,26 +1,14 @@
 using Godot;
 using IGL.Core.Config;
+using IGL.Core.Squad;
 
 namespace IGL.Game.Views;
 
+/// <summary>Quiet edges over the table: round and hit at the top, score, squad, captions and hints.</summary>
 public partial class HudView
 {
-    private const float HeardY = 800f;
-    private const float OrderY = 731f;
-    private const float TalkY = 882f;
-
-    private static readonly Vector2[] Tick = { new(-18, 0), new(-6, 13), new(19, -15) };
-    private static readonly Vector2[] CrossA = { new(-15, -15), new(15, 15) };
-    private static readonly Vector2[] CrossB = { new(-15, 15), new(15, -15) };
-    private static readonly Vector2[] Wave = { new(-18, -5), new(-9, -12), new(0, -8), new(9, -3), new(18, -11) };
-    private static readonly float[] Bars = { 10f, 22f, 34f, 22f, 10f };
-
-    // Large enough to read from a metre away; it sits in the empty corner under B SITE.
-    private static readonly string[] KeyHelp =
-    {
-        Strings.UiBoardKeyboard, Strings.UiKeysZones, Strings.UiKeysCounts,
-        Strings.UiKeysOrders1, Strings.UiKeysOrders2,
-    };
+    private const float CardWidth = 142;
+    private const float CardTop = 896;
 
     private string? _scoreLabel;
 
@@ -31,15 +19,172 @@ public partial class HudView
             return;
         }
 
-        DrawTop();
+        // Ink at the edges only, so text reads over bright cloud and the table stays clear.
+        Shade();
         DrawScore();
-        DrawFeedback();
-        DrawTalk();
-        DrawSquadCards();
+        DrawSquad();
         DrawCaptions();
         DrawHints();
-        DrawPopup();
-        DrawRoundResult();
+        DrawVoice();
+        if (_intro)
+        {
+            DrawRoundTitle();
+        }
+        else
+        {
+            DrawTop();
+            DrawRoundResult();
+        }
+    }
+
+    private void Shade()
+    {
+        var clear = ScreenKit.Fade(Palette.Navy, 0);
+        ScreenKit.Bands(this, 830, ScreenKit.Height, clear, ScreenKit.Fade(Palette.Navy, 0.6f));
+        ScreenKit.Glow(this, new Vector2(1900, 20), new Vector2(820, 420), ScreenKit.Fade(Palette.Navy, 0.75f));
+    }
+
+    // Round and time to the hit are one hanging plate, the strongest thing at the top.
+    private void DrawTop()
+    {
+        if (_round.Length == 0)
+        {
+            return;
+        }
+
+        bool timed = _tenths >= 0;
+        var plate = new Rect2(744, -30, 432, timed ? 176 : 98);
+        ScreenKit.Surface(this, plate, 0.94f, 22);
+        ScreenKit.Text(this, _round, 960, 34, 34, Palette.CloudWhite, 400, ScreenKit.Heavy);
+        if (!timed)
+        {
+            return;
+        }
+
+        bool close = _tenths <= 30;
+        var colour = close ? Palette.SignalRed : Palette.Gold;
+        float width = ScreenKit.Measure(ScreenKit.Heavy, _hitIn, 108);
+        var clock = new Vector2(960 - (width / 2) - 34, 100);
+        float beat = close && !Motion.Reduced ? 1 + (0.18f * Mathf.Abs(Mathf.Sin((float)_time * Mathf.Pi))) : 1;
+        DrawArc(clock, 20 * beat, 0, Mathf.Tau, 40, colour, 5, true);
+        DrawLine(clock, clock + new Vector2(0, -12), colour, 5, true);
+        DrawLine(clock, clock + new Vector2(9, 0), colour, 5, true);
+        ScreenKit.Text(this, _hitIn, 960 + 18, 100, 108, colour, 320, ScreenKit.Heavy);
+    }
+
+    private void DrawScore()
+    {
+        _scoreLabel ??= Strings.Get(Strings.UiResultScore);
+        float right = ScreenKit.Width - ScreenKit.Edge - 8;
+        ScreenKit.Over(this, _scoreLabel, right, 36, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+        ScreenKit.Over(this, _score, right, 104, 124, Palette.Gold, 420, ScreenKit.Heavy, HorizontalAlignment.Right);
+        if (_popupLeft <= 0)
+        {
+            return;
+        }
+
+        float age = PopupSeconds - _popupLeft;
+        var colour = _popupGain ? Palette.Gold : Palette.SignalRed;
+        colour.A = Mathf.Clamp(_popupLeft * 3, 0, 1);
+        float rise = Motion.Rise(Motion.At(age, 0, 0.3), 30);
+        ScreenKit.Over(this, _popup, right, 200 + rise, 80, colour, 320, ScreenKit.Heavy, HorizontalAlignment.Right);
+    }
+
+    private void DrawSquad()
+    {
+        for (var i = 0; i < _botNames.Length; i++)
+        {
+            float x = ScreenKit.Edge + (i * (CardWidth + 8));
+            float t = Motion.At(_time - _botChangedAt[i], 0, 0.45);
+            // A new order hops the piece: it has weight and it answers.
+            float hop = _botOrders[i].Length > 0 && !Motion.Reduced ? Mathf.Sin(t * Mathf.Pi) * 18 : 0;
+            var card = new Rect2(x, CardTop - hop, CardWidth, 152);
+            ScreenKit.Surface(this, card, 0.93f, 18);
+            var centre = new Vector2(x + (CardWidth / 2), card.Position.Y + 8);
+            Glyphs.Emblem(this, (BotId)i, centre, 40);
+            ScreenKit.Text(this, _botNames[i], centre.X, card.Position.Y + 76, 40, Palette.CloudWhite, CardWidth - 12, ScreenKit.Heavy);
+            var line = new Vector2(x + 30, card.Position.Y + 100);
+            if (_botOrders[i].Length > 0)
+            {
+                DrawRect(new Rect2(line, new Vector2(CardWidth - 60, 3)), Palette.SkyBlue);
+                ScreenKit.Text(this, _botOrders[i], centre.X, card.Position.Y + 128, ScreenKit.Small, Palette.Gold, CardWidth - 10, ScreenKit.Narrow);
+            }
+            else
+            {
+                DrawRect(new Rect2(line, new Vector2(CardWidth - 60, 3)), ScreenKit.Fade(Palette.CloudWhite, 0.18f));
+            }
+        }
+    }
+
+    private void DrawCaptions()
+    {
+        if (_captionNewLeft > 0)
+        {
+            DrawCaption(828, _speakerNew, _captionNew);
+        }
+
+        if (_captionOldLeft > 0)
+        {
+            DrawCaption(778, _speakerOld, _captionOld);
+        }
+    }
+
+    private void DrawCaption(float y, string speaker, string line)
+    {
+        float x = ScreenKit.Edge + 8;
+        float name = ScreenKit.Measure(ScreenKit.Heavy, speaker, 38);
+        ScreenKit.Over(this, speaker, x, y, 38, Palette.SkyBlue, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, line, x + name + 14, y, ScreenKit.Body, Palette.CloudWhite, 560 - name);
+    }
+
+    private void DrawHints()
+    {
+        DrawHint(1006, _hintFirst, 1);
+
+        // The newest hint is the one that matters; keyboard mode shows only that.
+        if (!_keyboard)
+        {
+            DrawHint(930, _hintSecond, 0.8f);
+        }
+    }
+
+    private void DrawHint(float y, string hint, float alpha)
+    {
+        if (hint.Length == 0)
+        {
+            return;
+        }
+
+        const float max = 544;
+        float right = ScreenKit.Width - ScreenKit.Edge;
+        float width = Mathf.Min(ScreenKit.Measure(ScreenKit.Bold, hint, ScreenKit.Body), max);
+        var box = new Rect2(right - width - 52, y - 30, width + 52, 60);
+        ScreenKit.Surface(this, box, 0.92f * alpha, 14);
+        DrawRect(new Rect2(box.Position.X, box.Position.Y + 14, 5, 32), ScreenKit.Fade(Palette.Gold, alpha));
+        ScreenKit.Text(this, hint, box.Position.X + 28, y, ScreenKit.Body, ScreenKit.Fade(Palette.CloudWhite, alpha), max, align: HorizontalAlignment.Left);
+    }
+
+    private void DrawRoundTitle()
+    {
+        if (_round.Length == 0)
+        {
+            return;
+        }
+
+        string[] parts = _round.Split(" \u2014 ", 2);
+        float t = Motion.At(_time - _roundAt, 0, 0.45);
+        float alpha = Motion.Out(t);
+        float slide = Motion.Reduced ? 0 : (1 - Motion.Land(t)) * -260;
+        var ink = ScreenKit.Fade(Palette.Navy, 0.88f * alpha);
+        var clear = ScreenKit.Fade(Palette.Navy, 0.1f * alpha);
+        DrawPolygon(new[] { new Vector2(0, 270), new Vector2(1920, 310), new Vector2(1920, 650), new Vector2(0, 690) },
+            new[] { ink, clear, clear, ink });
+        ScreenKit.Over(this, parts[0], ScreenKit.Margin + slide, 440, 290, ScreenKit.Fade(Palette.CloudWhite, alpha), 1300, ScreenKit.Heavy);
+        DrawRect(new Rect2(ScreenKit.Margin + slide, 578, 150, 10), ScreenKit.Fade(Palette.Gold, alpha));
+        if (parts.Length > 1)
+        {
+            ScreenKit.Over(this, parts[1], ScreenKit.Margin + 180 + slide, 590, 96, ScreenKit.Fade(Palette.Gold, alpha), font: ScreenKit.Heavy);
+        }
     }
 
     private void DrawRoundResult()
@@ -49,220 +194,32 @@ public partial class HudView
             return;
         }
 
-        // Words and a signed score carry the result; the colour only reinforces it.
-        var colour = _roundWon ? Palette.Mint : Palette.SignalRed;
-        var panel = new Rect2(610, 440, 700, 200);
-        DrawRect(panel, Palette.Navy);
-        DrawRect(panel, colour, false, 6f);
-        MapDraw.Centred(this, new Vector2(960, 505), _roundResult, 96, colour);
-        MapDraw.Centred(this, new Vector2(960, 592), _roundScore, 52, Palette.Gold);
-    }
+        float t = Motion.At(_time - _resolveAt, 0, 0.45);
+        float alpha = Motion.Out(t);
+        var colour = ScreenKit.Fade(_roundWon ? Palette.Mint : Palette.SignalRed, alpha);
+        var ink = ScreenKit.Fade(Palette.Navy, 0.9f * alpha);
+        var clear = ScreenKit.Fade(Palette.Navy, 0);
+        ScreenKit.Bands(this, 240, 360, clear, ink);
+        ScreenKit.Bands(this, 360, 640, ink, ink);
+        ScreenKit.Bands(this, 640, 760, ink, clear);
 
-    private void DrawTop()
-    {
-        if (_round.Length > 0)
+        int size = Motion.Reduced ? 250 : (int)(250 * (1.18f - (0.18f * Motion.Land(t))));
+        float width = ScreenKit.Measure(ScreenKit.Heavy, _roundResult, size);
+        float left = 960 - ((width + 190) / 2);
+        var mark = new Vector2(left + 70, 462);
+        DrawArc(mark, 72, 0, Mathf.Tau, 48, colour, 10, true);
+        // Shape first: a tick or a cross, so the colour is never the only message.
+        if (_roundWon)
         {
-            MapDraw.Centred(this, new Vector2(960, 42), _round, 44, Palette.CloudWhite);
-        }
-
-        if (_tenths >= 0)
-        {
-            // A clock face beside the seconds, so the number needs no words.
-            var colour = _tenths <= 30 ? Palette.SignalRed : Palette.Gold;
-            var clock = new Vector2(905, 97);
-            DrawArc(clock, 17f, 0f, Mathf.Tau, 32, colour, 4f, true);
-            DrawLine(clock, clock + new Vector2(0, -11), colour, 4f);
-            DrawLine(clock, clock + new Vector2(8, 0), colour, 4f);
-            MapDraw.Text(this, new Vector2(938, 116), _hitIn, 56, colour);
-        }
-    }
-
-    private void DrawScore()
-    {
-        _scoreLabel ??= Strings.Get(Strings.UiResultScore);
-        MapDraw.Text(this, new Vector2(1880 - MapDraw.Width(_scoreLabel, 28), 40), _scoreLabel, 28, MapDraw.Dim);
-        MapDraw.Text(this, new Vector2(1880 - MapDraw.Width(_score, 72), 108), _score, 72, Palette.Gold);
-    }
-
-    private void DrawFeedback()
-    {
-        if (_orderLeft > 0f)
-        {
-            var colour = _orderOnTime ? Palette.SkyBlue : Palette.Gold;
-            var width = MapDraw.Width(_order, 36) + 56f;
-            var box = new Rect2(960 - (width / 2f), OrderY - 26, width, 52);
-            DrawRect(box, MapDraw.Panel);
-            DrawRect(box, colour, false, 3f);
-            MapDraw.Centred(this, new Vector2(960, OrderY), _order, 36, colour);
-        }
-
-        if (_heardLeft <= 0f)
-        {
-            return;
-        }
-
-        var tint = _mark switch
-        {
-            Mark.Good => Palette.Mint,
-            Mark.Close => Palette.Gold,
-            Mark.Bad => Palette.SignalRed,
-            _ => Palette.CloudWhite,
-        };
-
-        // Long utterances shrink rather than run into the sites.
-        var size = 56;
-        while (size > 32 && MapDraw.Width(_heard, size) > 700f)
-        {
-            size -= 4;
-        }
-
-        var text = MapDraw.Width(_heard, size);
-        var mark = _mark == Mark.None ? 0f : 64f;
-        var panel = new Rect2(960 - ((text + mark) / 2f) - 28, HeardY - 40, text + mark + 56, 80);
-        DrawRect(panel, MapDraw.Panel);
-        DrawRect(panel, tint, false, 4f);
-        var left = 960 - ((text + mark) / 2f);
-        MapDraw.Text(this, new Vector2(left, HeardY + (size * 0.36f)), _heard, size, Palette.CloudWhite);
-        if (_mark == Mark.None)
-        {
-            return;
-        }
-
-        // Tick or cross drawn as shapes: verdict never depends on colour or on the font having the glyph.
-        DrawSetTransform(new Vector2(left + text + 40, HeardY), 0f, Vector2.One);
-        if (_mark == Mark.Bad)
-        {
-            DrawPolyline(CrossA, tint, 8f, true);
-            DrawPolyline(CrossB, tint, 8f, true);
-        }
-        else if (_mark == Mark.Close)
-        {
-            // "About": a near miss must not differ from a hit by colour alone.
-            DrawPolyline(Wave, tint, 7f, true);
-            DrawSetTransform(new Vector2(left + text + 40, HeardY + 16), 0f, Vector2.One);
-            DrawPolyline(Wave, tint, 7f, true);
+            Icons.Check(this, mark, 38, colour);
         }
         else
         {
-            DrawPolyline(Tick, tint, 8f, true);
+            DrawLine(mark + new Vector2(-30, -30), mark + new Vector2(30, 30), colour, 14, true);
+            DrawLine(mark + new Vector2(-30, 30), mark + new Vector2(30, -30), colour, 14, true);
         }
 
-        DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
-    }
-
-    private void DrawTalk()
-    {
-        if (_keyboard)
-        {
-            DrawKeyHelp();
-            return;
-        }
-
-        var colour = _talking ? Palette.SkyBlue : MapDraw.Dim;
-        var pill = new Rect2(880, TalkY - 28, 160, 56);
-        DrawRect(pill, _talking ? new Color(Palette.SkyBlue, 0.3f) : MapDraw.Panel);
-        DrawRect(pill, colour, false, _talking ? 5f : 2f);
-
-        // Microphone, then bars that stand up only while the button is held. Not a level meter.
-        DrawRect(new Rect2(903, TalkY - 18, 14, 22), colour);
-        DrawArc(new Vector2(910, TalkY + 1), 13f, 0f, Mathf.Pi, 16, colour, 3f, true);
-        DrawLine(new Vector2(910, TalkY + 14), new Vector2(910, TalkY + 20), colour, 3f);
-        for (var i = 0; i < Bars.Length; i++)
-        {
-            var height = _talking ? Bars[i] : 6f;
-            DrawRect(new Rect2(942 + (i * 18), TalkY - (height / 2f), 10, height), colour);
-        }
-    }
-
-    private void DrawKeyHelp()
-    {
-        var panel = new Rect2(1270, 856, 620, 208);
-        DrawRect(panel, MapDraw.Panel);
-        DrawRect(panel, Palette.Gold, false, 3f);
-        for (var i = 0; i < KeyHelp.Length; i++)
-        {
-            var at = new Vector2(panel.Position.X + 22, panel.Position.Y + 38 + (i * 39));
-            MapDraw.Text(this, at, Strings.Get(KeyHelp[i]), 32, i == 0 ? Palette.Gold : Palette.CloudWhite);
-        }
-    }
-
-    private void DrawSquadCards()
-    {
-        for (var i = 0; i < _botNames.Length; i++)
-        {
-            var card = new Rect2(40 + (i * 184), 956, 172, 100);
-            DrawRect(card, MapDraw.Panel);
-            DrawRect(card, new Color(Palette.SkyBlue, 0.7f), false, 3f);
-            MapDraw.FriendlyMarker(this, card.Position + new Vector2(30, 32), 0f);
-            MapDraw.Text(this, card.Position + new Vector2(58, 43), _botNames[i], 30, Palette.CloudWhite);
-            if (_botOrders[i].Length > 0)
-            {
-                MapDraw.Centred(this, card.Position + new Vector2(86, 74), _botOrders[i], 24, Palette.Gold);
-            }
-        }
-    }
-
-    private void DrawCaptions()
-    {
-        if (_captionNewLeft > 0f)
-        {
-            DrawCaption(890, _speakerNew, _captionNew);
-        }
-
-        if (_captionOldLeft > 0f)
-        {
-            DrawCaption(932, _speakerOld, _captionOld);
-        }
-    }
-
-    private void DrawCaption(float baseline, string speaker, string line)
-    {
-        var name = MapDraw.Width(speaker, 32);
-        DrawRect(new Rect2(40, baseline - 31, name + MapDraw.Width(line, 32) + 36, 40), MapDraw.Panel);
-        MapDraw.Text(this, new Vector2(52, baseline), speaker, 32, Palette.SkyBlue);
-        MapDraw.Text(this, new Vector2(64 + name, baseline), line, 32, Palette.CloudWhite);
-    }
-
-    private void DrawHints()
-    {
-        if (_keyboard)
-        {
-            // The key list owns the bottom right, and only one line fits between the heard panel
-            // and the bots on the fallback spot, so the newest hint takes it.
-            DrawHint(890, _hintFirst);
-            return;
-        }
-
-        DrawHint(1030, _hintFirst);
-        DrawHint(968, _hintSecond);
-    }
-
-    private void DrawHint(float baseline, string hint)
-    {
-        if (hint.Length == 0)
-        {
-            return;
-        }
-
-        var width = MapDraw.Width(hint, 32);
-        var right = _keyboard ? 925 + (width / 2f) + 20 : 1880;
-        var panel = new Rect2(right - width - 40, baseline - 38, width + 40, 54);
-        DrawRect(panel, MapDraw.Panel);
-        DrawRect(panel, Palette.Gold, false, 3f);
-        MapDraw.Text(this, new Vector2(right - width - 20, baseline), hint, 32, Palette.CloudWhite);
-    }
-
-    private void DrawPopup()
-    {
-        if (_popupLeft <= 0f)
-        {
-            return;
-        }
-
-        var age = 1f - (_popupLeft / PopupSeconds);
-        var colour = _popupGain ? Palette.Gold : Palette.SignalRed;
-        colour.A = Mathf.Clamp(_popupLeft * 3f, 0f, 1f);
-        // Under the score: nothing on the map sits there, so it never hides a label or a silhouette.
-        MapDraw.Centred(this, new Vector2(1800, 185 - (30 * age)), _popup, 60, colour);
+        ScreenKit.Text(this, _roundResult, left + 190, 462, size, colour, 1500, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Text(this, _roundScore, 960, 628, 56, ScreenKit.Fade(Palette.Gold, alpha));
     }
 }

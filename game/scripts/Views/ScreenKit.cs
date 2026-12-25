@@ -2,22 +2,44 @@ using Godot;
 
 namespace IGL.Game.Views;
 
-/// <summary>Drawing primitives shared by the full-screen views, so they look like one product.</summary>
+/// <summary>Type, text, surfaces and the background that every screen shares.</summary>
 public static class ScreenKit
 {
     public const float Width = 1920;
     public const float Height = 1080;
 
+    // Type scale on the 1920x1080 canvas. Nothing is set below Small: it must read from 3 m.
+    public const int Small = 28;
+    public const int Body = 32;
+    public const int Label = 40;
+    public const int Title = 64;
+    public const int Head = 112;
+    public const int Hero = 220;
+
+    public const float Margin = 96; // full screens
+    public const float Edge = 32;   // the HUD
+
+    private const string DisplayFile = "res://fonts/BigShoulders.ttf";
+    private const string TextFile = "res://fonts/Archivo.ttf";
+
     private static Font? _bold;
     private static Font? _heavy;
+    private static Font? _mid;
+    private static StyleBoxFlat? _box;
+    private static GradientTexture2D? _soft;
 
-    public static Font Bold => _bold ??= Variation(0.5f, 0);
+    /// <summary>Archivo Bold: labels and help.</summary>
+    public static Font Bold => _bold ??= Variation(TextFile, 700, 100);
 
-    public static Font Heavy => _heavy ??= Variation(1.1f, 3);
+    /// <summary>Big Shoulders Black: numbers, names, titles.</summary>
+    public static Font Heavy => _heavy ??= Variation(DisplayFile, 900, null);
+
+    /// <summary>Archivo semi-condensed SemiBold, for tight places.</summary>
+    public static Font Narrow => _mid ??= Variation(TextFile, 600, 87);
 
     public static Color Fade(Color colour, float alpha) => new(colour.R, colour.G, colour.B, alpha);
 
-    /// <summary>Draws one line centred on (centreX, centreY), shrinking it until it fits maxWidth.</summary>
+    /// <summary>One line with its middle at (x, y), shrunk until it fits maxWidth. x is the left, centre or right.</summary>
     public static void Text(CanvasItem canvas, string text, float centreX, float centreY, int size, Color colour,
                             float maxWidth = Width - 160, Font? font = null,
                             HorizontalAlignment align = HorizontalAlignment.Center)
@@ -29,10 +51,34 @@ public static class ScreenKit
         {
             HorizontalAlignment.Left => centreX,
             HorizontalAlignment.Right => centreX - width,
-            _ => centreX - width / 2,
+            _ => centreX - (width / 2),
         };
-        float baseline = centreY + (font.GetAscent(size) - font.GetDescent(size)) / 2;
+        // Capitals sit on this: centring by ascent leaves display type visibly low.
+        float baseline = centreY + (size * (font == _heavy ? 0.36f : 0.35f));
         canvas.DrawString(font, new Vector2(x, baseline), text, HorizontalAlignment.Left, -1, size, colour);
+    }
+
+    /// <summary>Text that stands directly on the living scene: a soft ink rim and drop keep it legible over cloud.</summary>
+    public static void Over(CanvasItem canvas, string text, float x, float y, int size, Color colour,
+                            float maxWidth = Width - 160, Font? font = null,
+                            HorizontalAlignment align = HorizontalAlignment.Left)
+    {
+        font ??= Bold;
+        size = FitSize(font, text, size, maxWidth);
+        float width = Measure(font, text, size);
+        float left = align switch
+        {
+            HorizontalAlignment.Left => x,
+            HorizontalAlignment.Right => x - width,
+            _ => x - (width / 2),
+        };
+        var at = new Vector2(left, y + (size * (font == _heavy ? 0.36f : 0.35f)));
+        float a = colour.A;
+        canvas.DrawStringOutline(font, at + new Vector2(0, size * 0.05f), text, HorizontalAlignment.Left, -1, size,
+            Mathf.Max(8, size / 7), Fade(Palette.Navy, 0.22f * a));
+        canvas.DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size,
+            Mathf.Max(4, size / 18), Fade(Palette.Navy, 0.6f * a));
+        canvas.DrawString(font, at, text, HorizontalAlignment.Left, -1, size, colour);
     }
 
     public static float Measure(Font font, string text, int size) =>
@@ -44,61 +90,103 @@ public static class ScreenKit
         return width <= maxWidth ? size : (int)(size * maxWidth / width);
     }
 
-    /// <summary>Opaque navy board with a faint grid and corner brackets; hides whatever is underneath.</summary>
+    /// <summary>
+    /// THE ONE BACKGROUND HOOK of the full screens. A dusk stand-in until the 3D table lands;
+    /// then this body becomes only the darkening veils over it.
+    /// </summary>
     public static void Backdrop(CanvasItem canvas)
     {
-        canvas.DrawRect(new Rect2(0, 0, Width, Height), Palette.Navy);
-        Color grid = Fade(Palette.ZoneOutline, 0.35f);
-        for (float x = 0; x <= Width; x += 120)
+        double time = Motion.Reduced ? 0 : Time.GetTicksMsec() / 1000.0;
+        Bands(canvas, 0, 560, Palette.Navy, Palette.ZoneOutline);
+        Bands(canvas, 560, 800, Palette.ZoneOutline, new Color("6d5670"));
+        Bands(canvas, 800, Height, new Color("6d5670"), new Color("39406a"));
+        Glow(canvas, new Vector2(-40, 800), new Vector2(1500, 620), Fade(new Color("ffae66"), 0.55f));
+        for (int i = 0; i < 26; i++)
         {
-            canvas.DrawLine(new Vector2(x, 0), new Vector2(x, Height), grid, 1);
+            // Fixed pseudo-random places; only the drift moves.
+            float depth = (i * 0.618f) % 1f;
+            float x = (float)((((i * 487) + (time * (4 + (depth * 10)))) % (Width + 700)) - 350);
+            float y = 800 + (depth * 300) + (((i * 53) % 40) - 20);
+            var size = new Vector2(420 + (depth * 380), 110 + (depth * 120));
+            Glow(canvas, new Vector2(x, y), size, Fade(Palette.CloudWhite, 0.16f + (depth * 0.2f)));
         }
 
-        for (float y = 60; y <= Height; y += 120)
-        {
-            canvas.DrawLine(new Vector2(0, y), new Vector2(Width, y), grid, 1);
-        }
-
-        Brackets(canvas, new Rect2(32, 32, Width - 64, Height - 64), Palette.ZoneOutline, 80, 6);
+        // The veil: the interface is read from the left, so that side is darkest.
+        canvas.DrawPolygon(
+            new[] { Vector2.Zero, new Vector2(1300, 0), new Vector2(1300, Height), new Vector2(0, Height) },
+            new[] { Fade(Palette.Navy, 0.62f), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0), Fade(Palette.Navy, 0.62f) });
     }
 
-    public static void Brackets(CanvasItem canvas, Rect2 r, Color colour, float arm = 32, float thickness = 4)
+    /// <summary>A vertical gradient strip across the canvas.</summary>
+    public static void Bands(CanvasItem canvas, float top, float bottom, Color from, Color to) =>
+        canvas.DrawPolygon(
+            new[] { new Vector2(0, top), new Vector2(Width, top), new Vector2(Width, bottom), new Vector2(0, bottom) },
+            new[] { from, from, to, to });
+
+    /// <summary>A soft round patch: cloud, contact shadow or light.</summary>
+    public static void Glow(CanvasItem canvas, Vector2 centre, Vector2 size, Color colour)
     {
-        Vector2[] corners = { r.Position, new(r.End.X, r.Position.Y), r.End, new(r.Position.X, r.End.Y) };
-        for (int i = 0; i < 4; i++)
+        if (_soft is null)
         {
-            Vector2 c = corners[i];
-            canvas.DrawLine(c, c + (corners[(i + 1) % 4] - c).Normalized() * arm, colour, thickness);
-            canvas.DrawLine(c, c + (corners[(i + 3) % 4] - c).Normalized() * arm, colour, thickness);
+            var ramp = new Gradient
+            {
+                Offsets = new[] { 0f, 0.45f, 0.75f, 1f },
+                Colors = new[] { Colors.White, new Color(1, 1, 1, 0.6f), new Color(1, 1, 1, 0.18f), new Color(1, 1, 1, 0) },
+            };
+            _soft = new GradientTexture2D
+            {
+                Gradient = ramp, Width = 128, Height = 128, Fill = GradientTexture2D.FillEnum.Radial,
+                FillFrom = new Vector2(0.5f, 0.5f), FillTo = new Vector2(1f, 0.5f),
+            };
         }
+
+        canvas.DrawTextureRect(_soft, new Rect2(centre - (size / 2), size), false, colour);
     }
 
-    /// <summary>A panel with two cut corners.</summary>
+    /// <summary>The one surface: solid ink, soft real shadow, 1 px warm top edge.</summary>
+    public static void Surface(CanvasItem canvas, Rect2 r, float alpha = 0.92f, float radius = 18, Color? fill = null)
+    {
+        _box ??= new StyleBoxFlat { AntiAliasing = true };
+        _box.BgColor = Fade(fill ?? Palette.Navy, alpha);
+        _box.SetCornerRadiusAll((int)radius);
+        _box.ShadowSize = 22;
+        _box.ShadowOffset = new Vector2(0, 10);
+        _box.ShadowColor = new Color(0, 0, 0, 0.38f * alpha);
+        canvas.DrawStyleBox(_box, r);
+        canvas.DrawLine(new Vector2(r.Position.X + radius, r.Position.Y + 1), new Vector2(r.End.X - radius, r.Position.Y + 1),
+            Fade(Palette.Warm, 0.35f * alpha), 1.5f);
+    }
+
+    /// <summary>A surface with an accent stripe on its left edge, for warnings and questions.</summary>
     public static void Panel(CanvasItem canvas, Rect2 r, Color fill, Color border, float thickness = 3, float cut = 24)
     {
-        Vector2 p = r.Position, e = r.End;
-        Vector2[] shape =
-        {
-            new(p.X + cut, p.Y), new(e.X, p.Y), new(e.X, e.Y - cut),
-            new(e.X - cut, e.Y), new(p.X, e.Y), new(p.X, p.Y + cut),
-        };
-        canvas.DrawColoredPolygon(shape, fill);
-        Vector2[] outline = { shape[0], shape[1], shape[2], shape[3], shape[4], shape[5], shape[0] };
-        canvas.DrawPolyline(outline, border, thickness, true);
+        Surface(canvas, r, Mathf.Max(fill.A, 0.9f), Mathf.Min(cut, 20), Fade(fill, 1));
+        canvas.DrawRect(new Rect2(r.Position.X, r.Position.Y + 16, thickness + 3, r.Size.Y - 32), border);
     }
 
-    /// <summary>A draining bar; fraction is the share of time left.</summary>
+    /// <summary>A thin draining line; fraction is the share of time left.</summary>
     public static void TimeBar(CanvasItem canvas, Rect2 r, double fraction, Color colour)
     {
-        canvas.DrawRect(r, Fade(Palette.ZoneOutline, 0.8f));
+        canvas.DrawRect(r, Fade(Palette.CloudWhite, 0.16f));
         float share = (float)Mathf.Clamp(fraction, 0, 1);
         canvas.DrawRect(new Rect2(r.Position, new Vector2(r.Size.X * share, r.Size.Y)), colour);
     }
 
-    private static Font Variation(float embolden, int spacing) => new FontVariation
+    private static Font Variation(string file, int weight, int? widthAxis)
     {
-        BaseFont = ThemeDB.FallbackFont,
-        VariationEmbolden = embolden,
-        SpacingGlyph = spacing,
-    };
+        var server = TextServerManager.GetPrimaryInterface();
+        var axes = new Godot.Collections.Dictionary { [server.NameToTag("wght")] = weight };
+        if (widthAxis is { } w)
+        {
+            axes[server.NameToTag("wdth")] = w;
+        }
+
+        return new FontVariation
+        {
+            BaseFont = GD.Load<FontFile>(file),
+            VariationOpentype = axes,
+            // Tabular figures, so running numbers do not shuffle sideways.
+            OpentypeFeatures = new Godot.Collections.Dictionary { [server.NameToTag("tnum")] = 1 },
+        };
+    }
 }
