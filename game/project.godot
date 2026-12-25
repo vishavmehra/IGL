@@ -4,6 +4,7 @@ config_version=5
 
 config/name="IGL"
 run/main_scene="res://scenes/Main.tscn"
+config/icon="res://icon.svg"
 config/features=PackedStringArray("4.7", "C#")
 
 [audio]

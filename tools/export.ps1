@@ -55,6 +55,90 @@ function Invoke-Godot([string]$step, [string]$arguments) {
     }
 }
 
+# Licence texts are copied from what is really shipped or installed, never retyped. Anything that
+# cannot be confirmed that way says VERIFY in the file and is warned about here.
+function Write-ThirdParty([string]$file) {
+    $nuget = $env:NUGET_PACKAGES
+    if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
+    $engine = [IO.Path]::GetTempFileName()
+    try {
+        Invoke-Godot "Licence texts" "--script `"$(Join-Path $PSScriptRoot "godot_licenses.gd")`" -- `"$engine`""
+        $godotText = Get-Content $engine -Raw -Encoding UTF8
+    }
+    finally { Remove-Item $engine -ErrorAction SilentlyContinue }
+    $apache = [regex]::Match($godotText, "(?s)---- Apache-2\.0 ----\s*(.*?)(?=\r?\n---- |\z)").Groups[1].Value
+    if (-not $apache) { throw "Export FAILED: the engine gave no Apache-2.0 text." }
+
+    $runtime = (Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw |
+        ConvertFrom-Json).runtimeOptions
+    $version = @($runtime.includedFrameworks + $runtime.framework | Where-Object { $_ })[0].version
+    $pack = Join-Path $nuget "microsoft.netcore.app.runtime.win-x64\$version"
+    $dotnet = foreach ($name in "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT") {
+        $source = Join-Path $pack $name
+        if (-not (Test-Path $source)) { throw "Export FAILED: $source is missing." }
+        Get-Content $source -Raw -Encoding UTF8
+    }
+
+    $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
+        "1. Godot Engine (IGL.exe, GodotSharp.dll) - MIT, with the notices of its components",
+        "2. .NET runtime $version (data folder) - MIT, with its notices",
+        "3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0 (stated by the NuGet package)",
+        "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0",
+        "   VERIFY: the model download carries no licence text; Apache-2.0 is what alphacephei.com lists.",
+        "5. libgcc_s_seh-1.dll, libstdc++-6.dll (GCC runtime) and libwinpthread-1.dll (mingw-w64), shipped",
+        "   inside the Vosk package, which includes no licence text for them.",
+        "   VERIFY: GCC runtime libraries are GPL-3.0 with the GCC Runtime Library Exception 3.1;",
+        "   winpthreads is under the MIT and BSD style licences of the mingw-w64 project.")
+    $fonts = @(Get-ChildItem (Join-Path $project "fonts") -Filter *.ttf -ErrorAction SilentlyContinue)
+    $number = 6
+    foreach ($font in $fonts) {
+        $licence = Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt"
+        if (-not (Test-Path $licence)) { throw "Export FAILED: font $($font.Name) has no $($font.BaseName)-OFL.txt." }
+        $text += "$number. Font $($font.BaseName) - SIL Open Font License 1.1"
+        $number++
+    }
+    $text += "", "==================== Godot Engine ====================", "", $godotText
+    $text += "", "==================== .NET runtime ====================", "", $dotnet
+    $text += "", "==================== Apache License 2.0 (Vosk and the speech model) ====================", "", $apache
+    foreach ($font in $fonts) {
+        $text += "", "==================== Font $($font.BaseName) ====================", ""
+        $text += Get-Content (Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt") -Raw -Encoding UTF8
+    }
+    $text | Set-Content $file -Encoding UTF8
+    Write-Warning "THIRD-PARTY.txt has VERIFY notes (speech model and MinGW DLL licences): check before release."
+}
+
+# One folder "IGL" inside the zip. Written entry by entry: PowerShell 5.1's own zip helpers write
+# backslashes into the names.
+function New-ReleaseZip {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $setting = Select-String -Path (Join-Path $project "project.godot") -Pattern '^config/version="(.+)"'
+    $version = if ($setting) { $setting.Matches[0].Groups[1].Value } else { "dev" }
+    $zip = Join-Path $root "export\IGL-$version-windows-x64.zip"
+    Remove-Item (Join-Path $root "export\IGL-*-windows-x64.zip") -ErrorAction SilentlyContinue
+    $archive = [IO.Compression.ZipFile]::Open($zip, "Create")
+    try {
+        foreach ($item in Get-ChildItem $outDir -Recurse -File) {
+            $name = "IGL/" + $item.FullName.Substring($outDir.Length + 1).Replace('\', '/')
+            $null = [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $item.FullName, $name, "Optimal")
+        }
+    }
+    finally { $archive.Dispose() }
+
+    $size = (Get-Item $zip).Length / 1MB
+    Write-Host ("Zip: {0} - {1:N1} MB" -f $zip, $size)
+    Write-Host "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
+    if ($size -gt 150) {
+        $reader = [IO.Compression.ZipFile]::OpenRead($zip)
+        try {
+            $largest = $reader.Entries | Sort-Object CompressedLength -Descending | Select-Object -First 5 |
+                ForEach-Object { "  {0:N1} MB packed  {1}" -f ($_.CompressedLength / 1MB), $_.FullName }
+        }
+        finally { $reader.Dispose() }
+        Write-Warning ("Over the 150 MB budget. Largest:`n" + ($largest -join "`n"))
+    }
+}
+
 # Only this script writes here; an old build must never pass for a new one.
 if (Test-Path $outDir) { Remove-Item $outDir -Recurse -Force }
 New-Item -ItemType Directory -Force $outDir | Out-Null
@@ -89,8 +173,11 @@ if ($Platform -eq "windows") {
         New-Item -ItemType Directory -Force (Join-Path $outDir "models") | Out-Null
         Copy-Item $model (Join-Path $outDir "models") -Recurse -Force
     }
+    Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
+    Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt")
     & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)
     if ($LASTEXITCODE -ne 0) { throw "Export FAILED: check_build.ps1 reported problems (above)." }
+    New-ReleaseZip
 }
 else {
     $nuget = $env:NUGET_PACKAGES
