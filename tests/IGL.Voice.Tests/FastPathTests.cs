@@ -51,30 +51,38 @@ public class FastPathTests
 
     // Partials from the game for a spoken "rotate, rotate A" (seconds after the press).
     [Fact]
-    public void A_repeated_rotate_is_not_mistaken_for_rotate_b()
+    public void A_repeated_rotate_is_not_mistaken_for_rotate_b() =>
+        NeverFires((0.696, "rotate"), (0.932, "rotate b"), (1.141, "rotate rotate"), (1.401, "rotate rotate a"));
+
+    // Partials from the game pipeline for a spoken "how much does the ticket cost".
+    [Fact]
+    public void Chatter_first_heard_as_hold_is_not_an_order() => NeverFires((0.65, "hold"), (0.88, "[unk]"));
+
+    [Theory]
+    [InlineData("hold")]
+    [InlineData("wait")]
+    [InlineData("fall back")]
+    [InlineData("push mid")]
+    [InlineData("rotate a")]
+    [InlineData("rotate b")]
+    public void Every_order_must_outlast_a_false_partial(string text)
     {
-        var cfg = new Balance();
-        var path = new FastPath(cfg.FastPathStableSeconds, cfg.FastPathRotateStableSeconds);
-        var partials = new[] { (0.696, "rotate"), (0.932, "rotate b"), (1.141, "rotate rotate"), (1.401, "rotate rotate a") };
+        var path = new FastPath(new Balance().FastPathStableSeconds);
+        path.Push(text, 1.0);
+        Assert.Null(path.Push(text, 1.29));
+        Assert.Equal(text, path.Push(text, 1.30));
+    }
+
+    private static void NeverFires(params (double At, string Text)[] partials)
+    {
+        var path = new FastPath(new Balance().FastPathStableSeconds);
         var next = 0;
         var text = "";
         for (var now = 0.0; now < 2.5; now += 0.001) // the pipeline pushes the latest partial every frame
         {
-            while (next < partials.Length && now >= partials[next].Item1) text = partials[next++].Item2;
+            while (next < partials.Length && now >= partials[next].At) text = partials[next++].Text;
             Assert.Null(path.Push(text, now));
         }
-    }
-
-    [Theory]
-    [InlineData("rotate a")]
-    [InlineData("rotate b")]
-    [InlineData("go b")]
-    public void A_rotate_order_waits_longer_than_other_orders(string text)
-    {
-        var path = new FastPath(0.15, 0.30);
-        path.Push(text, 1.0);
-        Assert.Null(path.Push(text, 1.29));
-        Assert.Equal(text, path.Push(text, 1.30));
     }
 
     [Fact]
