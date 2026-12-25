@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Generate teammate and commander voice WAVs with Piper (developer machine only).
+"""Generate and post-process teammate and commander voice WAVs (developer machine only).
 
-Reads game/audio/voice/voice_manifest.json, writes one 22.05 kHz mono WAV per
-line beside it and records each durationSec back into the manifest.
+Speaks each line of game/audio/voice/voice_manifest.json with Piper (or, with --from,
+takes the owner's own recordings), trims, equalises and saves 22.05 kHz mono 16-bit WAVs
+beside the manifest, then records each durationSec in it. Existing WAVs are kept unless
+--overwrite is given.
 
 Environment:
   PIPER_EXE                 path to the piper executable (default: "piper" on PATH)
@@ -12,18 +14,28 @@ Voice licences must be recorded in the asset ledger before any WAV is committed.
 """
 import argparse
 import json
+import math
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import wave
+from array import array
 from pathlib import Path
 
-MANIFEST = Path(__file__).resolve().parents[1] / "game" / "audio" / "voice" / "voice_manifest.json"
+ROOT = Path(__file__).resolve().parents[1]
+MANIFEST = ROOT / "game" / "audio" / "voice" / "voice_manifest.json"
+VOICE_LINES = ROOT / "src" / "IGL.Core" / "Config" / "VoiceLines.cs"
 SAMPLE_RATE = 22050
 MAX_SECONDS = 1.6
 LENGTH_SCALE = {"Nova": 0.9, "Rook": 1.0, "Echo": 0.95, "Vale": 1.05, "Commander": 0.95}
+# RMS, not LUFS: the standard library has no loudness meter, and on short speech RMS is close enough.
+TARGET_RMS = 10 ** (-18 / 20)
+PEAK_CEILING = 10 ** (-1 / 20)
+TRIM_FLOOR = 10 ** (-40 / 20)   # relative to the line's own peak
+RADIO_HZ = (200, 6000)          # teammates only; the commander is a person in the room
 
 
 def voice_var(speaker):
@@ -38,16 +50,151 @@ def piper_command(exe, model, out, speaker):
     return [exe, "-m", model, "-f", str(out), "--length-scale", str(LENGTH_SCALE[speaker])]
 
 
+def read_wav(path):
+    """Return (mono samples in -1..1, sample rate) of a 16-bit PCM WAV."""
+    with wave.open(str(path), "rb") as w:
+        if w.getsampwidth() != 2:
+            raise ValueError("need 16-bit PCM")
+        channels, rate = w.getnchannels(), w.getframerate()
+        pcm = array("h", w.readframes(w.getnframes()))
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    return [sum(pcm[i:i + channels]) / (channels * 32768) for i in range(0, len(pcm), channels)], rate
+
+
+def write_wav(path, samples):
+    pcm = array("h", (round(max(-1.0, min(1.0, s)) * 32767) for s in samples))
+    if sys.byteorder == "big":
+        pcm.byteswap()
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SAMPLE_RATE)
+        w.writeframes(pcm.tobytes())
+
+
+def biquad(samples, rate, cutoff, highpass):
+    """Second-order Butterworth filter (RBJ cookbook)."""
+    w = 2 * math.pi * cutoff / rate
+    cos, alpha = math.cos(w), math.sin(w) / math.sqrt(2)
+    edge = (1 + cos) / 2 if highpass else (1 - cos) / 2
+    mid = -(1 + cos) if highpass else 1 - cos
+    a0, a1, a2 = 1 + alpha, -2 * cos, 1 - alpha
+    out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+    for x in samples:
+        y = (edge * x + mid * x1 + edge * x2 - a1 * y1 - a2 * y2) / a0
+        out.append(y)
+        x1, x2, y1, y2 = x, x1, y, y1
+    return out
+
+
+def resample(samples, rate):
+    if rate == SAMPLE_RATE:
+        return samples
+    if rate > SAMPLE_RATE:  # remove what the lower rate cannot hold, or it folds back as noise
+        for _ in range(2):
+            samples = biquad(samples, rate, SAMPLE_RATE * 0.45, False)
+    step = rate / SAMPLE_RATE
+    last = len(samples) - 1
+    out = []
+    for i in range(int(len(samples) / step)):
+        pos = i * step
+        low = int(pos)
+        high = min(low + 1, last)
+        out.append(samples[low] + (samples[high] - samples[low]) * (pos - low))
+    return out
+
+
+def trim(samples):
+    peak = max(map(abs, samples), default=0)
+    if peak < 0.001:
+        raise ValueError("the audio is silent")
+    floor = peak * TRIM_FLOOR
+    first = next(i for i, s in enumerate(samples) if abs(s) > floor)
+    last = next(i for i in range(len(samples) - 1, -1, -1) if abs(samples[i]) > floor)
+    pad = SAMPLE_RATE // 50  # 20 ms, so soft consonants are not clipped off
+    return samples[max(0, first - pad):last + pad + 1]
+
+
+def rms(samples):
+    return math.sqrt(sum(s * s for s in samples) / len(samples))
+
+
+def equalise(samples):
+    """Bring the line to the common loudness; peaks are soft-limited rather than clipped."""
+    knee = PEAK_CEILING * 0.7
+    room = PEAK_CEILING - knee
+
+    def limit(x):
+        return x if abs(x) <= knee else math.copysign(knee + room * math.tanh((abs(x) - knee) / room), x)
+
+    gain = TARGET_RMS / rms(samples)
+    for _ in range(4):  # limiting removes some energy, so the gain is corrected a few times
+        gain *= TARGET_RMS / rms([limit(s * gain) for s in samples])
+    return [limit(s * gain) for s in samples]
+
+
+def fade(samples):
+    out = list(samples)
+    for seconds, indices in ((0.005, range(len(out))), (0.015, range(len(out) - 1, -1, -1))):
+        length = min(int(SAMPLE_RATE * seconds), len(out))
+        for step, i in zip(range(length), indices):
+            out[i] *= step / length
+    return out
+
+
+def process(source, target, speaker):
+    """Turn a raw voice WAV into the game's format."""
+    samples, rate = read_wav(source)
+    samples = resample(samples, rate)
+    if speaker != "Commander":
+        samples = biquad(biquad(samples, SAMPLE_RATE, RADIO_HZ[0], True), SAMPLE_RATE, RADIO_HZ[1], False)
+    write_wav(target, fade(equalise(trim(samples))))
+
+
 def check_wav(path):
     """Return the duration in seconds, or raise ValueError if the file breaks the rules."""
     with wave.open(str(path), "rb") as w:
-        rate, channels, frames = w.getframerate(), w.getnchannels(), w.getnframes()
-    if rate != SAMPLE_RATE or channels != 1:
-        raise ValueError(f"{rate} Hz / {channels} ch, need {SAMPLE_RATE} Hz mono (use a 22.05 kHz voice)")
+        rate, channels, frames, width = w.getframerate(), w.getnchannels(), w.getnframes(), w.getsampwidth()
+    if (rate, channels, width) != (SAMPLE_RATE, 1, 2):
+        raise ValueError(f"{rate} Hz / {channels} ch / {8 * width} bit, need {SAMPLE_RATE} Hz mono 16 bit")
     seconds = frames / rate
     if not 0 < seconds <= MAX_SECONDS:
         raise ValueError(f"{seconds:.2f} s, need more than 0 and at most {MAX_SECONDS} s")
     return round(seconds, 2)
+
+
+def core_lines(source):
+    """id -> (speaker, text) as written in VoiceLines.cs."""
+    found = re.findall(r'new\("(\w+)",\s*("\w+"|Commander),\s*VoiceEvent\.\w+,\s*"([^"]*)"\)',
+                       source.read_text(encoding="utf-8"))
+    return {line_id: (speaker.strip('"'), text) for line_id, speaker, text in found}
+
+
+def check(manifest=None, voice_lines=None):
+    """Return every way the manifest, VoiceLines.cs and the WAV folder disagree."""
+    manifest, voice_lines = manifest or MANIFEST, voice_lines or VOICE_LINES
+    lines = json.loads(manifest.read_text(encoding="utf-8"))["lines"]
+    core = core_lines(voice_lines)
+    listed = {line["id"]: line for line in lines}
+    problems = [] if core else [f"no lines found in {voice_lines.name}"]
+    problems += [f"{i}: in VoiceLines.cs but not in the manifest" for i in core if i not in listed]
+    problems += [f"{i}: in the manifest but not in VoiceLines.cs" for i in listed if i not in core]
+    problems += [f"{i}: speaker or text differs from VoiceLines.cs" for i, line in listed.items()
+                 if i in core and core[i] != (line["speaker"], line["caption"])]
+    for line in lines:
+        path = manifest.parent / line["file"]
+        if not path.is_file():
+            problems.append(f"{line['id']}: missing file {line['file']}")
+            continue
+        try:
+            if check_wav(path) != line["durationSec"]:
+                problems.append(f"{line['id']}: durationSec in the manifest does not match the file")
+        except (ValueError, wave.Error, EOFError) as error:
+            problems.append(f"{line['id']}: {error}")
+    wanted = {line["file"] for line in lines}
+    problems += [f"extra file {p.name}" for p in sorted(manifest.parent.glob("*.wav")) if p.name not in wanted]
+    return problems
 
 
 def write_manifest(data, path):
@@ -57,45 +204,71 @@ def write_manifest(data, path):
 
 
 def main(argv=None):
-    args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    args.add_argument("--dry-run", action="store_true", help="print what would run; Piper not needed")
-    dry_run = args.parse_args(argv).dry_run
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--dry-run", action="store_true", help="print what would run; Piper not needed")
+    parser.add_argument("--check", action="store_true", help="verify the files; Piper not needed")
+    parser.add_argument("--from", dest="source", type=Path, metavar="DIR",
+                        help="process your own 16-bit recordings (same file names) instead of using Piper")
+    parser.add_argument("--overwrite", action="store_true", help="replace WAVs that already exist")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        problems = check()
+        print("\n".join(problems) if problems else "All voice lines are present and valid.")
+        return 1 if problems else 0
 
     data = json.loads(MANIFEST.read_text(encoding="utf-8"))
     exe = os.environ.get("PIPER_EXE") or shutil.which("piper")
+    todo = [l for l in data["lines"] if args.overwrite or not (MANIFEST.parent / l["file"]).exists()]
 
-    if dry_run:
+    if args.dry_run:
         for line in data["lines"]:
-            model = os.environ.get(voice_var(line["speaker"]), f"<{voice_var(line['speaker'])}>")
-            cmd = piper_command(exe or "piper", model, MANIFEST.parent / line["file"], line["speaker"])
-            print(f"{line['id']}: {line['caption']!a}\n  {subprocess.list2cmdline(cmd)}")
+            if args.source:
+                how = f"process {args.source / line['file']}"
+            else:
+                model = os.environ.get(voice_var(line["speaker"]), f"<{voice_var(line['speaker'])}>")
+                how = subprocess.list2cmdline(
+                    piper_command(exe or "piper", model, MANIFEST.parent / line["file"], line["speaker"]))
+            skip = "" if line in todo else " (exists, kept)"
+            print(f"{line['id']}: {line['caption']!a}{skip}\n  {how}")
         print(f"Dry run: {len(data['lines'])} lines, nothing generated.")
         return 0
 
-    if not exe or not shutil.which(exe):
-        print("Piper not found. Install it and set PIPER_EXE to its full path, or put 'piper' on PATH.\n"
-              "Use --dry-run to preview without Piper.", file=sys.stderr)
-        return 2
-    missing = sorted({voice_var(l["speaker"]) for l in data["lines"]
-                      if not Path(os.environ.get(voice_var(l["speaker"]), "")).is_file()})
-    if missing:
-        print("Set these to voice model files: " + ", ".join(missing), file=sys.stderr)
-        return 2
+    if args.source:
+        if args.source.resolve() == MANIFEST.parent.resolve():
+            print("--from must not be the game's voice folder: keep your recordings elsewhere.", file=sys.stderr)
+            return 2
+    elif todo:
+        if not exe or not shutil.which(exe):
+            print("Piper not found. Install it and set PIPER_EXE to its full path, or put 'piper' on PATH.\n"
+                  "Use --dry-run to preview without Piper.", file=sys.stderr)
+            return 2
+        missing = sorted({voice_var(l["speaker"]) for l in todo
+                          if not Path(os.environ.get(voice_var(l["speaker"]), "")).is_file()})
+        if missing:
+            print("Set these to voice model files: " + ", ".join(missing), file=sys.stderr)
+            return 2
 
     failed = []
     with tempfile.TemporaryDirectory() as tmp:
-        for line in data["lines"]:
-            out = Path(tmp) / line["file"]
-            cmd = piper_command(exe, os.environ[voice_var(line["speaker"])], out, line["speaker"])
+        for line in todo:
+            raw, out = Path(tmp) / "raw.wav", Path(tmp) / line["file"]
             try:
-                subprocess.run(cmd, input=line["caption"].encode("utf-8"), check=True,
-                               env={**os.environ, "PYTHONUTF8": "1"})
+                if args.source:
+                    raw = args.source / line["file"]
+                else:
+                    cmd = piper_command(exe, os.environ[voice_var(line["speaker"])], raw, line["speaker"])
+                    subprocess.run(cmd, input=line["caption"].encode("utf-8"), check=True,
+                                   env={**os.environ, "PYTHONUTF8": "1"})
+                process(raw, out, line["speaker"])
                 line["durationSec"] = check_wav(out)
                 shutil.move(out, MANIFEST.parent / line["file"])
                 print(f"{line['id']}: {line['durationSec']} s")
-            except (subprocess.CalledProcessError, OSError, ValueError, wave.Error) as error:
+            except (subprocess.CalledProcessError, OSError, ValueError, wave.Error, EOFError) as error:
                 failed.append(f"{line['id']}: {error}")
-    write_manifest(data, MANIFEST)
+    print(f"{len(data['lines']) - len(todo)} existing files kept.")
+    if len(failed) < len(todo):
+        write_manifest(data, MANIFEST)
     if failed:
         print("Failed lines:\n" + "\n".join(failed), file=sys.stderr)
         return 1
