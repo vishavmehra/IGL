@@ -73,6 +73,17 @@ public class SessionSummaryTests
     }
 
     [Fact]
+    public void AssumedOnsetsAreCountedForThisPlayOnly()
+    {
+        var total = 3;
+        _summary.AssumedOnsets = () => total;
+        Send(new PhaseChanged(10, Phase.Attract, Phase.Calibrate));
+        total = 5;
+
+        Assert.Equal(2, Parse(_summary.Close()).GetProperty("onsetAssumed").GetInt32());
+    }
+
+    [Fact]
     public void NothingHeardGivesNullNotZero()
     {
         Send(new PhaseChanged(1, Phase.Attract, Phase.Calibrate));

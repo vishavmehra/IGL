@@ -46,6 +46,10 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
 
     public bool VoiceAvailable => _speech.Available;
 
+    public bool VoiceLoading => _speech.Loading;
+
+    public int AssumedOnsets => _speech.AssumedOnsets;
+
     // Playback/StageFeed plays the recording, in step with the replay; a view must not play it again.
     public IReplayAudioSource? ReplayAudio => null;
 

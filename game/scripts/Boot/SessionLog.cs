@@ -19,9 +19,7 @@ public sealed partial class SessionLog : Node, IGameView
     /// <summary>Inside user://. Tests and the automatic player point it elsewhere.</summary>
     public string FileName { get; set; } = "sessions.log";
 
-    public void Bind(IGameHost host)
-    {
-    }
+    public void Bind(IGameHost host) => _summary.AssumedOnsets = () => host.AssumedOnsets;
 
     public void OnEvent(GameEvent e) => Write(_summary.Observe(e));
 

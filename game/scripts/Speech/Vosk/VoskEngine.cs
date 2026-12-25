@@ -4,6 +4,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading;
+using IGL.Core.Config;
 using IGL.Game.Speech.Engine;
 
 namespace IGL.Game.Speech.Vosk;
@@ -38,7 +39,7 @@ public sealed class VoskEngine : IRecognizer
         {
             _model.Dispose();
             throw new InvalidOperationException(
-                $"Vosk could not load a speech model from '{modelPath}'. Is the model folder there and complete?");
+                Strings.Format(Strings.StaffModelUnreadable, ("path", modelPath)));
         }
 
         _recognizer = new global::Vosk.VoskRecognizer(_model, SampleRate, grammarJson);
@@ -46,7 +47,7 @@ public sealed class VoskEngine : IRecognizer
         {
             _recognizer.Dispose();
             _model.Dispose();
-            throw new InvalidOperationException("Vosk could not create a recogniser for this grammar.");
+            throw new InvalidOperationException(Strings.Get(Strings.StaffNoRecogniser));
         }
 
         _recognizer.SetWords(true);
@@ -148,7 +149,7 @@ public sealed class VoskEngine : IRecognizer
     private static bool IsNull(object wrapper)
     {
         var field = wrapper.GetType().GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic)
-            ?? throw new InvalidOperationException("The Vosk package changed: no native handle to check.");
+            ?? throw new InvalidOperationException(Strings.Get(Strings.StaffVoskChanged));
         return ((HandleRef)field.GetValue(wrapper)!).Handle == IntPtr.Zero;
     }
 }

@@ -21,6 +21,11 @@ public interface IGameHost
 
     bool VoiceAvailable { get; }
 
+    /// <summary>True while the button is off because speech is still starting.</summary>
+    bool VoiceLoading => false;
+
+    int AssumedOnsets => 0;
+
     /// <summary>Why the board is not being saved normally, for staff; null when all is well.</summary>
     string? StorageProblem { get; }
 
