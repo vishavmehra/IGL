@@ -86,7 +86,15 @@ internal sealed partial class CloudField : Node3D
             var rock = new Color("2c2f5c").Lerp(new Color("5a3f66"), sunward);
             var crown = new Color("6c5f8c").Lerp(new Color("d08a72"), sunward);
             kit.Lathe(at, new[] { new Vector2(0.62f * s, -0.55f * s), new Vector2(0.92f * s, -0.2f * s), new Vector2(s, 0) }, 11, rock, x);
-            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0.9f * s, 0.07f * s), new Vector2(0, 0.1f * s) }, 11, crown, x);
+            // A rough hill and a few pines, so the top never reads as a flat coin.
+            kit.Lathe(at, new[] { new Vector2(s, 0), new Vector2(0.72f * s, 0.16f * s), new Vector2(0.34f * s, 0.2f * s), new Vector2(0, 0.34f * s) }, 7, crown, x);
+            for (var i = 0; i < 5; i++)
+            {
+                var turn = (i * 1.9f) + x;
+                var foot = at + (new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn)) * s * (0.45f + (0.07f * i))) + new Vector3(0, 0.1f * s, 0);
+                var tall = s * (0.3f + (0.06f * (i % 3)));
+                kit.Lathe(foot, new[] { new Vector2(0.11f * s, 0), new Vector2(0, tall) }, 6, rock.Lightened(0.04f));
+            }
             // Hanging crags of several lengths.
             for (var i = 0; i < 6; i++, seed++)
             {
