@@ -159,9 +159,9 @@ public class ScoreModelTests
         ScoreModel.ApplyOrder(sheet, new OrderScore(false, false, -100));
         Assert.Equal(-100, sheet.Total);
         Assert.Equal(120, ScoreModel.ApplyReadFake(sheet, Cfg));
-        Assert.Equal(300, ScoreModel.ApplyRoundWin(sheet, Cfg));
+        Assert.Equal(200, ScoreModel.ApplyRoundWin(sheet, Cfg));
 
-        Assert.Equal((320, 20, 300, 1), (sheet.Total, sheet.OrderPoints, sheet.RoundPoints, sheet.RoundsWon));
+        Assert.Equal((220, 20, 200, 1), (sheet.Total, sheet.OrderPoints, sheet.RoundPoints, sheet.RoundsWon));
     }
 
     // Friendly shown at 10, hidden at 11.6, grace 1.0.
@@ -191,7 +191,7 @@ public class ScoreModelTests
 
     // balance.md 3.1: rounds of 1,125 / 1,625 / 1,420.
     [Fact]
-    public void TheoreticalMax_BalanceDocScenario_Is4170()
+    public void TheoreticalMax_BalanceDocScenario_Is3870()
     {
         RoundScript r1 = new ScriptBuilder().Reveal(2.5, ZoneId.A_LONG).Reveal(6, ZoneId.A_SHORT).Build();
         RoundScript r2 = new ScriptBuilder().Reveal(2.5, ZoneId.B_MAIN).Reveal(6, ZoneId.VENT)
@@ -199,8 +199,8 @@ public class ScoreModelTests
         RoundScript r3 = new ScriptBuilder().Reveal(2.5, ZoneId.A_LONG).Reveal(4, ZoneId.VENT, friendly: true)
             .Reveal(6, ZoneId.A_SHORT).Build();
 
-        Assert.Equal(1125, ScoreModel.TheoreticalMax(new[] { r1 }, Cfg));
-        Assert.Equal(2750, ScoreModel.TheoreticalMax(new[] { r1, r2 }, Cfg));
-        Assert.Equal(4170, ScoreModel.TheoreticalMax(new[] { r1, r2, r3 }, Cfg));
+        Assert.Equal(1025, ScoreModel.TheoreticalMax(new[] { r1 }, Cfg));
+        Assert.Equal(2550, ScoreModel.TheoreticalMax(new[] { r1, r2 }, Cfg));
+        Assert.Equal(3870, ScoreModel.TheoreticalMax(new[] { r1, r2, r3 }, Cfg));
     }
 }

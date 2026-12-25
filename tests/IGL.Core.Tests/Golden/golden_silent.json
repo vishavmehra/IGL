@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "seed": 7,
-  "balanceHash": "A90A5090995C609C",
+  "balanceHash": "C95B25A7632625D0",
   "step": 0.0625,
   "inputs": [
     {
@@ -24,7 +24,7 @@
     "17 RevealShown id=1 zone=B_MAIN count=1 friendly=no window=1.6 shownAt=17",
     "18.625 RevealHidden id=1",
     "19 HintRequested hint=HINT_GIVE_ORDER",
-    "27 FightResolved site=B_SITE defendersWon=no pWin=0.32",
+    "27 FightResolved site=B_SITE defendersWon=no pWin=0.27",
     "27 VoiceLineRequested line=VL_LOSE_VALE speaker=Vale",
     "27 RoundEnded round=0 won=no score=0",
     "27 PhaseChanged RoundLive -> RoundResolve",
