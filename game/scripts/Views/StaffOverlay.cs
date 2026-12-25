@@ -14,6 +14,10 @@ namespace IGL.Game.Views;
 /// </summary>
 public sealed partial class StaffOverlay : Control, IGameView
 {
+    private const double WipeSeconds = 0.4;
+
+    private double _wipeLeft;
+
     private const string Chord = "Ctrl+Shift+ ";
 
     private IGameHost? _host;
@@ -51,6 +55,11 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     public void Refresh(SessionView view)
     {
+        if (Screen(view.Phase) != Screen(_phase))
+        {
+            _wipeLeft = WipeSeconds;
+        }
+
         _phase = view.Phase;
         QueueRedraw();
     }
@@ -112,6 +121,12 @@ public sealed partial class StaffOverlay : Control, IGameView
 
     public override void _Process(double delta)
     {
+        if (_wipeLeft > 0)
+        {
+            _wipeLeft -= delta;
+            QueueRedraw();
+        }
+
         if (_confirmLeft > 0)
         {
             _confirmLeft -= delta;
@@ -125,6 +140,8 @@ public sealed partial class StaffOverlay : Control, IGameView
         {
             return;
         }
+
+        PaintWipe();
 
         // Rounds have their own HUD along the top, so the banner stays off them.
         if (!_host.VoiceAvailable && _phase is Phase.Attract or Phase.Calibrate or Phase.Result)
@@ -145,10 +162,38 @@ public sealed partial class StaffOverlay : Control, IGameView
         }
     }
 
+    // The three round phases are one screen; everything else is its own.
+    private static Phase Screen(Phase phase) =>
+        phase is Phase.RoundLive or Phase.RoundResolve ? Phase.RoundIntro : phase;
+
+    // Every change of screen passes through cloud: the new one is already there and the bank clears off it.
+    private void PaintWipe()
+    {
+        if (_wipeLeft <= 0)
+        {
+            return;
+        }
+
+        float left = (float)(_wipeLeft / WipeSeconds);
+        float cover = left * left;
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.92f * cover));
+        if (Motion.Reduced)
+        {
+            return;
+        }
+
+        for (int i = 0; i < 9; i++)
+        {
+            float side = i % 2 == 0 ? -1 : 1;
+            var at = new Vector2(960 + (side * (220 + ((i % 3) * 180) + ((1 - left) * 900))), 80 + (i * 118));
+            ScreenKit.Glow(this, at, new Vector2(1300, 520), ScreenKit.Fade(new Color("9a93a8"), 0.55f * left));
+        }
+    }
+
     private void PaintStaff()
     {
         const float x = ScreenKit.Margin;
-        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), ScreenKit.Fade(Palette.Navy, 0.97f));
+        DrawRect(new Rect2(0, 0, ScreenKit.Width, ScreenKit.Height), Palette.Navy);
 
         // "STAFF — keys · keys" becomes a heading and one row per key.
         string[] head = Strings.Get(Strings.StaffTitle).Split(" \u2014 ", 2);

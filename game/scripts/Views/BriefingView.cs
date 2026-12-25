@@ -9,7 +9,7 @@ namespace IGL.Game.Views;
 public sealed partial class BriefingView : ScreenView
 {
     private const double Stagger = 0.25;
-    private const float TileY = 590;
+    private const float TileY = 570;
 
     protected override bool Owns(Phase phase) => phase == Phase.Briefing;
 
@@ -49,6 +49,9 @@ public sealed partial class BriefingView : ScreenView
     {
         float alpha = Motion.Out(t);
         var at = new Vector2(360 + (index * 600), TileY + ((index - 1) * 46) + Motion.Rise(t));
+        var centre = at;
+        DrawSetTransform(centre, 0, new Vector2(1.25f, 1.25f));
+        at = Vector2.Zero;
         Island(at, alpha);
         var white = ScreenKit.Fade(Palette.CloudWhite, alpha);
         switch (index)
@@ -79,7 +82,9 @@ public sealed partial class BriefingView : ScreenView
                 break;
         }
 
-        float y = at.Y + 190;
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        at = centre;
+        float y = at.Y + 226;
         string say = Strings.Get(index switch { 0 => Strings.UiBriefEx1, 1 => Strings.UiBriefEx2, _ => Strings.UiBriefEx3 });
         if (keys)
         {
@@ -113,9 +118,7 @@ public sealed partial class BriefingView : ScreenView
         ScreenKit.Glow(this, foot + new Vector2(46, 8), new Vector2(150, 36), ScreenKit.Fade(Palette.Navy, 0.75f * alpha));
         var dark = ScreenKit.Fade(colour.Darkened(0.35f), alpha);
         var lit = ScreenKit.Fade(colour, alpha);
-        DrawSetTransform(foot, 0, new Vector2(1, 0.42f));
-        DrawCircle(Vector2.Zero, 34, dark);
-        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        DrawColoredPolygon(new[] { foot + new Vector2(-34, 0), foot + new Vector2(-17, -12), foot + new Vector2(17, -12), foot + new Vector2(34, 0), foot + new Vector2(17, 12), foot + new Vector2(-17, 12) }, dark);
         DrawColoredPolygon(new[] { foot + new Vector2(-28, 0), foot + new Vector2(-14, -66), foot + new Vector2(14, -66), foot + new Vector2(28, 0) }, dark);
         DrawColoredPolygon(new[] { foot + new Vector2(-28, 0), foot + new Vector2(-14, -66), foot + new Vector2(2, -66), foot + new Vector2(2, 0) }, lit);
         DrawCircle(foot + new Vector2(0, -84), 24, dark);

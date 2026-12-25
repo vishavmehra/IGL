@@ -241,7 +241,7 @@ public partial class HudView : Node2D, IGameView
         if (!Mathf.IsEqualApprox(_scoreShown, _total))
         {
             _scoreShown = Mathf.MoveToward(_scoreShown, _total, Mathf.Max(60f, Mathf.Abs(_total - _scoreShown) * 4f) * dt);
-            _score = Mathf.RoundToInt(_scoreShown).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            _score = Mathf.RoundToInt(_scoreShown).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
             changed = true;
         }
 

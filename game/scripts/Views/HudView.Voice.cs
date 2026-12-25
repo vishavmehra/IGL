@@ -10,9 +10,10 @@ namespace IGL.Game.Views;
 /// </summary>
 public partial class HudView
 {
-    private const float StripLeft = 640;
-    private const float StripWidth = 640;
+    private const float StripLeft = 650;
+    private const float StripWidth = 620;
     private const float StripBottom = 1046;
+    private const float KeysLeft = 718;
 
     private static readonly string[] KeyHelp =
     {
@@ -23,82 +24,67 @@ public partial class HudView
 
     private void DrawVoice()
     {
-        float top = _keyboard ? DrawKeyStrip() : DrawWaveStrip();
-        DrawOrder(_keyboard && _heardLeft > 0 ? top - 148 : top - 40);
-        if (_heardLeft <= 0)
-        {
-            return;
-        }
-
-        // In voice mode the words take the waveform's place; over the keys they stand above them.
+        float words;
         if (_keyboard)
         {
-            DrawHeard(top - 62, surface: true);
+            DrawKeys();
+            words = 772;
         }
-        else if (!_talking)
+        else
         {
-            DrawHeard(984, surface: false);
-        }
-    }
-
-    private float DrawKeyStrip()
-    {
-        var strip = new Rect2(StripLeft, 836, StripWidth, StripBottom - 836);
-        ScreenKit.Surface(this, strip, 0.94f, 24);
-        ScreenKit.Text(this, Strings.Get(Strings.UiBoardKeyboard), 960, 862, ScreenKit.Small, Palette.Gold, StripWidth - 40);
-        for (var i = 0; i < KeyHelp.Length; i++)
-        {
-            string line = Strings.Get(KeyHelp[i]);
-            float width = Glyphs.KeyLine(this, line, 0, 0, ScreenKit.Small, Palette.CloudWhite, draw: false);
-            Glyphs.KeyLine(this, line, 960 - (width / 2), 904 + (i * 40), ScreenKit.Small, Palette.CloudWhite);
+            DrawWaveStrip();
+            words = 842;
         }
 
-        return strip.Position.Y;
-    }
+        DrawOrder(_heardLeft > 0 ? words - 98 : words + 30);
 
-    private float DrawWaveStrip()
-    {
-        // The strip swells when it wakes: the button is felt even from the back of the queue.
-        float awake = _talking || _heardLeft > 0 ? 1 : 0;
-        float t = Motion.Out(Motion.At(_time - (_talking ? _talkAt : _heardLeft > 0 ? _heardAt : _talkAt), 0, 0.25));
-        float grow = Motion.Reduced ? awake : awake > 0 ? t : 1 - t;
-        float height = 92 + (36 * grow);
-        var strip = new Rect2(StripLeft, StripBottom - height, StripWidth, height);
-        if (_talking)
-        {
-            ScreenKit.Glow(this, strip.GetCenter(), new Vector2(StripWidth * 1.5f, height * 2.6f), ScreenKit.Fade(Palette.Gold, 0.28f));
-        }
-
-        ScreenKit.Surface(this, strip, 0.95f, 28);
-        if (_talking)
-        {
-            DrawRect(new Rect2(StripLeft + 28, strip.Position.Y, StripWidth - 56, 4), Palette.Gold);
-        }
-
+        // While the button is held the strip is listening; old words step aside.
         if (_heardLeft > 0 && !_talking)
         {
-            return strip.Position.Y;
+            DrawHeard(words);
+        }
+    }
+
+    // Keys straight on the shade, in one left-aligned column: no box.
+    private void DrawKeys()
+    {
+        ScreenKit.Over(this, Strings.Get(Strings.UiBoardKeyboard), KeysLeft, 850, ScreenKit.Small, Palette.Gold);
+        for (var i = 0; i < KeyHelp.Length; i++)
+        {
+            Glyphs.KeyLine(this, Strings.Get(KeyHelp[i]), KeysLeft, 898 + (i * 48), ScreenKit.Small, Palette.CloudWhite);
+        }
+    }
+
+    private void DrawWaveStrip()
+    {
+        // The strip swells when it wakes: the button is felt even from the back of the queue.
+        float t = Motion.Out(Motion.At(_time - _talkAt, 0, 0.25));
+        float grow = Motion.Reduced ? (_talking ? 1 : 0) : _talking ? t : 1 - t;
+        float height = 84 + (52 * grow);
+        float width = StripWidth + (80 * grow);
+        var strip = new Rect2(960 - (width / 2), StripBottom - height, width, height);
+        if (grow > 0)
+        {
+            ScreenKit.Glow(this, strip.GetCenter(), new Vector2(width * 1.5f, height * 2.8f), ScreenKit.Fade(Palette.Gold, 0.3f * grow));
         }
 
+        ScreenKit.Surface(this, strip, 0.95f, height / 2);
         float mid = strip.GetCenter().Y;
-        var button = new Vector2(StripLeft + 66, mid);
-        DrawCircle(button, 36, _talking ? Palette.Gold : Palette.ZoneOutline);
+        var button = new Vector2(strip.Position.X + (height / 2), mid);
+        DrawCircle(button, 32 + (8 * grow), _talking ? Palette.Gold : Palette.ZoneOutline);
         Microphone(button, _talking ? Palette.Navy : Palette.CloudWhite);
 
-        const float from = StripLeft + 130;
-        float step = (StripWidth - 162) / WaveBars;
+        float from = strip.Position.X + height + 12;
+        float step = (strip.End.X - 48 - from) / WaveBars;
         for (var i = 0; i < WaveBars; i++)
         {
-            float x = from + (i * step);
-            // Taller toward the newest sample; a living floor shows it is listening even in a pause.
+            // A living floor shows it is listening even in a pause; at rest a slow breath says it is there.
             float level = _talking ? _wave[i] : 0;
-            float idle = _talking ? 5 + (4 * Mathf.Sin((float)(_time * 9) + (i * 0.7f))) : 0;
-            float h = Mathf.Max(5, idle + (level * (height - 36)));
-            var colour = _talking ? ScreenKit.Fade(Palette.Gold, 0.45f + (0.55f * i / WaveBars)) : ScreenKit.Fade(Palette.CloudWhite, 0.32f);
-            DrawRect(new Rect2(x, mid - (h / 2), step - 3.5f, h), colour);
+            float idle = _talking ? 6 + (5 * Mathf.Sin((float)(_time * 9) + (i * 0.7f))) : 0;
+            float h = Mathf.Max(6, idle + (level * (height - 40)));
+            var colour = _talking ? ScreenKit.Fade(Palette.Gold, 0.45f + (0.55f * i / WaveBars)) : ScreenKit.Fade(Palette.CloudWhite, 0.3f);
+            DrawRect(new Rect2(from + (i * step), mid - (h / 2), step - 3.5f, h), colour);
         }
-
-        return strip.Position.Y;
     }
 
     private void Microphone(Vector2 at, Color colour)
@@ -110,7 +96,8 @@ public partial class HudView
         DrawLine(at + new Vector2(0, 12), at + new Vector2(0, 20), colour, 3.5f);
     }
 
-    private void DrawHeard(float y, bool surface)
+    // The recognised words, set large straight over the scene.
+    private void DrawHeard(float y)
     {
         var tint = _mark switch
         {
@@ -119,26 +106,22 @@ public partial class HudView
             Mark.Bad => Palette.SignalRed,
             _ => Palette.CloudWhite,
         };
-        float badge = _mark == Mark.None ? 0 : 96;
-        float max = StripWidth - 72 - badge;
-        int size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 92, max);
+        float badge = _mark == Mark.None ? 0 : 108;
+        float max = 1040 - badge;
+        int size = ScreenKit.FitSize(ScreenKit.Heavy, _heard, 120, max);
         float width = ScreenKit.Measure(ScreenKit.Heavy, _heard, size);
         float left = 960 - ((width + badge) / 2);
         float rise = Motion.Rise(Motion.At(_time - _heardAt, 0, 0.25), 24);
-        if (surface)
-        {
-            ScreenKit.Surface(this, new Rect2(left - 36, y - 54 + rise, width + badge + 72, 108), 0.95f, 24);
-        }
-
-        ScreenKit.Text(this, _heard, left, y + rise, size, _unrecognised ? Palette.Dim : Palette.CloudWhite, max, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Glow(this, new Vector2(960, y), new Vector2(width + badge + 420, 260), ScreenKit.Fade(Palette.Navy, 0.85f));
+        ScreenKit.Over(this, _heard, left, y + rise, size, _unrecognised ? Palette.Dim : Palette.CloudWhite, max, ScreenKit.Heavy);
         if (_mark == Mark.None)
         {
             return;
         }
 
         // A filled badge with a drawn shape: tick, wave ("about") or cross.
-        var at = new Vector2(left + width + 58, y + rise);
-        DrawCircle(at, 38, tint);
+        var at = new Vector2(left + width + 68, y + rise);
+        DrawCircle(at, 40, tint);
         var ink = Palette.Navy;
         if (_mark == Mark.Bad)
         {

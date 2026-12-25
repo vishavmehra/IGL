@@ -7,8 +7,8 @@ namespace IGL.Game.Views;
 /// <summary>Quiet edges over the table: round and hit at the top, score, squad, captions and hints.</summary>
 public partial class HudView
 {
-    private const float CardWidth = 142;
-    private const float CardTop = 896;
+    private const float PieceWidth = 150;
+    private const float PieceY = 934;
 
     private string? _scoreLabel;
 
@@ -40,8 +40,10 @@ public partial class HudView
     private void Shade()
     {
         var clear = ScreenKit.Fade(Palette.Navy, 0);
-        ScreenKit.Bands(this, 830, ScreenKit.Height, clear, ScreenKit.Fade(Palette.Navy, 0.6f));
-        ScreenKit.Glow(this, new Vector2(1900, 20), new Vector2(820, 420), ScreenKit.Fade(Palette.Navy, 0.75f));
+        ScreenKit.Bands(this, 760, 900, clear, ScreenKit.Fade(Palette.Navy, 0.55f));
+        ScreenKit.Bands(this, 900, ScreenKit.Height, ScreenKit.Fade(Palette.Navy, 0.55f), ScreenKit.Fade(Palette.Navy, 0.9f));
+        ScreenKit.Glow(this, new Vector2(1920, 0), new Vector2(980, 520), ScreenKit.Fade(Palette.Navy, 0.85f));
+        ScreenKit.Glow(this, new Vector2(0, 0), new Vector2(1300, 380), ScreenKit.Fade(Palette.Navy, 0.6f));
     }
 
     // Round and time to the hit are one hanging plate, the strongest thing at the top.
@@ -75,9 +77,9 @@ public partial class HudView
     private void DrawScore()
     {
         _scoreLabel ??= Strings.Get(Strings.UiResultScore);
-        float right = ScreenKit.Width - ScreenKit.Edge - 8;
-        ScreenKit.Over(this, _scoreLabel, right, 36, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
-        ScreenKit.Over(this, _score, right, 104, 124, Palette.Gold, 420, ScreenKit.Heavy, HorizontalAlignment.Right);
+        float right = ScreenKit.Width - ScreenKit.Edge - 16;
+        ScreenKit.Over(this, _scoreLabel, right, 40, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Right);
+        ScreenKit.Over(this, _score, right, 120, 124, Palette.Gold, 420, ScreenKit.Heavy, HorizontalAlignment.Right);
         if (_popupLeft <= 0)
         {
             return;
@@ -87,31 +89,29 @@ public partial class HudView
         var colour = _popupGain ? Palette.Gold : Palette.SignalRed;
         colour.A = Mathf.Clamp(_popupLeft * 3, 0, 1);
         float rise = Motion.Rise(Motion.At(age, 0, 0.3), 30);
-        ScreenKit.Over(this, _popup, right, 200 + rise, 80, colour, 320, ScreenKit.Heavy, HorizontalAlignment.Right);
+        ScreenKit.Over(this, _popup, right, 216 + rise, 80, colour, 320, ScreenKit.Heavy, HorizontalAlignment.Right);
     }
 
+    // The four are pieces standing on the edge of the table, not cards.
     private void DrawSquad()
     {
         for (var i = 0; i < _botNames.Length; i++)
         {
-            float x = ScreenKit.Edge + (i * (CardWidth + 8));
+            float x = ScreenKit.Edge + (i * PieceWidth) + (PieceWidth / 2);
             float t = Motion.At(_time - _botChangedAt[i], 0, 0.45);
+            bool ordered = _botOrders[i].Length > 0;
             // A new order hops the piece: it has weight and it answers.
-            float hop = _botOrders[i].Length > 0 && !Motion.Reduced ? Mathf.Sin(t * Mathf.Pi) * 18 : 0;
-            var card = new Rect2(x, CardTop - hop, CardWidth, 152);
-            ScreenKit.Surface(this, card, 0.93f, 18);
-            var centre = new Vector2(x + (CardWidth / 2), card.Position.Y + 8);
-            Glyphs.Emblem(this, (BotId)i, centre, 40);
-            ScreenKit.Text(this, _botNames[i], centre.X, card.Position.Y + 76, 40, Palette.CloudWhite, CardWidth - 12, ScreenKit.Heavy);
-            var line = new Vector2(x + 30, card.Position.Y + 100);
-            if (_botOrders[i].Length > 0)
+            float hop = ordered && !Motion.Reduced ? Mathf.Sin(t * Mathf.Pi) * 22 : 0;
+            ScreenKit.Glow(this, new Vector2(x + 8, PieceY + 40), new Vector2(130, 34), ScreenKit.Fade(Palette.Navy, 0.9f));
+            Glyphs.Emblem(this, (BotId)i, new Vector2(x, PieceY - hop), 44);
+            ScreenKit.Over(this, _botNames[i], x, 1006, 40, Palette.CloudWhite, PieceWidth - 8, ScreenKit.Heavy, HorizontalAlignment.Center);
+            if (ordered)
             {
-                DrawRect(new Rect2(line, new Vector2(CardWidth - 60, 3)), Palette.SkyBlue);
-                ScreenKit.Text(this, _botOrders[i], centre.X, card.Position.Y + 128, ScreenKit.Small, Palette.Gold, CardWidth - 10, ScreenKit.Narrow);
+                ScreenKit.Over(this, _botOrders[i], x, 1048, ScreenKit.Small, Palette.Gold, PieceWidth - 6, ScreenKit.Narrow, HorizontalAlignment.Center);
             }
             else
             {
-                DrawRect(new Rect2(line, new Vector2(CardWidth - 60, 3)), ScreenKit.Fade(Palette.CloudWhite, 0.18f));
+                DrawRect(new Rect2(x - 18, 1046, 36, 4), ScreenKit.Fade(Palette.CloudWhite, 0.25f));
             }
         }
     }
@@ -120,31 +120,31 @@ public partial class HudView
     {
         if (_captionNewLeft > 0)
         {
-            DrawCaption(828, _speakerNew, _captionNew);
+            DrawCaption(56, _speakerNew, _captionNew);
         }
 
         if (_captionOldLeft > 0)
         {
-            DrawCaption(778, _speakerOld, _captionOld);
+            DrawCaption(108, _speakerOld, _captionOld);
         }
     }
 
     private void DrawCaption(float y, string speaker, string line)
     {
-        float x = ScreenKit.Edge + 8;
-        float name = ScreenKit.Measure(ScreenKit.Heavy, speaker, 38);
-        ScreenKit.Over(this, speaker, x, y, 38, Palette.SkyBlue, font: ScreenKit.Heavy);
-        ScreenKit.Over(this, line, x + name + 14, y, ScreenKit.Body, Palette.CloudWhite, 560 - name);
+        float x = ScreenKit.Edge + 16;
+        float name = ScreenKit.Measure(ScreenKit.Heavy, speaker, 44);
+        ScreenKit.Over(this, speaker, x, y, 44, Palette.SkyBlue, font: ScreenKit.Heavy);
+        ScreenKit.Over(this, line, x + name + 14, y, ScreenKit.Body, Palette.CloudWhite, 640 - name);
     }
 
     private void DrawHints()
     {
-        DrawHint(1006, _hintFirst, 1);
+        DrawHint(1008, _hintFirst, 1);
 
         // The newest hint is the one that matters; keyboard mode shows only that.
         if (!_keyboard)
         {
-            DrawHint(930, _hintSecond, 0.8f);
+            DrawHint(948, _hintSecond, 0.75f);
         }
     }
 
@@ -155,13 +155,11 @@ public partial class HudView
             return;
         }
 
-        const float max = 544;
-        float right = ScreenKit.Width - ScreenKit.Edge;
+        const float max = 560;
+        float right = ScreenKit.Width - ScreenKit.Edge - 16;
         float width = Mathf.Min(ScreenKit.Measure(ScreenKit.Bold, hint, ScreenKit.Body), max);
-        var box = new Rect2(right - width - 52, y - 30, width + 52, 60);
-        ScreenKit.Surface(this, box, 0.92f * alpha, 14);
-        DrawRect(new Rect2(box.Position.X, box.Position.Y + 14, 5, 32), ScreenKit.Fade(Palette.Gold, alpha));
-        ScreenKit.Text(this, hint, box.Position.X + 28, y, ScreenKit.Body, ScreenKit.Fade(Palette.CloudWhite, alpha), max, align: HorizontalAlignment.Left);
+        DrawRect(new Rect2(right - width - 24, y - 17, 5, 34), ScreenKit.Fade(Palette.Gold, alpha));
+        ScreenKit.Over(this, hint, right, y, ScreenKit.Body, ScreenKit.Fade(Palette.CloudWhite, alpha), max, align: HorizontalAlignment.Right);
     }
 
     private void DrawRoundTitle()
@@ -175,15 +173,16 @@ public partial class HudView
         float t = Motion.At(_time - _roundAt, 0, 0.45);
         float alpha = Motion.Out(t);
         float slide = Motion.Reduced ? 0 : (1 - Motion.Land(t)) * -260;
-        var ink = ScreenKit.Fade(Palette.Navy, 0.88f * alpha);
-        var clear = ScreenKit.Fade(Palette.Navy, 0.1f * alpha);
-        DrawPolygon(new[] { new Vector2(0, 270), new Vector2(1920, 310), new Vector2(1920, 650), new Vector2(0, 690) },
-            new[] { ink, clear, clear, ink });
-        ScreenKit.Over(this, parts[0], ScreenKit.Margin + slide, 440, 290, ScreenKit.Fade(Palette.CloudWhite, alpha), 1300, ScreenKit.Heavy);
-        DrawRect(new Rect2(ScreenKit.Margin + slide, 578, 150, 10), ScreenKit.Fade(Palette.Gold, alpha));
+        var ink = ScreenKit.Fade(Palette.Navy, 0.82f * alpha);
+        var clear = ScreenKit.Fade(Palette.Navy, 0);
+        ScreenKit.Bands(this, 190, 330, clear, ink);
+        ScreenKit.Bands(this, 330, 660, ink, ink);
+        ScreenKit.Bands(this, 660, 800, ink, clear);
+        ScreenKit.Over(this, parts[0], ScreenKit.Margin + slide, 420, 300, ScreenKit.Fade(Palette.CloudWhite, alpha), 1300, ScreenKit.Heavy);
+        DrawRect(new Rect2(ScreenKit.Margin + slide, 630, 150, 10), ScreenKit.Fade(Palette.Gold, alpha));
         if (parts.Length > 1)
         {
-            ScreenKit.Over(this, parts[1], ScreenKit.Margin + 180 + slide, 590, 96, ScreenKit.Fade(Palette.Gold, alpha), font: ScreenKit.Heavy);
+            ScreenKit.Over(this, parts[1], ScreenKit.Margin + 184 + slide, 634, 100, ScreenKit.Fade(Palette.Gold, alpha), font: ScreenKit.Heavy);
         }
     }
 

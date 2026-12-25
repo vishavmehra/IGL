@@ -227,28 +227,23 @@ public sealed partial class InitialsView : ScreenView
             Tile(i);
         }
 
-        // Help sits in one column beside the letters, keys drawn as keys.
-        const float help = 1290;
-        ScreenKit.Surface(this, new Rect2(help - 36, 392, 630, 330), 0.88f, 26);
-        float y = 446;
-        foreach (string part in (Strings.Get(Strings.UiInitialsHelp) + " \u00B7 "
-            + Strings.Get(view.KeyboardMode ? Strings.UiInitialsHelpSaveKeys : Strings.UiInitialsHelpSave)).Split(" \u00B7 "))
-        {
-            // One instruction per row; a row that names a key shows the key.
-            Glyphs.KeyLine(this, part, help, y, ScreenKit.Body, Palette.CloudWhite);
-            y += 62;
-        }
+        // One line of help under the letters, keys drawn as keys.
+        string help = Strings.Get(Strings.UiInitialsHelp) + " \u00B7 "
+            + Strings.Get(view.KeyboardMode ? Strings.UiInitialsHelpSaveKeys : Strings.UiInitialsHelpSave);
+        float width = Glyphs.KeyLine(this, help, 0, 0, ScreenKit.Body, Palette.CloudWhite, draw: false);
+        float scale = Mathf.Min(1, (ScreenKit.Width - (x * 2)) / width);
+        Glyphs.KeyLine(this, help, x, 920, scale < 1 ? ScreenKit.Small : ScreenKit.Body, Palette.CloudWhite);
 
         if (Input.GetConnectedJoypads().Count > 0)
         {
-            ScreenKit.Over(this, PadHelp, x, 910, ScreenKit.Body, Palette.CloudWhite, 1100);
+            ScreenKit.Over(this, PadHelp, x, 974, ScreenKit.Body, Palette.Dim, 1100);
         }
 
         double total = host.Config.InitialsTimeoutSeconds;
         double left = view.PhaseTimeLeft ?? total;
-        ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpWait), x, 968, ScreenKit.Body, Palette.SkyBlue, 1100);
         ScreenKit.Over(this, ((int)Math.Ceiling(left)).ToString(System.Globalization.CultureInfo.InvariantCulture),
-            ScreenKit.Width - x, 960, 128, Palette.CloudWhite, 200, ScreenKit.Heavy, HorizontalAlignment.Right);
+            ScreenKit.Width - x, 520, 300, Palette.CloudWhite, 400, ScreenKit.Heavy, HorizontalAlignment.Right);
+        ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpWait), ScreenKit.Width - x, 700, ScreenKit.Body, Palette.SkyBlue, 600, align: HorizontalAlignment.Right);
         ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), left / total, Palette.SkyBlue);
     }
 
@@ -256,7 +251,7 @@ public sealed partial class InitialsView : ScreenView
     {
         bool active = i == _cursor;
         float t = Motion.At(Shown - _movedAt, 0, 0.25);
-        var box = new Rect2(ScreenKit.Margin + (i * 344), 404, 312, 400);
+        var box = new Rect2(ScreenKit.Margin + (i * 372), 390, 340, 430);
         if (active)
         {
             box.Position += new Vector2(0, -18 * (Motion.Reduced ? 1 : Motion.Land(t)));
@@ -266,7 +261,7 @@ public sealed partial class InitialsView : ScreenView
         ScreenKit.Surface(this, box, active ? 0.97f : 0.7f, 30);
         char letter = _letters[i] != '\0' ? _letters[i] : active && !_typing ? Alphabet[0] : ' ';
         var centre = box.GetCenter();
-        ScreenKit.Text(this, letter.ToString(), centre.X, centre.Y, 300, active ? Palette.Gold : Palette.CloudWhite, 280, ScreenKit.Heavy);
+        ScreenKit.Text(this, letter.ToString(), centre.X, centre.Y, 340, active ? Palette.Gold : Palette.CloudWhite, 280, ScreenKit.Heavy);
         if (_letters[i] == '\0' && letter == ' ')
         {
             DrawRect(new Rect2(centre.X - 70, box.End.Y - 70, 140, 12), ScreenKit.Fade(Palette.CloudWhite, active ? 0.8f : 0.3f));

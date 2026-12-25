@@ -16,7 +16,7 @@ public static class BoardPainter
         string[] words = Strings.Get(Strings.UiBoardTitle).Split(' ');
         for (int i = 0; i < words.Length; i++)
         {
-            ScreenKit.Over(canvas, words[i], x, y + (i * 160), 190, i == words.Length - 1 ? Palette.Gold : Palette.CloudWhite, 600, ScreenKit.Heavy);
+            ScreenKit.Over(canvas, words[i], x, y + (i * 182), 190, i == words.Length - 1 ? Palette.Gold : Palette.CloudWhite, 600, ScreenKit.Heavy);
         }
     }
 
@@ -40,7 +40,8 @@ public static class BoardPainter
             if (mine)
             {
                 // Your row is a solid gold bar that grows into place, so the eye finds it.
-                var bar = new Rect2(x, y + 2, w, rowHeight - 4).Grow(26 * pop);
+                // Wider than the table, never taller: it must not cover its neighbours.
+                var bar = new Rect2(x - (40 * pop), y + 2, w + (80 * pop), rowHeight - 4);
                 ScreenKit.Surface(canvas, bar, 1, 16, Palette.Gold);
                 ink = gold = Palette.Navy;
             }

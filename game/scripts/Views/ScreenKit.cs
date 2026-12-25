@@ -74,10 +74,18 @@ public static class ScreenKit
         };
         var at = new Vector2(left, y + (size * (font == _heavy ? 0.36f : 0.35f)));
         float a = colour.A;
-        canvas.DrawStringOutline(font, at + new Vector2(0, size * 0.05f), text, HorizontalAlignment.Left, -1, size,
-            Mathf.Max(8, size / 7), Fade(Palette.Navy, 0.22f * a));
-        canvas.DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size,
-            Mathf.Max(4, size / 18), Fade(Palette.Navy, 0.6f * a));
+        if (size >= 100)
+        {
+            // Huge type carries itself: one soft drop, never a sticker rim.
+            canvas.DrawString(font, at + new Vector2(0, size * 0.03f), text, HorizontalAlignment.Left, -1, size, Fade(Palette.Navy, 0.4f * a));
+        }
+        else
+        {
+            canvas.DrawStringOutline(font, at + new Vector2(0, 2), text, HorizontalAlignment.Left, -1, size,
+                Mathf.Max(6, size / 7), Fade(Palette.Navy, 0.3f * a));
+            canvas.DrawStringOutline(font, at, text, HorizontalAlignment.Left, -1, size, 3, Fade(Palette.Navy, 0.55f * a));
+        }
+
         canvas.DrawString(font, at, text, HorizontalAlignment.Left, -1, size, colour);
     }
 
@@ -149,9 +157,9 @@ public static class ScreenKit
         _box ??= new StyleBoxFlat { AntiAliasing = true };
         _box.BgColor = Fade(fill ?? Palette.Navy, alpha);
         _box.SetCornerRadiusAll((int)radius);
-        _box.ShadowSize = 22;
-        _box.ShadowOffset = new Vector2(0, 10);
-        _box.ShadowColor = new Color(0, 0, 0, 0.38f * alpha);
+        _box.ShadowSize = 12;
+        _box.ShadowOffset = new Vector2(0, 8);
+        _box.ShadowColor = new Color(0, 0, 0, 0.26f * alpha);
         canvas.DrawStyleBox(_box, r);
         canvas.DrawLine(new Vector2(r.Position.X + radius, r.Position.Y + 1), new Vector2(r.End.X - radius, r.Position.Y + 1),
             Fade(Palette.Warm, 0.35f * alpha), 1.5f);

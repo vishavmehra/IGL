@@ -12,6 +12,7 @@ namespace IGL.Game.Views;
 public sealed partial class ResultView : ScreenView
 {
     private const double CountUpSeconds = 1.2;
+    private const float Column = ScreenKit.Margin + 8;
 
     // Which rounds were won, in order; the summary only carries how many.
     private readonly Dictionary<int, bool> _rounds = new();
@@ -68,7 +69,7 @@ public sealed partial class ResultView : ScreenView
         for (int i = 0; i < rounds; i++)
         {
             float t = Motion.At(Shown, CountUpSeconds + 0.2 + (i * 0.15), 0.3);
-            var at = new Vector2(ScreenKit.Margin + 44 + (i * 124), 610 + Motion.Rise(t, 20));
+            var at = new Vector2(Column + 44 + (i * 112), 610 + Motion.Rise(t, 20));
             bool won = _rounds.GetValueOrDefault(i);
             var colour = ScreenKit.Fade(won ? Palette.Mint : Palette.SignalRed, Motion.Out(t));
             DrawCircle(at, 44, ScreenKit.Fade(Palette.Navy, 0.85f));
@@ -83,7 +84,7 @@ public sealed partial class ResultView : ScreenView
                 DrawLine(at + new Vector2(-16, 16), at + new Vector2(16, -16), colour, 9, true);
             }
 
-            ScreenKit.Over(this, (i + 1).ToString(CultureInfo.InvariantCulture), at.X, 690, ScreenKit.Body, Palette.Dim, align: HorizontalAlignment.Center);
+            ScreenKit.Over(this, (i + 1).ToString(CultureInfo.InvariantCulture), at.X, 690, ScreenKit.Small, Palette.Dim, align: HorizontalAlignment.Center);
         }
     }
 
@@ -91,18 +92,18 @@ public sealed partial class ResultView : ScreenView
     private void PaintWhy(SessionView view)
     {
         int[] points = { view.Score.CallPoints, view.Score.OrderPoints, view.Score.RoundPoints };
-        float at = ScreenKit.Margin + 6;
-        ScreenKit.Surface(this, new Rect2(ScreenKit.Margin - 24, 762, 860, 116), 0.85f, 22);
+        DrawRect(new Rect2(Column, 740, 820, 2), ScreenKit.Fade(Palette.CloudWhite, 0.18f));
         for (int i = 0; i < 3; i++)
         {
-            var icon = new Vector2(at + 30, 820);
+            float at = Column + (i * 290);
+            var icon = new Vector2(at + 28, 806);
             switch (i)
             {
                 case 0:
                     Icons.Crosshair(this, icon, 28, Palette.SkyBlue);
                     break;
                 case 1:
-                    Icons.Arrow(this, icon - new Vector2(28, 0), icon + new Vector2(32, 0), 13, Palette.SkyBlue);
+                    Icons.Arrow(this, icon - new Vector2(28, 0), icon + new Vector2(30, 0), 13, Palette.SkyBlue);
                     break;
                 default:
                     Icons.Flag(this, icon, 28, Palette.SkyBlue);
@@ -110,9 +111,10 @@ public sealed partial class ResultView : ScreenView
             }
 
             string text = points[i] < 0 ? "-" + Number(-points[i]) : Number(points[i]);
-            ScreenKit.Text(this, text, at + 84, 820, 76, Palette.CloudWhite, 180, ScreenKit.Heavy, HorizontalAlignment.Left);
-            at += 284;
+            ScreenKit.Over(this, text, at + 76, 806, 80, Palette.CloudWhite, 190, ScreenKit.Heavy);
         }
+
+        DrawRect(new Rect2(Column, 870, 820, 2), ScreenKit.Fade(Palette.CloudWhite, 0.18f));
     }
 
     private void PaintTitle(ResultSummary result)
@@ -123,13 +125,13 @@ public sealed partial class ResultView : ScreenView
             return;
         }
 
-        var at = new Vector2(1480, 250 + Motion.Rise(t, -90));
+        var at = new Vector2(1480, 260 + Motion.Rise(t, -90));
         ScreenKit.Glow(this, new Vector2(1480, 420), new Vector2(940, 760), ScreenKit.Fade(Palette.Navy, 0.75f));
         Glyphs.Medal(this, at, 130 * (Motion.Reduced ? 1 : Motion.Land(t)), result.RoundsWon);
-        ScreenKit.Over(this, result.Title, 1480, 535, 132, ScreenKit.Fade(Palette.CloudWhite, Motion.Out(t)), 780, ScreenKit.Heavy, HorizontalAlignment.Center);
+        ScreenKit.Over(this, result.Title, 1480, 570, 144, ScreenKit.Fade(Palette.CloudWhite, Motion.Out(t)), 780, ScreenKit.Heavy, HorizontalAlignment.Center);
     }
 
-    // One best stat, large; accuracy and the field comparison under it, then the best call.
+    // One best stat, large, with the field comparison under it.
     private void PaintBest(ResultSummary result)
     {
         const float x = 1480;
@@ -138,12 +140,12 @@ public sealed partial class ResultView : ScreenView
         string best = result.FastestMs is { } ms
             ? Strings.Format(Strings.UiResultFastest, ("ms", ms.ToString(CultureInfo.InvariantCulture)))
             : accuracy;
-        ScreenKit.Over(this, best, x, 660, 80, Palette.CloudWhite, wide, ScreenKit.Heavy, HorizontalAlignment.Center);
-        float y = 732;
+        ScreenKit.Over(this, best, x, 760, 104, Palette.CloudWhite, wide, ScreenKit.Heavy, HorizontalAlignment.Center);
+        float y = 860;
         if (result.FastestMs is not null)
         {
             ScreenKit.Over(this, accuracy, x, y, ScreenKit.Label, Palette.CloudWhite, wide, align: HorizontalAlignment.Center);
-            y += 56;
+            y += 60;
         }
 
         if (result.FasterThanPct is { } pct)
@@ -157,10 +159,12 @@ public sealed partial class ResultView : ScreenView
             return;
         }
 
-        ScreenKit.Surface(this, new Rect2(x - 340, 862, 680, 156), 0.9f, 24);
-        ScreenKit.Text(this, Strings.Get(Strings.UiReplayTitle), x - 300, 900, ScreenKit.Small, Palette.Dim, 420, align: HorizontalAlignment.Left);
-        ScreenKit.Text(this, CallText.Phrase(call), x - 300, 966, 84, Palette.CloudWhite, 420, ScreenKit.Heavy, HorizontalAlignment.Left);
-        Icons.Check(this, new Vector2(x + 140, 940), 26, Palette.Mint);
-        ScreenKit.Text(this, "+" + Number(call.Points), x + 300, 940, 72, Palette.Gold, 140, ScreenKit.Heavy, HorizontalAlignment.Right);
+        // The player's own words close the left column.
+        ScreenKit.Over(this, Strings.Get(Strings.UiReplayTitle), Column, 918, ScreenKit.Small, Palette.Dim);
+        string words = CallText.Phrase(call);
+        ScreenKit.Over(this, words, Column, 990, 96, Palette.CloudWhite, 540, ScreenKit.Heavy);
+        float after = Column + Mathf.Min(ScreenKit.Measure(ScreenKit.Heavy, words, 96), 540) + 56;
+        Icons.Check(this, new Vector2(after, 992), 26, Palette.Mint);
+        ScreenKit.Over(this, "+" + Number(call.Points), after + 56, 990, 96, Palette.Gold, 200, ScreenKit.Heavy);
     }
 }

@@ -20,8 +20,8 @@ public sealed partial class ReplayView : ScreenView
     private const double AnswerAt = 1.9;
 
     // Schematic placement: the 1920x1080 arena scaled into the lower right.
-    private const float MapScale = 0.4f;
-    private static readonly Vector2 MapOrigin = new(1140, 590);
+    private const float MapScale = 0.46f;
+    private static readonly Vector2 MapOrigin = new(1030, 560);
 
     private AudioStreamPlayer? _player;
     private bool _spoken;
@@ -132,33 +132,46 @@ public sealed partial class ReplayView : ScreenView
     {
         double t = Shown % LoopSeconds;
         Func<ZoneId, ArenaPoint> centres = ZoneCentres ?? host.Arena.Center;
-        ScreenKit.Glow(this, new Vector2(1550, 780), new Vector2(860, 560), ScreenKit.Fade(Palette.Navy, 0.85f));
+        var hub = MapOrigin + (new Vector2(960, 470) * MapScale);
+        ScreenKit.Glow(this, hub, new Vector2(1040, 660), ScreenKit.Fade(Palette.Navy, 0.85f));
+        DrawColoredPolygon(new[] { hub + new Vector2(-390, 0), hub + new Vector2(0, -180), hub + new Vector2(390, 0), hub + new Vector2(0, 180) }, new Color("333a5c"));
+        DrawColoredPolygon(new[] { hub + new Vector2(-390, 0), hub + new Vector2(0, 180), hub + new Vector2(390, 0), hub + new Vector2(0, 214) }, new Color("1d2242"));
+        Vector2 marked = Vector2.Zero;
         foreach (ZoneId zone in Enum.GetValues<ZoneId>())
         {
             ArenaPoint c = centres(zone);
             var at = MapOrigin + (new Vector2((float)c.X, (float)c.Y) * MapScale);
-            bool lit = zone == focus;
-            DrawSetTransform(at, 0, new Vector2(1, 0.55f));
-            DrawCircle(new Vector2(0, 12), lit ? 62 : 38, new Color("262b48"));
-            DrawCircle(Vector2.Zero, lit ? 62 : 38, lit ? new Color("a79f94") : new Color("575c78"));
-            DrawSetTransform(Vector2.Zero, 0, Vector2.One);
-            if (!lit)
+            if (zone == focus)
             {
+                marked = at;
                 continue;
             }
 
-            float ring = (float)(t % 1.0);
-            DrawArc(at, 56 + (ring * 60), 0, Mathf.Tau, 48, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 5, true);
-            if (t >= AnswerAt)
-            {
-                Icons.Check(this, at - new Vector2(0, 44), 30, Palette.Mint);
-            }
-            else
-            {
-                Icons.Enemy(this, at - new Vector2(0, 44), 26);
-            }
-
-            ScreenKit.Over(this, Strings.Get("ZONE_" + zone), at.X, at.Y + 76, 56, Palette.CloudWhite, 320, ScreenKit.Heavy, HorizontalAlignment.Center);
+            DrawSetTransform(at, 0, new Vector2(1, 0.5f));
+            DrawCircle(Vector2.Zero, 36, new Color("575c78"));
+            DrawSetTransform(Vector2.Zero, 0, Vector2.One);
         }
+
+        if (focus is not { } lit)
+        {
+            return;
+        }
+
+        // Drawn last, so nothing sits on the zone or its name.
+        DrawSetTransform(marked, 0, new Vector2(1, 0.5f));
+        DrawCircle(Vector2.Zero, 74, new Color("a79f94"));
+        float ring = (float)(t % 1.0);
+        DrawArc(Vector2.Zero, 74 + (ring * 60), 0, Mathf.Tau, 48, ScreenKit.Fade(Palette.SignalRed, 1 - ring), 7, true);
+        DrawSetTransform(Vector2.Zero, 0, Vector2.One);
+        if (t >= AnswerAt)
+        {
+            Icons.Check(this, marked - new Vector2(0, 40), 34, Palette.Mint);
+        }
+        else
+        {
+            Icons.Enemy(this, marked - new Vector2(0, 40), 30);
+        }
+
+        ScreenKit.Over(this, Strings.Get("ZONE_" + lit), marked.X, marked.Y + 74, 72, Palette.CloudWhite, 340, ScreenKit.Heavy, HorizontalAlignment.Center);
     }
 }

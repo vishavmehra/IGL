@@ -93,19 +93,19 @@ public sealed partial class AttractView : ScreenView
         }
 
         const float right = ScreenKit.Width - ScreenKit.Margin;
-        const float left = 1330;
-        ScreenKit.Surface(this, new Rect2(left - 34, 60, right - left + 68, 250 + (Math.Min(top.Count, 3) - 1) * 76), 0.82f, 26);
+        const float left = 1310;
+        ScreenKit.Glow(this, new Vector2(1700, 200), new Vector2(1200, 700), ScreenKit.Fade(Palette.Navy, 0.8f));
         string best = Strings.Format(Strings.UiAttractBest,
             ("score", Number(top[0].Score)), ("initials", top[0].Initials));
-        ScreenKit.Text(this, Strings.Get(Strings.UiBoardTitle), left, 112, ScreenKit.Small, Palette.Dim, right - left, align: HorizontalAlignment.Left);
-        ScreenKit.Text(this, best, left, 178, 68, Palette.Gold, right - left, ScreenKit.Heavy, HorizontalAlignment.Left);
+        ScreenKit.Over(this, Strings.Get(Strings.UiBoardTitle), left, 96, ScreenKit.Small, Palette.Dim, right - left);
+        ScreenKit.Over(this, best, left, 166, 72, Palette.Gold, right - left, ScreenKit.Heavy);
         for (int i = 1; i < Math.Min(top.Count, 3); i++)
         {
-            float y = 196 + (i * 76);
-            DrawRect(new Rect2(left, y - 40, right - left, 1), ScreenKit.Fade(Palette.CloudWhite, 0.14f));
-            ScreenKit.Text(this, (i + 1).ToString(CultureInfo.InvariantCulture), left, y, 40, Palette.Dim, 40, ScreenKit.Heavy, HorizontalAlignment.Left);
-            ScreenKit.Text(this, top[i].Initials, left + 56, y, 52, Palette.CloudWhite, 240, ScreenKit.Heavy, HorizontalAlignment.Left);
-            ScreenKit.Text(this, Number(top[i].Score), right, y, 52, Palette.CloudWhite, 200, ScreenKit.Heavy, HorizontalAlignment.Right);
+            float y = 186 + (i * 76);
+            DrawRect(new Rect2(left, y - 40, right - left, 2), ScreenKit.Fade(Palette.CloudWhite, 0.16f));
+            ScreenKit.Over(this, (i + 1).ToString(CultureInfo.InvariantCulture), left, y, 40, Palette.Dim, 40, ScreenKit.Heavy);
+            ScreenKit.Over(this, top[i].Initials, left + 56, y, 56, Palette.CloudWhite, 240, ScreenKit.Heavy);
+            ScreenKit.Over(this, Number(top[i].Score), right, y, 56, Palette.CloudWhite, 200, ScreenKit.Heavy, HorizontalAlignment.Right);
         }
     }
 
