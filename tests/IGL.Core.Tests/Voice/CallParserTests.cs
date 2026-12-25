@@ -140,6 +140,13 @@ public class CallParserTests
     [InlineData("mid b main", "- B_MAIN -")]
     [InlineData("tower garden", "- TOWER -")]
     [InlineData("mid the vent", "- MID -")]
+    // a lone letter yields to a named zone: "at" is often heard as "a"
+    [InlineData("three a tower", "3 TOWER -")]
+    [InlineData("three three a tower", "3 TOWER -")]
+    [InlineData("two a garden", "2 GARDEN -")]
+    [InlineData("one a mid", "1 MID -")]
+    [InlineData("two a vent", "2 VENT -")]
+    [InlineData("tower two b", "2 TOWER -")]
     [InlineData("", "?")]
     [InlineData("   ", "?")]
     [InlineData("[unk]", "?")]

@@ -1,3 +1,4 @@
+using IGL.Core.Config;
 using IGL.Game.Speech.Signal;
 
 namespace IGL.Voice.Tests;
@@ -46,6 +47,34 @@ public class FastPathTests
         path.Push("go a", 1.1);
         Assert.Null(path.Push("go a", 1.2));
         Assert.Equal("go a", path.Push("go a", 1.3));
+    }
+
+    // Partials from the game for a spoken "rotate, rotate A" (seconds after the press).
+    [Fact]
+    public void A_repeated_rotate_is_not_mistaken_for_rotate_b()
+    {
+        var cfg = new Balance();
+        var path = new FastPath(cfg.FastPathStableSeconds, cfg.FastPathRotateStableSeconds);
+        var partials = new[] { (0.696, "rotate"), (0.932, "rotate b"), (1.141, "rotate rotate"), (1.401, "rotate rotate a") };
+        var next = 0;
+        var text = "";
+        for (var now = 0.0; now < 2.5; now += 0.001) // the pipeline pushes the latest partial every frame
+        {
+            while (next < partials.Length && now >= partials[next].Item1) text = partials[next++].Item2;
+            Assert.Null(path.Push(text, now));
+        }
+    }
+
+    [Theory]
+    [InlineData("rotate a")]
+    [InlineData("rotate b")]
+    [InlineData("go b")]
+    public void A_rotate_order_waits_longer_than_other_orders(string text)
+    {
+        var path = new FastPath(0.15, 0.30);
+        path.Push(text, 1.0);
+        Assert.Null(path.Push(text, 1.29));
+        Assert.Equal(text, path.Push(text, 1.30));
     }
 
     [Fact]
