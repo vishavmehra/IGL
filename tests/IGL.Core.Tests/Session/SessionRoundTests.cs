@@ -1,5 +1,6 @@
 using IGL.Core.Arena;
 using IGL.Core.Config;
+using IGL.Core.Rounds;
 using IGL.Core.Session;
 
 namespace IGL.Core.Tests.Session;
@@ -88,5 +89,44 @@ public sealed class SessionRoundTests
             new[] { Strings.HintSayZone, Strings.HintGiveOrder, Strings.HintCounts },
             rig.Log.OfType<HintRequested>().Select(h => h.HintId));
         Assert.Empty(rig.View.Hints);                  // the counts hint hides when round 2 starts
+    }
+
+    /// <summary>testing.md: the Director may learn from every call, but a round keeps the script it started with.</summary>
+    [Fact]
+    public void Difficulty_never_changes_during_a_reveal_or_within_a_round()
+    {
+        var rig = new Rig();
+        rig.DriveTo(Phase.RoundIntro);
+        int learnedWhileVisible = 0;
+
+        for (int round = 0; round < rig.Cfg.RoundCount; round++)
+        {
+            rig.RunUntil(Phase.RoundIntro);
+            RoundScript script = rig.State.CurrentRound!;
+            RevealEvent[] atStart = script.Reveals.ToArray();
+            rig.RunUntil(Phase.RoundLive);
+            var due = new Dictionary<int, double>();
+
+            rig.RunUntil(() =>
+            {
+                Assert.Same(script, rig.State.CurrentRound);
+                Assert.Equal(atStart, script.Reveals);
+                foreach (var reveal in rig.State.Reveals.Where(r => r.HiddenAt > rig.Now).ToArray())
+                {
+                    if (due.TryAdd(reveal.Id, reveal.HiddenAt))
+                    {
+                        double skill = rig.State.Director.SkillEstimate;
+                        rig.Say(Rig.Words(reveal.Source.Zone));
+                        learnedWhileVisible += rig.State.Director.SkillEstimate != skill ? 1 : 0;
+                    }
+
+                    Assert.Equal(due[reveal.Id], reveal.HiddenAt);
+                }
+
+                return rig.Phase != Phase.RoundLive;
+            });
+        }
+
+        Assert.True(learnedWhileVisible > 3, "the Director never moved, so the test showed nothing");
     }
 }
