@@ -1,0 +1,300 @@
+using System;
+using System.Collections.Generic;
+using Godot;
+using IGL.Core.Arena;
+using IGL.Game.Views;
+
+namespace IGL.Game.Stage;
+
+/// <summary>Where the camera stands and how much the table is darkened behind the interface.</summary>
+public enum StageMood
+{
+    /// <summary>The playing view: everything framed between screen y 110 and 880.</summary>
+    Match,
+
+    /// <summary>Low, slowly circling view for the start screen; lightly darkened.</summary>
+    Attract,
+
+    /// <summary>Pushed in and well darkened, for screens that carry text.</summary>
+    Backdrop,
+}
+
+/// <summary>
+/// The Sky Table: the 3D world behind the 2D interface. Plane (1920x1080, y down) maps to
+/// x = (px - 960)/100, z = (py - 540)/100. For other screens: <see cref="SetMood"/>,
+/// <see cref="ScreenOf(ArenaPoint)"/>, <see cref="LowQuality"/>.
+/// </summary>
+public sealed partial class SkyStage : Node3D
+{
+    private const float Fov = 26f;
+    private const float FocalPixels = 2338.8f; // 540 / tan(Fov / 2)
+
+    private static SkyStage? _current;
+
+    private readonly Camera3D _camera = new() { Fov = Fov, Current = true };
+    private readonly ColorRect _dim = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
+    private readonly DirectionalLight3D _sun = new();
+    private readonly Godot.Environment _env = new();
+    private Vector3 _eye;
+    private Vector3 _look;
+    private Vector3 _homeEye;
+    private Vector3 _homeLook;
+    private float _shade;
+    private float _push;
+    private float _pushWanted;
+    private Vector3 _pushAt;
+    private float _clock;
+    private bool _low;
+    private StageMood? _forced;
+    private StageMood _auto = StageMood.Match;
+
+    /// <summary>Null when no match view has been created.</summary>
+    public static SkyStage? Current => _current is not null && IsInstanceValid(_current) ? _current : null;
+
+    public ArenaGraph Arena { get; } = new();
+
+    internal Stronghold Table { get; private set; } = null!;
+
+    internal CloudField Clouds { get; private set; } = null!;
+
+    internal GroundFx Ground { get; private set; } = null!;
+
+    /// <summary>No camera moves, slower clouds.</summary>
+    public bool ReducedMotion { get; set; }
+
+    /// <summary>Counts camera changes, so 2D labels redraw only when they moved.</summary>
+    public int Version { get; private set; }
+
+    /// <summary>Drops ambient occlusion, anti-aliasing and a quarter of the 3D resolution.</summary>
+    public bool LowQuality
+    {
+        get => _low;
+        set
+        {
+            _low = value;
+            ApplyQuality();
+        }
+    }
+
+    /// <summary>The stage, built under <paramref name="owner"/> by whichever view binds first.</summary>
+    internal static SkyStage Ensure(Node owner)
+    {
+        if (Current is { } stage)
+        {
+            return stage;
+        }
+
+        _current = new SkyStage { Name = "SkyStage" };
+        owner.AddChild(_current);
+        return _current;
+    }
+
+    /// <summary>Overrides the mood chosen from the game phase; null hands it back.</summary>
+    public void SetMood(StageMood? mood) => _forced = mood;
+
+    internal void SetPhaseMood(StageMood mood) => _auto = mood;
+
+    /// <summary>A gentle lean towards a plane point; amount 0..1.</summary>
+    internal void Push(Vector2 plane, float amount)
+    {
+        _pushAt = To3D(plane, 0f);
+        _pushWanted = Mathf.Clamp(amount, 0f, 1f);
+    }
+
+    public static Vector3 To3D(Vector2 plane, float height) =>
+        new((plane.X - 960f) / 100f, height, (plane.Y - 540f) / 100f);
+
+    /// <summary>Design-space (1920x1080) position of a plane point standing on the table.</summary>
+    public Vector2 ScreenOf(ArenaPoint point) => ScreenOf(ArenaLayout.ToGodot(point));
+
+    public Vector2 ScreenOf(Vector2 plane) => Project(To3D(plane, Table.HeightAt(plane)));
+
+    public Vector2 ScreenOf(Vector2 plane, float above) =>
+        Project(To3D(plane, Table.HeightAt(plane) + above));
+
+    // Own projection rather than Camera3D.UnprojectPosition: it stays in design pixels at any window size.
+    private Vector2 Project(Vector3 world) => Project(world, _camera.Transform);
+
+    private static Vector2 Project(Vector3 world, Transform3D camera)
+    {
+        var v = camera.AffineInverse() * world;
+        var k = FocalPixels / Mathf.Max(0.1f, -v.Z);
+        return new Vector2(960f + (v.X * k), 540f - (v.Y * k));
+    }
+
+    public override void _Ready()
+    {
+        ProcessPriority = -10; // the camera settles before views place their labels
+        Table = new Stronghold(Arena);
+        AddChild(Table);
+        Clouds = new CloudField(Table);
+        AddChild(Clouds);
+        Ground = new GroundFx(Table);
+        AddChild(Ground);
+        BuildLight();
+        AddChild(_camera);
+        var layer = new CanvasLayer { Layer = -1 };
+        AddChild(layer);
+        _dim.Size = new Vector2(1920, 1080);
+        _dim.Color = Colors.Transparent;
+        layer.AddChild(_dim);
+        Fit();
+        (_eye, _look) = (_homeEye, _homeLook);
+        Aim();
+        ApplyQuality();
+        foreach (var arg in OS.GetCmdlineUserArgs())
+        {
+            if (arg == "--lowq")
+            {
+                LowQuality = true;
+            }
+        }
+    }
+
+    public override void _ExitTree()
+    {
+        if (_current == this)
+        {
+            _current = null;
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        var step = (float)delta;
+        var mood = _forced ?? _auto;
+        _push = Mathf.Lerp(_push, mood == StageMood.Match ? _pushWanted : 0f, 1f - Mathf.Exp(-1.6f * step));
+        var eye = _homeEye;
+        var look = _homeLook;
+        var shade = 0f;
+        var arm = _homeEye - _homeLook;
+        if (mood == StageMood.Attract)
+        {
+            _clock += ReducedMotion ? 0f : step;
+            look = _homeLook + new Vector3(0, -0.4f, -0.5f);
+            var turned = arm.Rotated(Vector3.Right, 0.22f).Rotated(Vector3.Up, Mathf.Sin(_clock * 0.09f) * 0.28f);
+            eye = look + (turned * 0.96f);
+            shade = 0.30f;
+        }
+        else if (mood == StageMood.Backdrop)
+        {
+            look = _homeLook + new Vector3(0, 0, 0.4f);
+            eye = look + (arm.Rotated(Vector3.Right, 0.1f) * 0.84f);
+            shade = 0.64f;
+        }
+        else if (!ReducedMotion)
+        {
+            look = _homeLook.Lerp(_pushAt, _push * 0.16f);
+            eye = look + (arm * (1f - (_push * 0.055f)));
+        }
+
+        var weight = ReducedMotion ? 1f : 1f - Mathf.Exp(-4.5f * step);
+        var next = _eye.Lerp(eye, weight);
+        var at = _look.Lerp(look, weight);
+        if (next.DistanceSquaredTo(_eye) > 1e-7f || at.DistanceSquaredTo(_look) > 1e-7f)
+        {
+            (_eye, _look) = (next, at);
+            Aim();
+        }
+
+        _shade = Mathf.MoveToward(_shade, shade, step * (ReducedMotion ? 4f : 1.6f));
+        var tint = new Color(0.039f, 0.063f, 0.133f, _shade);
+        if (_dim.Color != tint)
+        {
+            _dim.Color = tint;
+        }
+    }
+
+    private void Aim()
+    {
+        _camera.Transform = new Transform3D(Basis.Identity, _eye).LookingAt(_look, Vector3.Up);
+        Version++;
+    }
+
+    // Finds the camera that puts every part of the table inside the free band of the screen.
+    private void Fit()
+    {
+        var points = new List<Vector3>();
+        foreach (var shape in ArenaLayout.Zones)
+        {
+            foreach (var corner in shape.Outline)
+            {
+                points.Add(To3D(corner, 0f));
+                points.Add(To3D(corner, 0.45f));
+            }
+        }
+
+        points.Add(To3D(new Vector2(960, 1050), 0f));
+        points.Add(To3D(new Vector2(960, 140), 1.75f)); // the tower's roof
+        var frame = new Rect2(70, 122, 1780, 752);
+
+        var pitch = Mathf.DegToRad(50f);
+        var back = new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch));
+        var look = new Vector3(0, 0, 0.3f);
+        var distance = 34f;
+        for (var i = 0; i < 40; i++)
+        {
+            var camera = new Transform3D(Basis.Identity, look + (back * distance)).LookingAt(look, Vector3.Up);
+            var box = new Rect2(Project(points[0], camera), Vector2.Zero);
+            foreach (var p in points)
+            {
+                box = box.Expand(Project(p, camera));
+            }
+
+            var over = Math.Max(box.Size.X / frame.Size.X, box.Size.Y / frame.Size.Y);
+            distance *= 1f + ((over - 1f) * 0.7f);
+            var off = box.GetCenter() - frame.GetCenter();
+            var perPixel = distance / FocalPixels;
+            look += new Vector3(off.X * perPixel, 0, off.Y * perPixel / Mathf.Sin(pitch)) * 0.8f;
+        }
+
+        _homeLook = look;
+        _homeEye = look + (back * distance);
+    }
+
+    private void BuildLight()
+    {
+        _env.BackgroundMode = Godot.Environment.BGMode.Color;
+        _env.BackgroundColor = new Color("0a1022");
+        _env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
+        _env.AmbientLightColor = new Color("5a74b8");
+        _env.AmbientLightEnergy = 0.62f;
+        _env.TonemapMode = Godot.Environment.ToneMapper.Filmic;
+        _env.TonemapExposure = 1.05f;
+        _env.SsaoRadius = 0.45f;
+        _env.SsaoIntensity = 2.6f;
+        _env.GlowEnabled = true;
+        _env.GlowIntensity = 0.55f;
+        _env.GlowHdrThreshold = 1.05f;
+        AddChild(new WorldEnvironment { Environment = _env });
+
+        // Low in the west, a little towards the viewer: long warm shadows running right and back.
+        _sun.LightColor = new Color(1f, 0.74f, 0.50f);
+        _sun.LightEnergy = 1.75f;
+        _sun.ShadowEnabled = true;
+        _sun.ShadowBlur = 1.4f;
+        _sun.DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal;
+        _sun.DirectionalShadowMaxDistance = 40f;
+        _sun.RotationDegrees = new Vector3(-31f, -68f, 0f);
+        AddChild(_sun);
+
+        // A faint cool fill from the far side so shadowed faces keep their shape.
+        var fill = new DirectionalLight3D { LightColor = new Color(0.45f, 0.62f, 1f), LightEnergy = 0.28f };
+        fill.RotationDegrees = new Vector3(-42f, 112f, 0f);
+        AddChild(fill);
+    }
+
+    private void ApplyQuality()
+    {
+        if (!IsInsideTree())
+        {
+            return;
+        }
+
+        var view = GetViewport();
+        view.Msaa3D = _low ? Viewport.Msaa.Disabled : Viewport.Msaa.Msaa4X;
+        view.Scaling3DScale = _low ? 0.75f : 1f;
+        _env.SsaoEnabled = !_low;
+        _env.GlowEnabled = !_low;
+    }
+}

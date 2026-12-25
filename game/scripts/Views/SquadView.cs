@@ -4,41 +4,53 @@ using IGL.Core.Arena;
 using IGL.Core.Session;
 using IGL.Core.Squad;
 using IGL.Game.Bridge;
+using IGL.Game.Stage;
 
 namespace IGL.Game.Views;
 
-/// <summary>Four bots with call-signs. Core owns positions; this only smooths them and draws trails.</summary>
+/// <summary>Four painted pieces with call-signs. Core owns positions; this only gives them weight.</summary>
 public partial class SquadView : Node2D, IGameView
 {
     private const int Bots = 4;
-    private const float SlotSpacing = 88f;   // wide enough for two call-signs side by side
-    private const float RestLift = -12f;    // keeps call-signs clear of silhouettes standing below a zone centre
-    private const float ChevronSpacing = 34f;
+    private const float SlotSpacing = 74f;
+    private const float RestLift = -8f;
     private const float Smoothing = 14f;
     private const float SnapDistance = 400f; // a jump this big is a new round, not movement
-    private const int NameSize = 24;
-    private const float NameGap = 12f;
-    private const float NameBaseline = 23f;  // inside a name line, which starts 20 px under its bot
-
-    private static readonly Vector2[] Arrow = { new(-10, 6), new(0, -6), new(10, 6) };
+    private const float PieceScale = 1.12f;
+    private const int NameSize = 30;
+    private const float NameGap = 14f;
 
     private readonly string[] _names = new string[Bots];
     private readonly Vector2[] _shown = new Vector2[Bots];
     private readonly Vector2[] _target = new Vector2[Bots];
     private readonly Vector2[] _core = new Vector2[Bots];
+    private readonly Vector2[] _label = new Vector2[Bots];
     private readonly float[] _facing = new float[Bots];
+    private readonly float[] _step = new float[Bots];    // walk phase, radians
+    private readonly float[] _settle = new float[Bots];  // seconds since arriving
     private readonly int[] _group = new int[Bots];
     private readonly BotActivity[] _activity = new BotActivity[Bots];
     private readonly IReadOnlyList<ArenaPoint>?[] _paths = new IReadOnlyList<ArenaPoint>?[Bots];
+    private readonly Node3D[] _pieces = new Node3D[Bots];
+    private readonly GroundFx.Ribbon[] _trails = new GroundFx.Ribbon[Bots];
+    private readonly GroundFx.Disc[] _bases = new GroundFx.Disc[Bots];
+    private SkyStage _stage = null!;
     private bool _visible;
-    private float _clock;
 
     public void Bind(IGameHost host)
     {
         ZIndex = -1;
+        _stage = SkyStage.Ensure(this);
+        var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
         for (var i = 0; i < Bots; i++)
         {
             _names[i] = ((BotId)i).ToString().ToUpperInvariant();
+            _pieces[i] = Pieces.Teammate((BotId)i, shader);
+            AddChild(_pieces[i]);
+            _trails[i] = _stage.Ground.NewRibbon();
+            _trails[i].Style(Palette.SkyBlue, dash: 0.3f, march: 2.2f);
+            _bases[i] = _stage.Ground.NewDisc();
+            _settle[i] = 1f;
         }
     }
 
@@ -49,7 +61,15 @@ public partial class SquadView : Node2D, IGameView
             case SquadPlanChanged changed:
                 foreach (var plan in changed.Plans)
                 {
-                    _paths[(int)plan.Bot] = plan.Path;
+                    var bot = (int)plan.Bot;
+                    _paths[bot] = plan.Path;
+                    var path = new Vector2[plan.Path.Count];
+                    for (var i = 0; i < path.Length; i++)
+                    {
+                        path[i] = ArenaLayout.ToGodot(plan.Path[i]);
+                    }
+
+                    _trails[bot].Lay(path, 0.11f, 0.03f);
                 }
 
                 break;
@@ -72,11 +92,16 @@ public partial class SquadView : Node2D, IGameView
             var step = at - _core[id];
             if (bot.Activity == BotActivity.Moving && step.LengthSquared() > 0.25f && step.Length() < SnapDistance)
             {
-                _facing[id] = step.Angle() + (Mathf.Pi / 2f);
+                _facing[id] = Mathf.Atan2(step.X, step.Y);
             }
             else if (bot.Activity != BotActivity.Moving)
             {
                 _facing[id] = 0f;
+            }
+
+            if (_activity[id] == BotActivity.Moving && bot.Activity != BotActivity.Moving)
+            {
+                _settle[id] = 0f;
             }
 
             _core[id] = at;
@@ -92,27 +117,93 @@ public partial class SquadView : Node2D, IGameView
             if (appearing || _shown[id].DistanceTo(_target[id]) > SnapDistance)
             {
                 _shown[id] = _target[id];
+                Place(id);
             }
         }
-
-        QueueRedraw();
     }
 
     public override void _Process(double delta)
     {
-        if (!_visible)
+        var on = _visible && Visible;
+        var step = (float)delta;
+        var weight = 1f - Mathf.Exp(-Smoothing * step);
+        for (var i = 0; i < Bots; i++)
         {
+            _pieces[i].Visible = on;
+            _shown[i] = _shown[i].Lerp(_target[i], weight);
+            _step[i] = _activity[i] == BotActivity.Moving ? _step[i] + (step * 13f) : 0f;
+            _settle[i] += step;
+            if (on)
+            {
+                Place(i);
+                Mark(i);
+                continue;
+            }
+
+            _trails[i].Visible = false;
+            _bases[i].Visible = false;
+        }
+
+        if (on)
+        {
+            QueueRedraw();
+        }
+    }
+
+    // Position, turn and weight: a hop while walking, a squash and small overshoot on arrival.
+    private void Place(int i)
+    {
+        var hop = _stage.ReducedMotion ? 0f : Mathf.Abs(Mathf.Sin(_step[i])) * 0.085f;
+        var lean = _stage.ReducedMotion || _activity[i] != BotActivity.Moving ? 0f : 0.14f;
+        var squash = 0f;
+        if (!_stage.ReducedMotion && _settle[i] < 0.45f)
+        {
+            squash = Mathf.Sin(_settle[i] / 0.45f * Mathf.Tau * 1.5f) * (1f - (_settle[i] / 0.45f)) * 0.16f;
+        }
+
+        var yaw = Mathf.LerpAngle(_pieces[i].Rotation.Y, _facing[i], 0.22f);
+        _pieces[i].Position = SkyStage.To3D(_shown[i], _stage.Table.HeightAt(_shown[i]) + hop);
+        _pieces[i].Rotation = new Vector3(lean, yaw, 0f);
+        _pieces[i].Scale = new Vector3(1f + (squash * 0.6f), 1f - squash, 1f + (squash * 0.6f)) * PieceScale;
+    }
+
+    private void Mark(int i)
+    {
+        var deck = SkyStage.To3D(_shown[i], _stage.Table.HeightAt(_shown[i]) + 0.025f);
+        var engaging = _activity[i] == BotActivity.Engaging;
+        _bases[i].Style(engaging ? Palette.Gold : Palette.SkyBlue, engaging ? 0.16f : 0.09f);
+        _bases[i].Show(deck, engaging ? 0.56f : 0.46f, engaging ? 1f : 0.75f);
+
+        if (_activity[i] != BotActivity.Moving || _paths[i] is not { } path)
+        {
+            _trails[i].Visible = false;
             return;
         }
 
-        _clock += (float)delta;
-        var weight = 1f - Mathf.Exp(-Smoothing * (float)delta);
-        for (var i = 0; i < Bots; i++)
+        _trails[i].Show(Walked(path, _core[i]) + 0.45f, _trails[i].Length, 0.8f);
+    }
+
+    // Distance along the planned path, in 3D units, to the point nearest the bot.
+    private static float Walked(IReadOnlyList<ArenaPoint> path, Vector2 bot)
+    {
+        var best = float.MaxValue;
+        var walked = 0f;
+        var along = 0f;
+        for (var i = 1; i < path.Count; i++)
         {
-            _shown[i] = _shown[i].Lerp(_target[i], weight);
+            var a = ArenaLayout.ToGodot(path[i - 1]);
+            var closest = Geometry2D.GetClosestPointToSegment(bot, a, ArenaLayout.ToGodot(path[i]));
+            var distance = closest.DistanceSquaredTo(bot);
+            if (distance < best)
+            {
+                best = distance;
+                walked = along + a.DistanceTo(closest);
+            }
+
+            along += a.DistanceTo(ArenaLayout.ToGodot(path[i]));
         }
 
-        QueueRedraw();
+        return walked / 100f;
     }
 
     public override void _Draw()
@@ -124,29 +215,14 @@ public partial class SquadView : Node2D, IGameView
 
         for (var i = 0; i < Bots; i++)
         {
-            if (_activity[i] == BotActivity.Moving && _paths[i] is { } path)
-            {
-                DrawTrail(path, _core[i], _shown[i] - _core[i]);
-            }
-        }
-
-        for (var i = 0; i < Bots; i++)
-        {
-            var at = _shown[i];
-            if (_activity[i] == BotActivity.Engaging)
-            {
-                // Static double ring rather than a flash.
-                DrawArc(at, 27f, 0f, Mathf.Tau, 32, Palette.Gold, 4f, true);
-            }
-
-            MapDraw.FriendlyMarker(this, at, _facing[i]);
+            _label[i] = _stage.ScreenOf(_shown[i], 0f) + new Vector2(0, 14);
         }
 
         DrawNames();
     }
 
     /// <summary>
-    /// One call-sign under each bot. Where two would collide, those bots share one line under the
+    /// One call-sign under each piece. Where two would collide, those bots share one line under the
     /// group, left to right as they stand.
     /// </summary>
     private void DrawNames()
@@ -164,7 +240,7 @@ public partial class SquadView : Node2D, IGameView
             {
                 for (var b = a + 1; b < Bots; b++)
                 {
-                    if (_group[a] != a || _group[b] != b || !Collide(a, b))
+                    if (_group[a] != a || _group[b] != b || !NameLine(a).Intersects(NameLine(b)))
                     {
                         continue;
                     }
@@ -195,7 +271,7 @@ public partial class SquadView : Node2D, IGameView
                 var next = -1;
                 for (var i = 0; i < Bots; i++)
                 {
-                    if (_group[i] == g && (drawn & (1 << i)) == 0 && (next < 0 || _shown[i].X < _shown[next].X))
+                    if (_group[i] == g && (drawn & (1 << i)) == 0 && (next < 0 || _label[i].X < _label[next].X))
                     {
                         next = i;
                     }
@@ -207,26 +283,12 @@ public partial class SquadView : Node2D, IGameView
                 }
 
                 drawn |= 1 << next;
-                MapDraw.Text(this, new Vector2(x, line.Position.Y + NameBaseline), _names[next], NameSize,
-                    Palette.SkyBlue.Lightened(0.45f));
-                x += MapDraw.Width(_names[next], NameSize) + NameGap;
+                var half = MapDraw.TitleWidth(_names[next], NameSize) / 2f;
+                MapDraw.Title(this, new Vector2(x + half, line.GetCenter().Y), _names[next], NameSize,
+                    Palette.SkyBlue.Lightened(0.55f));
+                x += (half * 2f) + NameGap;
             }
         }
-    }
-
-    /// <summary>Whether the two groups' lines cross, or either line covers a marker of the other group.</summary>
-    private bool Collide(int a, int b)
-    {
-        var first = NameLine(a);
-        var second = NameLine(b);
-        var hit = first.Intersects(second);
-        for (var i = 0; i < Bots; i++)
-        {
-            var marker = new Rect2(_shown[i] - new Vector2(18f, 18f), new Vector2(36f, 36f));
-            hit |= (_group[i] == a && second.Intersects(marker)) || (_group[i] == b && first.Intersects(marker));
-        }
-
-        return hit;
     }
 
     /// <summary>Where the call-signs of one group go: centred on its bots, below the lowest of them.</summary>
@@ -243,13 +305,13 @@ public partial class SquadView : Node2D, IGameView
                 continue;
             }
 
-            width += MapDraw.Width(_names[i], NameSize) + NameGap;
-            sumX += _shown[i].X;
-            low = Mathf.Max(low, _shown[i].Y);
+            width += MapDraw.TitleWidth(_names[i], NameSize) + NameGap;
+            sumX += _label[i].X;
+            low = Mathf.Max(low, _label[i].Y);
             count++;
         }
 
-        return new Rect2((sumX / count) - (width / 2f), low + 20f, width, 28f);
+        return new Rect2((sumX / count) - (width / 2f), low, width, 30f);
     }
 
     /// <summary>Bots standing on the same spot are spread in a row, in BotId order.</summary>
@@ -270,41 +332,5 @@ public partial class SquadView : Node2D, IGameView
         }
 
         return (index - ((total - 1) / 2f)) * SlotSpacing;
-    }
-
-    /// <summary>Marching chevrons along the part of the planned path the bot has not walked yet.</summary>
-    private void DrawTrail(IReadOnlyList<ArenaPoint> path, Vector2 bot, Vector2 offset)
-    {
-        var segment = 1;
-        var best = float.MaxValue;
-        for (var i = 1; i < path.Count; i++)
-        {
-            var closest = Geometry2D.GetClosestPointToSegment(bot, ArenaLayout.ToGodot(path[i - 1]), ArenaLayout.ToGodot(path[i]));
-            var distance = closest.DistanceSquaredTo(bot);
-            if (distance < best)
-            {
-                best = distance;
-                segment = i;
-            }
-        }
-
-        var from = bot;
-        var carry = 26f + (_clock * 60f % ChevronSpacing);
-        for (var i = segment; i < path.Count; i++)
-        {
-            var to = ArenaLayout.ToGodot(path[i]);
-            var length = from.DistanceTo(to);
-            var direction = from.DirectionTo(to);
-            for (; carry < length; carry += ChevronSpacing)
-            {
-                DrawSetTransform(from + (direction * carry) + offset, direction.Angle() + (Mathf.Pi / 2f), Vector2.One);
-                DrawPolyline(Arrow, new Color(Palette.SkyBlue, 0.85f), 5f, true);
-            }
-
-            carry -= length;
-            from = to;
-        }
-
-        DrawSetTransform(Vector2.Zero, 0f, Vector2.One);
     }
 }

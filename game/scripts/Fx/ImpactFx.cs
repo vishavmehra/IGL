@@ -4,14 +4,14 @@ using IGL.Core.Arena;
 using IGL.Core.Rules;
 using IGL.Core.Session;
 using IGL.Game.Bridge;
+using IGL.Game.Stage;
 using IGL.Game.Views;
 
 namespace IGL.Game.Fx;
 
 /// <summary>
-/// Short visual reactions to calls, orders and fights. Above the map, below bots, silhouettes and
-/// the HUD (ZIndex -1; add it before SquadView), so nothing the player must read is ever covered.
-/// Nothing blinks: every element appears once and fades.
+/// Short visual reactions to calls, orders and fights: light on the ground of the table, with the
+/// verdict glyphs and points drawn flat above it. Nothing blinks: every element appears once and fades.
 /// </summary>
 public sealed partial class ImpactFx : Control, IGameView
 {
@@ -19,22 +19,25 @@ public sealed partial class ImpactFx : Control, IGameView
     private const float CallSeconds = 1.1f;
     private const float MinorSeconds = 0.9f;
     private const float FriendlySeconds = 1.3f;
-    private const float RingRadius = 66f;
+    private const float RingRadius = 0.66f;
+    private const float RingScreen = 66f;
     private const int Capacity = 6;
-    private const int PointsSize = 48;
+    private const int PointsSize = 64;
 
     private struct CallMark
     {
         public CallVerdict Verdict;
-        public Vector2 At;
+        public Vector2 At; // plane
         public string Points;
         public float Age;
         public float Life;
     }
 
     private readonly CallMark[] _calls = new CallMark[Capacity];
+    private readonly GroundFx.Disc[] _callRings = new GroundFx.Disc[Capacity];
     private int _used;
     private ArenaGraph? _arena;
+    private SkyStage _stage = null!;
 
     /// <summary>Set from Settings: no shake, flashes or fast movement.</summary>
     public bool ReducedMotion { get; set; }
@@ -46,7 +49,15 @@ public sealed partial class ImpactFx : Control, IGameView
         _arena = host.Arena;
         ZIndex = -1;
         MouseFilter = MouseFilterEnum.Ignore;
-        BuildRims();
+        _stage = SkyStage.Ensure(this);
+        _stage.ReducedMotion = ReducedMotion;
+        for (var i = 0; i < Capacity; i++)
+        {
+            _callRings[i] = _stage.Ground.NewDisc();
+        }
+
+        BuildOrder();
+        BuildFight();
         SetProcess(false);
     }
 
@@ -100,6 +111,9 @@ public sealed partial class ImpactFx : Control, IGameView
 
         _orderAge += step;
         _fightAge += step;
+        ShowCallRings();
+        ShowOrder();
+        ShowFight();
         QueueRedraw(); // the last one, when idle, wipes the canvas
         if (Idle)
         {
@@ -109,8 +123,7 @@ public sealed partial class ImpactFx : Control, IGameView
 
     public override void _Draw()
     {
-        DrawFight();
-        DrawOrder();
+        DrawOutcomeMark();
         for (var i = 0; i < _used; i++)
         {
             DrawCall(in _calls[i]);
@@ -128,6 +141,9 @@ public sealed partial class ImpactFx : Control, IGameView
         _used = 0;
         _orderAge = OrderSeconds;
         _fightAge = FightSeconds;
+        ShowCallRings();
+        ShowOrder();
+        ShowFight();
         SetProcess(false);
         QueueRedraw();
     }
@@ -149,7 +165,7 @@ public sealed partial class ImpactFx : Control, IGameView
         _calls[_used++] = new CallMark
         {
             Verdict = record.Verdict,
-            // Where a lone silhouette stands, so the ring frames what the player saw.
+            // Where a lone figure stands, so the ring frames what the player saw.
             At = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]),
             Points = points,
             Life = record.Verdict switch
@@ -170,41 +186,58 @@ public sealed partial class ImpactFx : Control, IGameView
         return 1f - (left * left * left);
     }
 
+    private Vector3 Ground(Vector2 plane, float lift) => SkyStage.To3D(plane, _stage.Table.HeightAt(plane) + lift);
+
+    private void ShowCallRings()
+    {
+        for (var i = 0; i < Capacity; i++)
+        {
+            var ring = _callRings[i];
+            if (i >= _used || _calls[i].Verdict is CallVerdict.Wrong or CallVerdict.NoTarget)
+            {
+                ring.Visible = false;
+                continue;
+            }
+
+            var call = _calls[i];
+            var settle = ReducedMotion ? 1f : EaseOut(call.Age / 0.22f);
+            var start = call.Verdict == CallVerdict.Correct ? 1.8f : 1.3f;
+            ring.Style(call.Verdict switch
+            {
+                CallVerdict.Correct => Palette.Mint,
+                CallVerdict.Adjacent => Palette.Gold,
+                _ => Palette.SkyBlue,
+            }, 0.16f, call.Verdict == CallVerdict.Adjacent ? 12f : 0f, call.Verdict == CallVerdict.Correct ? 0.3f : 0f);
+            ring.Show(Ground(call.At, 0.06f), RingRadius * Mathf.Lerp(start, 1f, settle), Fade(call.Age, call.Life));
+        }
+    }
+
     private void DrawCall(in CallMark call)
     {
         var alpha = Fade(call.Age, call.Life);
-        // How far the mark has settled: 1 at once when motion is reduced.
-        var settle = ReducedMotion ? 1f : EaseOut(call.Age / 0.22f);
+        var at = _stage.ScreenOf(call.At, 0.45f);
         switch (call.Verdict)
         {
             case CallVerdict.Correct:
-                DrawLock(call.At, new Color(Palette.Mint, alpha), settle);
-                break;
-            case CallVerdict.Adjacent:
-                // Broken ring: "close", readable without colour.
-                var radius = Mathf.Lerp(RingRadius * 1.3f, RingRadius, settle);
-                for (var i = 0; i < 12; i++)
-                {
-                    var from = i * Mathf.Tau / 12f;
-                    DrawArc(call.At, radius, from, from + 0.3f, 6, new Color(Palette.Gold, alpha), 4f, true);
-                }
-
+                var check = at + new Vector2(RingScreen * 0.72f, -RingScreen * 0.9f);
+                DrawCircle(check, 24f, new Color(Palette.Navy, alpha));
+                DrawArc(check, 24f, 0f, Mathf.Tau, 32, new Color(Palette.Mint, alpha), 3f, true);
+                DrawLine(check + new Vector2(-12, 1), check + new Vector2(-4, 10), new Color(Palette.Mint, alpha), 7f, true);
+                DrawLine(check + new Vector2(-4, 10), check + new Vector2(13, -9), new Color(Palette.Mint, alpha), 7f, true);
                 break;
             case CallVerdict.FriendlyFire:
-                // A "not that one" sign in the friendly colour: circle like a teammate, struck through.
-                var blue = new Color(Palette.SkyBlue, alpha);
+                // A "not that one" sign in the friendly colour: a circle, struck through.
                 var slash = new Vector2(1f, 1f).Normalized() * 46f;
-                DrawArc(call.At, 46f, 0f, Mathf.Tau, 48, blue, 7f, true);
-                DrawArc(call.At, 56f, 0f, Mathf.Tau, 48, new Color(Palette.CloudWhite, alpha * 0.8f), 2f, true);
-                DrawLine(call.At - slash, call.At + slash, new Color(Palette.Navy, alpha), 13f, true);
-                DrawLine(call.At - slash, call.At + slash, new Color(Palette.CloudWhite, alpha), 7f, true);
+                DrawArc(at, 46f, 0f, Mathf.Tau, 48, new Color(Palette.SkyBlue, alpha), 7f, true);
+                DrawLine(at - slash, at + slash, new Color(Palette.Navy, alpha), 15f, true);
+                DrawLine(at - slash, at + slash, new Color(Palette.CloudWhite, alpha), 8f, true);
                 break;
-            default:
+            case CallVerdict.Wrong or CallVerdict.NoTarget:
                 // Wrong or nothing there: a small quiet cross, no ring.
-                var tint = new Color(call.Verdict == CallVerdict.Wrong ? Palette.SignalRed : MapDraw.Dim, alpha * 0.9f);
-                const float arm = 16f;
-                DrawLine(call.At + new Vector2(-arm, -arm), call.At + new Vector2(arm, arm), tint, 5f, true);
-                DrawLine(call.At + new Vector2(-arm, arm), call.At + new Vector2(arm, -arm), tint, 5f, true);
+                var tint = new Color(call.Verdict == CallVerdict.Wrong ? Palette.SignalRed : MapDraw.Dim, alpha * 0.95f);
+                const float arm = 20f;
+                DrawLine(at + new Vector2(-arm, -arm), at + new Vector2(arm, arm), tint, 8f, true);
+                DrawLine(at + new Vector2(-arm, arm), at + new Vector2(arm, -arm), tint, 8f, true);
                 break;
         }
 
@@ -213,29 +246,10 @@ public sealed partial class ImpactFx : Control, IGameView
             return;
         }
 
-        // Beside the ring, not above it: zone names sit above.
-        var rise = ReducedMotion ? 20f : 44f * EaseOut(call.Age / call.Life);
+        // Above and beside the spot, clear of the figures and of the zone name.
+        var rise = ReducedMotion ? 70f : 50f + (50f * EaseOut(call.Age / call.Life));
         var colour = call.Verdict is CallVerdict.Correct or CallVerdict.Adjacent ? Palette.Gold : Palette.SignalRed;
-        // Past the ring; on the far right of the map, to the left instead.
-        var side = call.At.X > 1700f ? -(RingRadius + 70f) : RingRadius + 70f;
-        var at = call.At + new Vector2(side, -rise);
-        MapDraw.Centred(this, at, call.Points, PointsSize, new Color(colour, alpha));
-    }
-
-    /// <summary>A ring closing on the spot with four ticks, then a check: the target is "locked".</summary>
-    private void DrawLock(Vector2 at, Color colour, float settle)
-    {
-        var radius = Mathf.Lerp(RingRadius * 1.7f, RingRadius, settle);
-        DrawArc(at, radius, 0f, Mathf.Tau, 64, colour, 5f, true);
-        for (var i = 0; i < 4; i++)
-        {
-            var out_ = Vector2.Right.Rotated(i * Mathf.Pi / 2f);
-            DrawLine(at + (out_ * (radius - 14f)), at + (out_ * (radius + 14f)), colour, 5f, true);
-        }
-
-        var check = at + new Vector2(RingRadius * 0.72f, -RingRadius * 0.72f);
-        DrawCircle(check, 17f, new Color(Palette.Navy, colour.A));
-        DrawLine(check + new Vector2(-9, 0), check + new Vector2(-3, 7), colour, 5f, true);
-        DrawLine(check + new Vector2(-3, 7), check + new Vector2(10, -7), colour, 5f, true);
+        var side = at.X > 1600f ? -(RingScreen + 80f) : RingScreen + 80f;
+        MapDraw.Title(this, at + new Vector2(side, -rise), call.Points, PointsSize, new Color(colour, alpha));
     }
 }
