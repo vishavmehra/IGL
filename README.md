@@ -229,6 +229,7 @@ the idea and makes the decisions.
 | GCC runtime libraries and winpthreads, shipped inside the Vosk package | Windows runtime | GPL-3.0 with the GCC Runtime Library Exception; MIT/BSD-style |
 | xUnit | Tests | Apache-2.0 |
 | Microsoft.NET.Test.Sdk, BannedApiAnalyzers | Tests and build checks | MIT |
+| Big Shoulders Display and Archivo, in `game/fonts` | Fonts | SIL OFL 1.1 (texts next to the fonts) |
 | Teammate voice lines in `game/audio/voice` | Made with [Piper](https://github.com/OHF-Voice/piper1-gpl) (development tool, not shipped) | See below |
 | Sound effects and music in `game/audio` | Made by `tools/gen_sfx.py` for this project | Own work |
 
