@@ -233,12 +233,14 @@ public sealed partial class SoakLog : Node
             (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), Stuck));
         _self.Refresh();
         Line(string.Format(CultureInfo.InvariantCulture,
-            "PERF {0}: frame p99 {1:F1} ms (whole run {2:F1}); tick avg {3:F3} p99 {4:F3} worst {5:F1} ms "
+            "PERF {0}: frame p99 {1:F1} ms (whole run {2:F1}); frame median {11:F1} ms (whole run {12:F1}); "
+            + "tick avg {3:F3} p99 {4:F3} worst {5:F1} ms "
             + "(whole run p99 {6:F3}); working set {7:F0} MB; gc gen0 +{8} gen1 +{9} gen2 +{10}",
             _minutes, _frameMs.Percentile(0.99), _allFrames.Percentile(0.99),
             _tickMs.Average, _tickMs.Percentile(0.99), _tickMs.Worst, _allTicks.Percentile(0.99),
             _self.WorkingSet64 / 1048576.0,
-            NewCollections(0), NewCollections(1), NewCollections(2)));
+            NewCollections(0), NewCollections(1), NewCollections(2),
+            _frameMs.Percentile(0.5), _allFrames.Percentile(0.5)));
         _frameMs.Clear();
         _tickMs.Clear();
         _sessionsAtMinute = Sessions;

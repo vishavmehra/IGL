@@ -76,13 +76,19 @@ $log = @(if (Test-Path $soakLog) { Get-Content $soakLog })
 $rows = @()
 $wholeP99 = $null
 foreach ($line in $log) {
-    if ($line -match '^MINUTE (\d+) \(([\d.]+) s\): sessions \+\d+ total (\d+);.*?managed ([\d.]+) MB; static ([\d.]+) MB') {
+    if ($line -match '^MINUTE (\d+) \(([\d.]+) s\): sessions \+\d+ total (\d+);.*?managed ([\d.]+) MB; static ([\d.]+) MB;.*stuck (\d+)$') {
         $rows += [pscustomobject]@{ Minute = [int]$Matches[1]; Seconds = [double]$Matches[2]; Sessions = [int]$Matches[3]
-            ManagedMB = [double]$Matches[4]; StaticMB = [double]$Matches[5]; WorkingSetMB = 0.0; P99Ms = 0.0 }
+            ManagedMB = [double]$Matches[4]; StaticMB = [double]$Matches[5]; WorkingSetMB = 0.0; MedianMs = 0.0; P99Ms = 0.0
+            TickP99Ms = 0.0; GC = 0; Gen2 = 0; Stuck = [int]$Matches[6] }
     }
-    elseif ($line -match '^PERF (\d+): frame p99 ([\d.]+) ms \(whole run ([\d.]+)\);.*working set (\d+) MB') {
+    elseif ($line -match '^PERF (\d+): frame p99 ([\d.]+) ms \(whole run ([\d.]+)\); frame median ([\d.]+) ms.*; tick avg [\d.]+ p99 ([\d.]+) .*working set (\d+) MB; gc gen0 \+(\d+) gen1 \+\d+ gen2 \+(\d+)') {
         $row = $rows | Where-Object Minute -eq ([int]$Matches[1])
-        if ($row) { $row.P99Ms = [double]$Matches[2]; $row.WorkingSetMB = [double]$Matches[4]; $wholeP99 = [double]$Matches[3] }
+        # .NET counts an older generation's collection in gen0 too, so gen0 is the number of collections.
+        if ($row) {
+            $row.P99Ms = [double]$Matches[2]; $wholeP99 = [double]$Matches[3]; $row.MedianMs = [double]$Matches[4]
+            $row.TickP99Ms = [double]$Matches[5]; $row.WorkingSetMB = [double]$Matches[6]
+            $row.GC = [int]$Matches[7]; $row.Gen2 = [int]$Matches[8]
+        }
     }
 }
 $samples | Export-Csv (Join-Path $Out "cpu.csv") -NoTypeInformation
@@ -166,7 +172,7 @@ Add-Check "no files besides board, log and settings" ($extra.Count -eq 0) `
     else { "$($created.Count) files in the game's profile, engine caches: $(@($created | Where-Object { $_ -match $engine }).Count), driver caches: $(@($created | Where-Object { $_ -match $driver }).Count)" })
 
 $summary.Add("Minute rows:")
-($rows | Format-Table -AutoSize | Out-String).Trim() -split "`r?`n" | ForEach-Object { $summary.Add("  $_") }
+($rows | Format-Table -AutoSize | Out-String -Width 200).Trim() -split "`r?`n" | ForEach-Object { $summary.Add("  $_") }
 $summary.Add("Files the game created:")
 $created | Where-Object { $_ -notmatch "$($userDir)shader_cache\\" } | ForEach-Object { $summary.Add("  $_") }
 $summary.Add($(if ($script:failed) { "RESULT: FAIL ($($script:failed) check(s) did not pass)" } else { "RESULT: PASS" }))
