@@ -159,6 +159,7 @@
     "57.75 CallScored reveal=6 onset=57.75 reaction=1.0408 said=VENT count=1 verdict=Correct points=263",
     "57.75 VoiceLineRequested line=VL_CALL_OK_VALE speaker=Vale",
     "59.375 RevealShown id=7 zone=A_SHORT count=3 friendly=yes window=0.9489 shownAt=59.356",
+    "59.375 LastCallShown",
     "60.3125 RevealHidden id=7",
     "65.3125 FightResolved site=B_SITE defendersWon=yes pWin=0.84",
     "65.3125 VoiceLineRequested line=VL_WIN_NOVA speaker=Nova",

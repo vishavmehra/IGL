@@ -66,6 +66,12 @@ public sealed partial class SessionEngine
             var reveal = new RevealInstance(source, s.NextRevealId++, s.RoundStartedAt + source.At, false);
             s.Reveals.Add(reveal);
             events.All.Add(new RevealShown(s.Now, reveal));
+
+            // The session's finale: the last reveal of the last round. Each round runs once, so it is raised once.
+            if (s.RoundIndex == _cfg.RoundCount - 1 && s.NextRevealIndex == script.Count)
+            {
+                events.All.Add(new LastCallShown(s.Now));
+            }
         }
 
         foreach (RevealInstance reveal in s.Reveals)

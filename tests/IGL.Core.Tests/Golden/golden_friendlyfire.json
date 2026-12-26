@@ -141,6 +141,7 @@
     "59.3125 CallScored reveal=6 onset=59.0625 reaction=0.7612 said=A_SHORT count=2 verdict=Correct points=279",
     "59.3125 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
     "61.125 RevealShown id=7 zone=A_SHORT count=2 friendly=no window=1.0004 shownAt=61.1026",
+    "61.125 LastCallShown",
     "62.125 RevealHidden id=7",
     "62.125 UtteranceHeard text='two a short' count=2 zone=A_SHORT order=- conf=0.9 unrecognised=no",
     "62.125 CallScored reveal=7 onset=61.875 reaction=0.7724 said=A_SHORT count=2 verdict=Correct points=279",

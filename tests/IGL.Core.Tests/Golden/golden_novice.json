@@ -140,6 +140,7 @@
     "57.75 RevealShown id=6 zone=B_MAIN count=2 friendly=yes window=1.1647 shownAt=57.7316",
     "58.9375 RevealHidden id=6",
     "61.0625 RevealShown id=7 zone=A_LONG count=2 friendly=no window=1.1647 shownAt=61.0257",
+    "61.0625 LastCallShown",
     "62.25 RevealHidden id=7",
     "70.4375 FightResolved site=A_SITE defendersWon=no pWin=0.05",
     "70.4375 VoiceLineRequested line=VL_LOSE_VALE speaker=Vale",

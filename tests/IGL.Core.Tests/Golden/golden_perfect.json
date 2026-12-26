@@ -182,6 +182,7 @@
     "57.125 SquadPlanChanged Nova to=A_SITE order=ROTATE_A depart=57.2125 arrive=0 path=(380,690) | Rook to=A_SITE order=ROTATE_A depart=57.2125 arrive=58.2755 path=(560,470)>(380,690) | Echo to=A_SITE order=ROTATE_A depart=57.2125 arrive=59.8088 path=(960,560)>(560,470)>(380,690) | Vale to=A_SITE order=ROTATE_A depart=57.2125 arrive=62.0625 path=(1540,690)>(960,980)>(380,690)",
     "57.125 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
     "58.125 RevealShown id=7 zone=A_LONG count=2 friendly=no window=0.8202 shownAt=58.0835",
+    "58.125 LastCallShown",
     "58.625 UtteranceHeard text='two a long' count=2 zone=A_LONG order=- conf=0.9 unrecognised=no",
     "58.625 CallScored reveal=7 onset=58.375 reaction=0.2915 said=A_LONG count=2 verdict=Correct points=300",
     "58.625 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",
