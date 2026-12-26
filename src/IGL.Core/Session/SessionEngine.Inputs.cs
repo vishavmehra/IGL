@@ -27,9 +27,9 @@ public sealed partial class SessionEngine
                 {
                     Speak(CallParser.Parse(final.Text, final.Conf, _cfg), final.OnsetAt, events);
                 }
-                else if (s.Phase == Phase.RoundResolve)
+                else if (s.Phase is Phase.RoundIntro or Phase.RoundResolve)
                 {
-                    // Too late to count, but the player spoke: show what was heard, or "Say again?".
+                    // Too early or too late to count, but the player spoke: show what was heard, or "Say again?".
                     events.Heard.Add(new UtteranceHeard(s.Now, CallParser.Parse(final.Text, final.Conf, _cfg)));
                 }
 
