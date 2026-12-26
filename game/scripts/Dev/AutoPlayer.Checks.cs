@@ -41,6 +41,7 @@ public sealed partial class AutoPlayer
 
             await FocusLoss();
             await HeldIntoInitials();
+            await ButtonOnlyInitials();
             await TypedInitials();
             await ArrowsAndRemove();
             await TimeoutKeepsLetters();
@@ -238,6 +239,39 @@ public sealed partial class AutoPlayer
         await Seconds(0.3);
         Check("Space not stuck after release", !Input_.Held);
         await ResetAndVerify(Phase.Initials);
+    }
+
+    // Nothing but the talk button: hold until the letter shows, let go, tap to move on.
+    private async Task ButtonOnlyInitials()
+    {
+        await DriveTo(Phase.Initials);
+        await Seconds(0.8);
+        var entry = GetParent().GetChildren().OfType<InitialsView>().First().Entry;
+        var started = V.PhaseTimeLeft ?? 0;
+        foreach (var (letter, slot) in "WMV".Select((c, i) => (c, i)))
+        {
+            _keys.Hold(Key.Space);
+            if (slot == 0)
+            {
+                await Seconds(1.2);
+                _shots.Request("initials_button_cycling", 0);
+            }
+
+            await Until(() => entry[slot] == letter, 12, "letter " + letter);
+            _keys.Release(Key.Space);
+            await Seconds(0.3);
+            Check($"release keeps {letter} on slot {slot + 1}", entry.Cursor == slot && entry[slot] == letter,
+                $"cursor={entry.Cursor} text={entry.Text}");
+            _shots.Request("initials_button_slot" + (slot + 1), 0);
+            await Seconds(0.3);
+            _keys.Tap(Key.Space);
+            await Seconds(0.3);
+        }
+
+        var used = started - (V.PhaseTimeLeft ?? 0);
+        await Until(() => V.Phase == Phase.LeaderboardShow, 3, "leaderboard");
+        Check("talk button alone saved WMV", Saved().EndsWith("WMV", StringComparison.Ordinal), Saved() + $" {used:F1} s");
+        await ResetAndVerify(Phase.LeaderboardShow);
     }
 
     private string Saved() => string.Join(",", _host.Board.KeyboardEntries.OrderBy(e => e.Seq).Select(e => e.Initials));

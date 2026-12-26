@@ -8,14 +8,12 @@ using GodotInput = Godot.InputEvent;
 namespace IGL.Game.Views;
 
 /// <summary>
-/// Arcade-style initials. Button: keep this letter and move on (the third one saves).
-/// Up/Down change, letters and digits type directly, Enter saves, Esc skips.
-/// Gamepad: D-pad or left stick change and move, Start saves, Back skips, the talk buttons confirm a letter.
+/// Arcade-style initials. Button: hold to run through the letters, tap to keep one and move on (the
+/// tap on the third saves). Up/Down change, letters and digits type directly, Enter saves, Esc skips.
+/// Gamepad: D-pad or left stick change and move, Start saves, Back skips, the talk buttons act as the button.
 /// </summary>
 public sealed partial class InitialsView : ScreenView
 {
-    private const string Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-
     // Core drops the letters when its timer ends, so hand them over a few ticks before.
     private const double AutoSubmitSeconds = 0.1;
 
@@ -28,18 +26,17 @@ public sealed partial class InitialsView : ScreenView
 
     private bool _stickHeld;
     private double _movedAt;
-    private char[] _letters = Array.Empty<char>();
-    private int _cursor;
-    private bool _typing;
+    private InitialsEntry _entry = new(0);
     private bool _sent;
+
+    /// <summary>What is entered so far; the automatic player reads it to know when to let go.</summary>
+    public InitialsEntry Entry => _entry;
 
     protected override bool Owns(Phase phase) => phase == Phase.Initials;
 
     protected override void Entered()
     {
-        _letters = new char[Host!.Config.InitialsLength];
-        _cursor = 0;
-        _typing = false;
+        _entry = new InitialsEntry(Host!.Config.InitialsLength);
         _sent = false;
         _movedAt = 0;
     }
@@ -48,7 +45,26 @@ public sealed partial class InitialsView : ScreenView
     {
         if (!_sent && view.PhaseTimeLeft is { } left && left <= AutoSubmitSeconds)
         {
-            Submit(Entry());
+            Submit(_entry.Text);
+        }
+    }
+
+    public override void _Process(double delta)
+    {
+        base._Process(delta);
+        if (!Visible || _sent)
+        {
+            return;
+        }
+
+        // Releases arrive as events before this; a button that is up without one was lost with the focus.
+        if (!Input.IsActionPressed("ptt"))
+        {
+            _entry.Cancel();
+        }
+        else if (_entry.Tick(delta))
+        {
+            Moved();
         }
     }
 
@@ -62,6 +78,17 @@ public sealed partial class InitialsView : ScreenView
         if (@event is InputEventJoypadMotion motion)
         {
             Stick(motion);
+            return;
+        }
+
+        if (@event.IsActionReleased("ptt"))
+        {
+            if (_entry.Up())
+            {
+                Submit(_entry.Text);
+            }
+
+            Moved();
             return;
         }
 
@@ -79,7 +106,7 @@ public sealed partial class InitialsView : ScreenView
         var key = @event as InputEventKey;
         if (@event.IsActionPressed("ptt"))
         {
-            Next();
+            _entry.Down();
         }
         else if (key is null)
         {
@@ -87,40 +114,30 @@ public sealed partial class InitialsView : ScreenView
         }
         else if (key.Keycode == Key.Up)
         {
-            Step(1);
+            _entry.Step(1);
         }
         else if (key.Keycode == Key.Down)
         {
-            Step(-1);
+            _entry.Step(-1);
         }
         else if (key.Keycode == Key.Left || key.Keycode == Key.Backspace)
         {
-            Back(key.Keycode == Key.Backspace);
+            _entry.Back(key.Keycode == Key.Backspace);
         }
         else if (key.Keycode == Key.Right)
         {
-            Forward();
+            _entry.Forward();
         }
         else if (key.Keycode is Key.Enter or Key.KpEnter)
         {
-            if (!_typing)
-            {
-                Keep();
-            }
-
-            Submit(Entry());
+            _entry.Confirm();
+            Submit(_entry.Text);
         }
         else if (key.Keycode == Key.Escape)
         {
             Submit("");
         }
-        else if (!key.Echo && Alphabet.IndexOf(char.ToUpperInvariant((char)key.Unicode)) >= 0)
-        {
-            _letters[_cursor] = char.ToUpperInvariant((char)key.Unicode);
-            _cursor = Math.Min(_cursor + 1, _letters.Length - 1);
-            _typing = true;
-        }
-        else
+        else if (key.Echo || !_entry.Type((char)key.Unicode))
         {
             return;
         }
@@ -134,24 +151,20 @@ public sealed partial class InitialsView : ScreenView
         switch (button)
         {
             case JoyButton.DpadUp:
-                Step(1);
+                _entry.Step(1);
                 break;
             case JoyButton.DpadDown:
-                Step(-1);
+                _entry.Step(-1);
                 break;
             case JoyButton.DpadLeft:
-                Back(false);
+                _entry.Back(false);
                 break;
             case JoyButton.DpadRight:
-                Forward();
+                _entry.Forward();
                 break;
             case JoyButton.Start:
-                if (!_typing)
-                {
-                    Keep();
-                }
-
-                Submit(Entry());
+                _entry.Confirm();
+                Submit(_entry.Text);
                 break;
             case JoyButton.Back:
                 Submit("");
@@ -193,15 +206,6 @@ public sealed partial class InitialsView : ScreenView
         }
     }
 
-    private void Forward()
-    {
-        if (_cursor < _letters.Length - 1)
-        {
-            Keep();
-            _cursor++;
-        }
-    }
-
     private void Moved()
     {
         _movedAt = Shown;
@@ -219,21 +223,19 @@ public sealed partial class InitialsView : ScreenView
                 + "  \u00B7  " + result.Title, x, 262, 64, Palette.Gold, 1300, ScreenKit.Heavy);
         }
 
-        for (int i = 0; i < _letters.Length; i++)
+        for (int i = 0; i < _entry.Length; i++)
         {
             Tile(i);
         }
 
-        // One line of help under the letters, keys drawn as keys.
-        string help = Strings.Get(Strings.UiInitialsHelp) + " \u00B7 "
-            + Strings.Get(view.KeyboardMode ? Strings.UiInitialsHelpSaveKeys : Strings.UiInitialsHelpSave);
-        float width = Glyphs.KeyLine(this, help, 0, 0, ScreenKit.Body, Palette.CloudWhite, draw: false);
-        float scale = Mathf.Min(1, (ScreenKit.Width - (x * 2)) / width);
-        Glyphs.KeyLine(this, help, x, 920, scale < 1 ? ScreenKit.Small : ScreenKit.Body, Palette.CloudWhite);
+        // The button first: it is all a booth player has. Keys below it, then the pad.
+        Glyphs.KeyLine(this, Strings.Get(view.KeyboardMode ? Strings.UiInitialsHelpSaveKeys : Strings.UiInitialsHelpSave),
+            x, 918, ScreenKit.Body, Palette.CloudWhite);
+        Glyphs.KeyLine(this, Strings.Get(Strings.UiInitialsHelp), x, 970, ScreenKit.Small, Palette.CloudWhite);
 
         if (Input.GetConnectedJoypads().Count > 0)
         {
-            ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpPad), x, 974, ScreenKit.Body, Palette.Dim, 1100);
+            ScreenKit.Over(this, Strings.Get(Strings.UiInitialsHelpPad), x, 1020, ScreenKit.Small, Palette.Dim, 1100);
         }
 
         double total = host.Config.InitialsTimeoutSeconds;
@@ -246,7 +248,7 @@ public sealed partial class InitialsView : ScreenView
 
     private void Tile(int i)
     {
-        bool active = i == _cursor;
+        bool active = i == _entry.Cursor;
         float t = Motion.At(Shown - _movedAt, 0, 0.25);
         var box = new Rect2(ScreenKit.Margin + (i * 372), 390, 340, 430);
         if (active)
@@ -256,10 +258,10 @@ public sealed partial class InitialsView : ScreenView
         }
 
         ScreenKit.Surface(this, box, active ? 0.97f : 0.7f, 30);
-        char letter = _letters[i] != '\0' ? _letters[i] : active && !_typing ? Alphabet[0] : ' ';
+        char letter = _entry[i] != '\0' ? _entry[i] : active && !_entry.Typing ? InitialsEntry.Alphabet[0] : ' ';
         var centre = box.GetCenter();
         ScreenKit.Text(this, letter.ToString(), centre.X, centre.Y, 340, active ? Palette.Gold : Palette.CloudWhite, 280, ScreenKit.Heavy);
-        if (_letters[i] == '\0' && letter == ' ')
+        if (letter == ' ')
         {
             DrawRect(new Rect2(centre.X - 70, box.End.Y - 70, 140, 12), ScreenKit.Fade(Palette.CloudWhite, active ? 0.8f : 0.3f));
         }
@@ -273,59 +275,6 @@ public sealed partial class InitialsView : ScreenView
         Icons.Chevron(this, new Vector2(centre.X, box.Position.Y - 34), 40, -1, Palette.Gold);
         Icons.Chevron(this, new Vector2(centre.X, box.End.Y + 38), 40, 1, Palette.Gold);
     }
-
-    private void Keep()
-    {
-        if (_letters[_cursor] == '\0')
-        {
-            _letters[_cursor] = Alphabet[0];
-        }
-    }
-
-    private void Next()
-    {
-        // After typing, an empty slot means "that's all"; the button must not add a stray A.
-        if (_typing && _letters[_cursor] == '\0')
-        {
-            Submit(Entry());
-            return;
-        }
-
-        bool last = _cursor == _letters.Length - 1;
-        Keep();
-        if (last)
-        {
-            Submit(Entry());
-        }
-        else
-        {
-            _cursor++;
-        }
-    }
-
-    private void Step(int direction)
-    {
-        int index = _letters[_cursor] == '\0' ? 0 : Alphabet.IndexOf(_letters[_cursor]);
-        _letters[_cursor] = Alphabet[(index + direction + Alphabet.Length) % Alphabet.Length];
-        _typing = false;
-    }
-
-    private void Back(bool erase)
-    {
-        if (erase && _letters[_cursor] != '\0')
-        {
-            _letters[_cursor] = '\0';
-            return;
-        }
-
-        _cursor = Math.Max(0, _cursor - 1);
-        if (erase)
-        {
-            _letters[_cursor] = '\0';
-        }
-    }
-
-    private string Entry() => new string(_letters).Replace("\0", "", StringComparison.Ordinal);
 
     private void Submit(string initials)
     {
