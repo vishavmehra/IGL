@@ -86,7 +86,7 @@ class FamilyTests(unittest.TestCase):
                 freq = (k + 0.5 * (a - c) / (a - 2 * b + c)) * gen_sfx.RATE / n
                 semitones = 12 * math.log2(freq / gen_sfx.note("D4"))
                 self.assertLess(abs(semitones - round(semitones)), 0.35, freq)
-                self.assertIn(round(semitones) % 12, (0, 2, 4, 5, 6, 7, 9, 11), freq)   # 5: F# neighbours
+                self.assertIn(round(semitones) % 12, (0, 2, 4, 5, 7, 9, 11), freq)
 
 
 class MusicTests(unittest.TestCase):
@@ -128,7 +128,7 @@ class MusicTests(unittest.TestCase):
         for name, pcm in self.loops.items():
             with self.subTest(name):
                 for start in range(0, len(pcm) - 4096, len(pcm) // 12):
-                    self.assertLess(high_share(pcm[start:start + 4096], gen_sfx.MUSIC_RATE, 3000), 0.06)  # the shaker lives at 3-5 kHz
+                    self.assertLess(high_share(pcm[start:start + 4096], gen_sfx.MUSIC_RATE, 3000), 0.01)
 
     def test_download_stays_small(self):
         files = [*gen_sfx.OUT.glob("*.wav"), *gen_sfx.MUSIC_OUT.glob("*.wav")]

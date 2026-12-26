@@ -308,15 +308,15 @@ def plucks(out, first_beat, beats, gain=1.0):
         add(out, (first_beat + e / 2) * BEAT, sounds[e % len(sounds)], gain * (1.0 if e % 2 == 0 else 0.75))
 
 
-def drums(out, first_beat, beats, gain=1.0):
-    """A soft kick on the beat and a shaker between."""
+def drums(out, first_beat, beats, gain=1.0, shaker=0.0):
+    """A soft kick on the beat; `shaker` adds off-beat noise, which only the video bed has room for."""
     kick = fade(voice(160, 0.25, 0.07, ((1, 1.0, 1.0), (2, 0.5, 1.0)), to=60, glide=0.08,
                       attack=0.004, rate=MUSIC_RATE), 0.0, 0.06, MUSIC_RATE)
     shake = band_pass(noise(0.03, 14, MUSIC_RATE), 3900, 3900, q=2.5, rate=MUSIC_RATE)
     shake = [v * math.sin(math.pi * i / (len(shake) - 1)) ** 2 for i, v in enumerate(shake)]
     for b in range(beats):
         add(out, (first_beat + b) * BEAT, kick, 1.4 * gain)
-        add(out, (first_beat + b + 0.5) * BEAT, shake, 0.2 * gain)
+        add(out, (first_beat + b + 0.5) * BEAT, shake, shaker * gain)
 
 
 def ambient_pad(seconds=30.0):
@@ -331,7 +331,7 @@ def ambient_pad(seconds=30.0):
 
 
 def tension_layer(seconds=15.0):
-    """Plucks, kick and shaker to sit over the pad, under speech."""
+    """Plucks and kick to sit over the pad, under speech."""
     out = [0.0] * count(seconds, MUSIC_RATE)
     beats = round(seconds / BEAT)
     plucks(out, 0, beats)
@@ -348,9 +348,9 @@ def video_bed():
     section = 40   # beats in half a minute
     out = pad(PAD_CHORDS * 5 + (D, BM, G, D), 180.0)
     plucks(out, section, 2 * section, 0.5)
-    drums(out, 2 * section, section, 0.6)
+    drums(out, 2 * section, section, 0.6, shaker=0.2)
     plucks(out, 4 * section, section, 0.5)
-    drums(out, 4 * section, section, 0.6)
+    drums(out, 4 * section, section, 0.6, shaker=0.2)
     tune = {n: bell(note(n), 2.0, rate=MUSIC_RATE) for n in MELODY}
     for start in (90.0, 120.0):
         for k in range(18):
