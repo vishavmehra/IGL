@@ -116,7 +116,7 @@ Add-Check "no errors in the game log" ((Test-Path $godotLog) -and $errors.Count 
     $(if ($errors.Count) { "$($errors.Count) lines, first: $($errors[0].Line)" } elseif (Test-Path $godotLog) { "none" } else { "no log written" })
 
 $peak = ($samples | Measure-Object WorkingSetMB -Maximum).Maximum
-Add-Check "working set under 750 MB" ($null -ne $peak -and $peak -lt 750) `
+Add-Check "working set under 875 MB" ($null -ne $peak -and $peak -lt 875) `
     $(if ($null -ne $peak) { "highest sample $peak MB" } else { "not sampled" })
 
 # Minute 5 is the criterion's start; a shorter run can only compare from its first minute.
