@@ -129,7 +129,7 @@ public sealed partial class SkyStage : Node3D
         Project(To3D(plane, Table.HeightAt(plane) + above));
 
     // Own projection rather than Camera3D.UnprojectPosition: it stays in design pixels at any window size.
-    private Vector2 Project(Vector3 world)
+    internal Vector2 Project(Vector3 world)
     {
         var v = (_camera.Transform.AffineInverse() * world) - new Vector3(_camera.HOffset, _camera.VOffset, 0);
         var k = Focal(_camera.Fov) / Mathf.Max(0.1f, -v.Z);

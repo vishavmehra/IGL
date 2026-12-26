@@ -18,8 +18,9 @@ internal sealed class RevealRoom
     private const int Step = 20; // plane units between the places tried
     private const int Reach = 440;
 
-    // Every place on a deck a piece may step to; the decks never move.
-    private static readonly Vector2[] Deck = BuildDeck();
+    // Every place on a deck a piece may step to, with its spot on the table. The decks never move, and
+    // asking the table for a height is what costs, so it is asked once.
+    private (Vector2 Plane, Vector3 World)[]? _deck;
 
     private readonly List<Rect2> _figures = new(); // figures, badges, ticks: never covered
     private readonly List<Rect2> _text = new();    // points and zone names: given up only when the deck is full
@@ -55,9 +56,9 @@ internal sealed class RevealRoom
         for (var i = 0; i < view.Bots.Count; i++)
         {
             var id = (int)view.Bots[i].Bot;
-            if (Clear(stage, target[id], true))
+            if (Clear(stage, stage.ScreenOf(target[id], 0f), true))
             {
-                _bodies.Add(Body(stage, target[id]));
+                _bodies.Add(Body(stage, stage.ScreenOf(target[id], 0f)));
                 _wanted[id] = _place[id] = target[id];
             }
             else
@@ -83,7 +84,7 @@ internal sealed class RevealRoom
             }
 
             target[id] = _place[id];
-            _bodies.Add(Body(stage, target[id]));
+            _bodies.Add(Body(stage, stage.ScreenOf(target[id], 0f)));
         }
     }
 
@@ -95,14 +96,17 @@ internal sealed class RevealRoom
         {
             var best = from;
             var bestCost = float.MaxValue;
-            foreach (var place in Deck)
+            foreach (var (place, world) in _deck ??= BuildDeck(stage.Table))
             {
                 var d = place - from;
                 var cost = (d.X * d.X) + (2 * d.Y * d.Y);
-                if (cost < bestCost && Math.Abs(d.X) <= Reach && Math.Abs(d.Y) <= Reach
-                    && Clear(stage, place, keepText) && !Hits(_bodies, Body(stage, place)))
+                if (cost < bestCost && Math.Abs(d.X) <= Reach && Math.Abs(d.Y) <= Reach)
                 {
-                    (best, bestCost) = (place, cost);
+                    var foot = stage.Project(world);
+                    if (Clear(stage, foot, keepText) && !Hits(_bodies, Body(stage, foot)))
+                    {
+                        (best, bestCost) = (place, cost);
+                    }
                 }
             }
 
@@ -115,19 +119,21 @@ internal sealed class RevealRoom
         return from;
     }
 
-    private bool Free(SkyStage stage, Vector2 place) => Clear(stage, place, false) && !Hits(_bodies, Body(stage, place));
-
-    private bool Clear(SkyStage stage, Vector2 plane, bool keepText)
+    private bool Free(SkyStage stage, Vector2 place)
     {
-        var foot = stage.ScreenOf(plane, 0f);
+        var foot = stage.ScreenOf(place, 0f);
+        return Clear(stage, foot, false) && !Hits(_bodies, Body(stage, foot));
+    }
+
+    private bool Clear(SkyStage stage, Vector2 foot, bool keepText)
+    {
         var k = Size(stage);
         var piece = new Rect2(foot.X - (40 * k), foot.Y - (92 * k), 80 * k, 136 * k); // with its call-sign
         return !Hits(_figures, piece) && !(keepText && Hits(_text, piece));
     }
 
-    private static Rect2 Body(SkyStage stage, Vector2 plane)
+    private static Rect2 Body(SkyStage stage, Vector2 foot)
     {
-        var foot = stage.ScreenOf(plane, 0f);
         var k = Size(stage);
         return new Rect2(foot.X - (36 * k), foot.Y - (78 * k), 72 * k, 108 * k);
     }
@@ -181,9 +187,9 @@ internal sealed class RevealRoom
     private static Rect2 Around(Vector2 centre, float radius) =>
         new(centre.X - radius, centre.Y - radius, radius * 2, radius * 2);
 
-    private static Vector2[] BuildDeck()
+    private static (Vector2, Vector3)[] BuildDeck(Stronghold table)
     {
-        var list = new List<Vector2>();
+        var list = new List<(Vector2, Vector3)>();
         for (var x = 0; x <= 1920; x += Step)
         {
             for (var y = 0; y <= 1080; y += Step)
@@ -193,7 +199,7 @@ internal sealed class RevealRoom
                 {
                     if (Geometry2D.IsPointInPolygon(at, zone.Outline))
                     {
-                        list.Add(at);
+                        list.Add((at, SkyStage.To3D(at, table.HeightAt(at))));
                         break;
                     }
                 }
