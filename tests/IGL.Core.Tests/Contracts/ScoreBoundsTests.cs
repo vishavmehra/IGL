@@ -73,6 +73,11 @@ public sealed class ScoreBoundsTests
                     ScoreModel.ApplyReadFake(sheet, Cfg);
                 }
 
+                if (script.Reveals.Any(r => !r.Friendly && r.Zone == ZoneId.MID) && random.Next(2) == 0)
+                {
+                    ScoreModel.ApplyPushMid(sheet, Cfg);
+                }
+
                 if (random.Next(2) == 0)
                 {
                     ScoreModel.ApplyRoundWin(sheet, Cfg);
@@ -163,6 +168,10 @@ public sealed class ScoreBoundsTests
             {
                 inputs.Add(new SpeechFinal(rig.Now, source.ShownAt,
                     $"{Number(reveal.Count)} {Rig.Words(reveal.Zone)}", 0.9f));
+                if (reveal.Zone == ZoneId.MID && !state.PushMidAwarded)
+                {
+                    inputs.Add(new SpeechFinal(rig.Now, rig.Now, "push mid", 0.9f));
+                }
             }
             else if (!state.ReadFakeAwarded)
             {
@@ -202,7 +211,8 @@ public sealed class ScoreBoundsTests
         int calls = enemies * (Cfg.PtsZoneCorrect + Cfg.PtsCountCorrect + Cfg.SpeedBonusMax);
         int streak = Enumerable.Range(0, enemies).Sum(i => Math.Min(Cfg.StreakStep * i, Cfg.StreakCap));
         int rounds = scripts.Sum(s => Cfg.PtsOrderOnTime + Cfg.PtsRoundWin
-                                      + (s.Reveals.Any(r => r.Friendly) ? Cfg.PtsReadFake : 0));
+                                      + (s.Reveals.Any(r => r.Friendly) ? Cfg.PtsReadFake : 0)
+                                      + (s.Reveals.Any(r => !r.Friendly && r.Zone == ZoneId.MID) ? Cfg.PtsPushMid : 0));
         return calls + streak + rounds;
     }
 

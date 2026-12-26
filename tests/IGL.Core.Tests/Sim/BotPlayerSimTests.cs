@@ -16,7 +16,7 @@ public sealed class BotRuns
     private readonly Dictionary<string, Lazy<BotRun>> _runs = new[]
     {
         BotProfile.Silent, BotProfile.Novice, BotProfile.Average, BotProfile.Gamer, BotProfile.Expert,
-        BotProfile.Spammer, BotProfile.Retreater,
+        BotProfile.Spammer, BotProfile.Retreater, BotProfile.PushMidSpammer,
     }.ToDictionary(b => b.Name, b => new Lazy<BotRun>(() => BotSim.Run(b, Sessions)));
 
     internal BotRun this[string name] => _runs[name].Value;
@@ -57,6 +57,7 @@ public sealed class BotPlayerSimTests : IClassFixture<BotRuns>
     [Theory]
     [InlineData("Silent")]
     [InlineData("Retreater")]       // "fall back" every round, knowing nothing, must be no better than silence
+    [InlineData("PushMidSpammer")]
     public void NoInformation_RarelyWinsARound(string bot)
     {
         double rate = _runs[bot].AnyRoundWinRate;
@@ -74,6 +75,13 @@ public sealed class BotPlayerSimTests : IClassFixture<BotRuns>
         double median = _runs[bot].Score(0.5);
         _output.WriteLine($"{bot} median {median}");
         Assert.InRange(median, min, max);
+    }
+
+    [Fact]
+    public void ShoutingPushMid_EarnsNoTitle()
+    {
+        var cfg = new Balance();
+        Assert.All(_runs["PushMidSpammer"].Sessions, s => Assert.InRange(s.Score, 0, cfg.TitleRookieMin - 1));
     }
 
     [Fact]

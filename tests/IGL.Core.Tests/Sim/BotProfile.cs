@@ -49,6 +49,12 @@ internal sealed record BotProfile(
     // A player who does not spot the fake calls what they see; false makes them stay quiet.
     public bool CallsUnreadFake { get; init; } = true;
 
+    /// <summary>Says "push mid" on seeing an enemy in mid, then sends the squad to the site again.</summary>
+    public bool PushesMid { get; init; }
+
+    /// <summary>What a spammer shouts; null shouts a random zone.</summary>
+    public string? SpamSays { get; init; }
+
     /// <summary>Novice only: whether the 30% late chance also spoils the first-round order.</summary>
     public bool FirstOrderCanBeLate { get; init; }
 
@@ -60,13 +66,16 @@ internal sealed record BotProfile(
 
     public static BotProfile Average { get; } = new("Average", 0.75, 0.5, 1.2, 0.3, OrderHabit.TwoOfThree, 0.30);
 
-    public static BotProfile Gamer { get; } = new("Gamer", 0.90, 0.9, 0.8, 0.2, OrderHabit.Every, 0.60);
+    public static BotProfile Gamer { get; } = new("Gamer", 0.90, 0.9, 0.8, 0.2, OrderHabit.Every, 0.60) { PushesMid = true };
 
-    public static BotProfile Expert { get; } = new("Expert", 0.98, 1.0, 0.55, 0.1, OrderHabit.Every, 0.90);
+    public static BotProfile Expert { get; } = new("Expert", 0.98, 1.0, 0.55, 0.1, OrderHabit.Every, 0.90) { PushesMid = true };
 
     public static BotProfile Retreater { get; } =
         new("Retreater", 0, 0, 0, 0, OrderHabit.Never, 0) { Speaks = false, Chant = "fall back" };
 
     public static BotProfile Spammer { get; } =
         new("Spammer", 0, 0, 0, 0, OrderHabit.Never, 0) { SpamPeriod = 0.8 };
+
+    public static BotProfile PushMidSpammer { get; } =
+        new("PushMidSpammer", 0, 0, 0, 0, OrderHabit.Never, 0) { SpamPeriod = 0.8, SpamSays = "push mid" };
 }

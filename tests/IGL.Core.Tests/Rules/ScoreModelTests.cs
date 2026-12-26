@@ -189,9 +189,9 @@ public class ScoreModelTests
         Assert.Null(ScoreModel.BestCall(new[] { Record(CallVerdict.Wrong), Record(CallVerdict.NoTarget) }));
     }
 
-    // balance.md 3.1: rounds of 1,125 / 1,625 / 1,420.
+    // balance.md 3.1: rounds of 1,025 / 1,585 / 1,320. The mid enemy in round 2 adds the push-mid 60.
     [Fact]
-    public void TheoreticalMax_BalanceDocScenario_Is3870()
+    public void TheoreticalMax_BalanceDocScenario_Is3930()
     {
         RoundScript r1 = new ScriptBuilder().Reveal(2.5, ZoneId.A_LONG).Reveal(6, ZoneId.A_SHORT).Build();
         RoundScript r2 = new ScriptBuilder().Reveal(2.5, ZoneId.B_MAIN).Reveal(6, ZoneId.VENT)
@@ -200,7 +200,7 @@ public class ScoreModelTests
             .Reveal(6, ZoneId.A_SHORT).Build();
 
         Assert.Equal(1025, ScoreModel.TheoreticalMax(new[] { r1 }, Cfg));
-        Assert.Equal(2550, ScoreModel.TheoreticalMax(new[] { r1, r2 }, Cfg));
-        Assert.Equal(3870, ScoreModel.TheoreticalMax(new[] { r1, r2, r3 }, Cfg));
+        Assert.Equal(2610, ScoreModel.TheoreticalMax(new[] { r1, r2 }, Cfg));
+        Assert.Equal(3930, ScoreModel.TheoreticalMax(new[] { r1, r2, r3 }, Cfg));
     }
 }

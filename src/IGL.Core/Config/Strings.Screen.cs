@@ -84,6 +84,8 @@ public static partial class Strings
     public const string UiInitialsHelpWait = "UI_INITIALS_HELP_WAIT";
 
     public const string UiRoundPoints = "UI_ROUND_POINTS";
+    public const string UiPopupReadFake = "UI_POPUP_READ_FAKE";
+    public const string UiPopupPushMid = "UI_POPUP_PUSH_MID";
 
     public const string UiMapFallback = "UI_MAP_FALLBACK";
 
@@ -146,6 +148,8 @@ public static partial class Strings
             [UiInitialsHelpSaveKeys] = "Space: hold to change the letter, tap to confirm",
             [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
             [UiRoundPoints] = "Points earned: {points}",
+            [UiPopupReadFake] = "READ THE FAKE",
+            [UiPopupPushMid] = "GOOD PUSH",
             [UiMapFallback] = "FALL BACK SPOT",
             [UiReplayNoCall] = "Next time, call what you see!",
         })
