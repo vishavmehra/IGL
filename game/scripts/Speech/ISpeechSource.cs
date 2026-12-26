@@ -25,6 +25,9 @@ public interface ISpeechSource
     /// <summary>A second press during Calibrate: measure again. Core sends no event for this.</summary>
     void RestartCalibration();
 
+    /// <summary>After each logic tick, so that what is heard later can be placed on that clock.</summary>
+    void Ticked(double wall, double logic) { }
+
     /// <summary>A reset happened: drop all audio and results not yet dequeued.</summary>
     void Flush();
 
