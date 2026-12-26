@@ -75,6 +75,8 @@ public static class BoardPainter
 
         string text = best.Initials + "  " + Math.Max(0, best.Score).ToString("N0", CultureInfo.InvariantCulture);
         Icons.Crown(canvas, new Vector2(x + 30, y), 28, Palette.Gold);
-        ScreenKit.Over(canvas, text, x + 82, y, 56, Palette.Gold, 520, ScreenKit.Heavy);
+        // 420 wide: the split second-monitor table starts 600 from the left edge.
+        ScreenKit.Over(canvas, Strings.Get(Strings.UiBoardAllTime), x + 82, y - 48, ScreenKit.Small, Palette.Dim, 420);
+        ScreenKit.Over(canvas, text, x + 82, y, 56, Palette.Gold, 420, ScreenKit.Heavy);
     }
 }

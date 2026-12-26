@@ -9,6 +9,7 @@ public static partial class Strings
     public const string UiBriefSub2 = "UI_BRIEF_SUB2";
     public const string UiBriefSub3 = "UI_BRIEF_SUB3";
     public const string UiInitialsHelpPad = "UI_INITIALS_HELP_PAD";
+    public const string UiBoardAllTime = "UI_BOARD_ALL_TIME";
     public const string UiResultRounds = "UI_RESULT_ROUNDS";
     public const string UiResultCalls = "UI_RESULT_CALLS";
     public const string UiResultOrders = "UI_RESULT_ORDERS";
@@ -50,6 +51,7 @@ public static partial class Strings
             [UiBriefSub2] = "send the squad",
             [UiBriefSub3] = "stay put",
             [UiInitialsHelpPad] = "Pad: D-pad or stick to change · Start saves · Back skips",
+            [UiBoardAllTime] = "ALL-TIME BEST",
             [UiResultRounds] = "ROUNDS",
             [UiResultCalls] = "CALL POINTS",
             [UiResultOrders] = "ORDER POINTS",
