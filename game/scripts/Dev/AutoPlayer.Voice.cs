@@ -175,7 +175,7 @@ public sealed partial class AutoPlayer
         }
 
         _replayChecked = true;
-        if (_host.ReplayAudio?.ClipFor(best.OnsetAt) is not AudioStreamWav stream)
+        if (_voice?.Replay?.ClipFor(best.OnsetAt) is not AudioStreamWav stream)
         {
             _log.Line("replay: NO CLIP");
             return;
