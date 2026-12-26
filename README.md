@@ -284,8 +284,8 @@ the idea and makes the decisions.
 **Voice credits.** Vale: Piper voice en_GB-alba-medium, trained on the
 [Alba speech corpus](https://datashare.ed.ac.uk/handle/10283/3270) (Cassia Valentini-Botinhao and
 Junichi Yamagishi, University of Edinburgh) and fine-tuned from a voice trained on the Hi-Fi TTS
-dataset, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the clips were trimmed and
-levelled. Nova (en_US-kristin) and the commander (en_US-norman): LibriVox recordings, public domain.
+dataset, both [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the clips were trimmed,
+levelled, brightened and given a radio effect. Nova (en_US-kristin) and the commander (en_US-norman): LibriVox recordings, public domain.
 Rook (en_US-joe) and Echo (en_US-mike): CC0. Licences are as stated on the Piper model cards.
 
 An exported build includes `THIRD-PARTY.txt` with the licence texts.

@@ -117,7 +117,7 @@ function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
         "   Vale: en_GB-alba-medium, trained on the Alba speech corpus (Cassia Valentini-Botinhao and",
         "   Junichi Yamagishi, University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3270) and",
         "   fine-tuned from a voice trained on the Hi-Fi TTS dataset, both CC BY 4.0",
-        "   (https://creativecommons.org/licenses/by/4.0/). Changes: trimmed and levelled.",
+        "   (https://creativecommons.org/licenses/by/4.0/). Changes: trimmed, levelled, brightened, radio effect.",
         "   Nova: en_US-kristin-medium, commander: en_US-norman-medium - LibriVox, public domain.",
         "   Rook: en_US-joe-medium, Echo: en_US-mike-medium - CC0.")
     $fonts = @(Get-ChildItem (Join-Path $project "fonts") -Filter *.ttf -ErrorAction SilentlyContinue)
