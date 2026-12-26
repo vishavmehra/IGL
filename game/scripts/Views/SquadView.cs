@@ -24,6 +24,7 @@ public partial class SquadView : Node2D, IGameView
     private readonly Vector2[] _shown = new Vector2[Bots];
     private readonly Vector2[] _target = new Vector2[Bots];
     private readonly Vector2[] _core = new Vector2[Bots];
+    private readonly Vector2[] _home = new Vector2[Bots]; // the target before any stepping aside
     private readonly Vector2[] _label = new Vector2[Bots];
     private readonly float[] _facing = new float[Bots];
     private readonly float[] _step = new float[Bots];    // walk phase, radians
@@ -117,11 +118,24 @@ public partial class SquadView : Node2D, IGameView
             _target[id] = _core[id] + new Vector2(Offset(view, id), lift);
         }
 
+        // Snap on a jump of the rules' own position only: stepping aside, however far, is a glide.
+        var jumped = 0;
+        for (var i = 0; i < view.Bots.Count; i++)
+        {
+            var id = (int)view.Bots[i].Bot;
+            if (appearing || _home[id].DistanceTo(_target[id]) > SnapDistance)
+            {
+                jumped |= 1 << id;
+            }
+
+            _home[id] = _target[id];
+        }
+
         _room.StepAside(_stage, view, _target);
         for (var i = 0; i < view.Bots.Count; i++)
         {
             var id = (int)view.Bots[i].Bot;
-            if (appearing || _shown[id].DistanceTo(_target[id]) > SnapDistance)
+            if ((jumped & (1 << id)) != 0)
             {
                 _shown[id] = _target[id];
                 Place(id);

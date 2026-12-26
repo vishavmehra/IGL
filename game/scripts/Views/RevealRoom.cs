@@ -18,13 +18,16 @@ internal sealed class RevealRoom
     private const int Step = 20; // plane units between the places tried
     private const int Reach = 440;
 
-    private static readonly Vector2[] Nearby = BuildNearby();
+    // Every place on a deck a piece may step to; the decks never move.
+    private static readonly Vector2[] Deck = BuildDeck();
 
     private readonly List<Rect2> _figures = new(); // figures, badges, ticks: never covered
     private readonly List<Rect2> _text = new();    // points and zone names: given up only when the deck is full
     private readonly List<Rect2> _bodies = new();
     private readonly Vector2[] _wanted = new Vector2[Bots];
     private readonly Vector2[] _place = new Vector2[Bots];
+    private int _full;    // pieces that found no room: not searched again until something changes
+    private int _reveals; // which reveals the places were chosen for
 
     /// <summary>Rewrites the targets of the pieces that are in the way; the rest stay where they are.</summary>
     public void StepAside(SkyStage stage, SessionView view, Vector2[] target)
@@ -36,6 +39,16 @@ internal sealed class RevealRoom
 
         Reserve(stage, view);
         _bodies.Clear();
+        var reveals = 0;
+        foreach (var reveal in view.Reveals)
+        {
+            reveals = HashCode.Combine(reveals, reveal.Id);
+        }
+
+        if (reveals != _reveals)
+        {
+            (_reveals, _full) = (reveals, 0);
+        }
 
         // Pieces already clear keep their place and are obstacles for the others.
         var waiting = 0;
@@ -61,10 +74,12 @@ internal sealed class RevealRoom
             }
 
             // Last frame's answer first, so a piece does not hop between two good places.
-            if (_wanted[id].DistanceTo(target[id]) > 5f || !Free(stage, _place[id], false))
+            var full = (_full & (1 << id)) != 0;
+            if (_wanted[id].DistanceTo(target[id]) > 5f || (!full && !Free(stage, _place[id])))
             {
                 _wanted[id] = target[id];
                 _place[id] = Find(stage, target[id]);
+                _full = _place[id] == target[id] ? _full | (1 << id) : _full & ~(1 << id);
             }
 
             target[id] = _place[id];
@@ -72,24 +87,35 @@ internal sealed class RevealRoom
         }
     }
 
+    // The nearest place, sideways before up and down, which keeps a row a row. The distance test comes
+    // first: it leaves only a few places to project and compare.
     private Vector2 Find(SkyStage stage, Vector2 from)
     {
         foreach (var keepText in new[] { true, false })
         {
-            foreach (var offset in Nearby)
+            var best = from;
+            var bestCost = float.MaxValue;
+            foreach (var place in Deck)
             {
-                if (Free(stage, from + offset, keepText))
+                var d = place - from;
+                var cost = (d.X * d.X) + (2 * d.Y * d.Y);
+                if (cost < bestCost && Math.Abs(d.X) <= Reach && Math.Abs(d.Y) <= Reach
+                    && Clear(stage, place, keepText) && !Hits(_bodies, Body(stage, place)))
                 {
-                    return from + offset;
+                    (best, bestCost) = (place, cost);
                 }
+            }
+
+            if (bestCost < float.MaxValue)
+            {
+                return best;
             }
         }
 
         return from;
     }
 
-    private bool Free(SkyStage stage, Vector2 plane, bool keepText) =>
-        OnDeck(plane) && Clear(stage, plane, keepText) && !Hits(_bodies, Body(stage, plane));
+    private bool Free(SkyStage stage, Vector2 place) => Clear(stage, place, false) && !Hits(_bodies, Body(stage, place));
 
     private bool Clear(SkyStage stage, Vector2 plane, bool keepText)
     {
@@ -114,19 +140,6 @@ internal sealed class RevealRoom
         foreach (var other in rects)
         {
             if (other.Intersects(r))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static bool OnDeck(Vector2 plane)
-    {
-        foreach (var zone in ArenaLayout.Zones)
-        {
-            if (Geometry2D.IsPointInPolygon(plane, zone.Outline))
             {
                 return true;
             }
@@ -168,19 +181,25 @@ internal sealed class RevealRoom
     private static Rect2 Around(Vector2 centre, float radius) =>
         new(centre.X - radius, centre.Y - radius, radius * 2, radius * 2);
 
-    private static Vector2[] BuildNearby()
+    private static Vector2[] BuildDeck()
     {
         var list = new List<Vector2>();
-        for (var x = -Reach; x <= Reach; x += Step)
+        for (var x = 0; x <= 1920; x += Step)
         {
-            for (var y = -Reach; y <= Reach; y += Step)
+            for (var y = 0; y <= 1080; y += Step)
             {
-                list.Add(new Vector2(x, y));
+                var at = new Vector2(x, y);
+                foreach (var zone in ArenaLayout.Zones)
+                {
+                    if (Geometry2D.IsPointInPolygon(at, zone.Outline))
+                    {
+                        list.Add(at);
+                        break;
+                    }
+                }
             }
         }
 
-        // Nearest first; sideways before up and down, which keeps a row a row.
-        list.Sort((a, b) => (a.X * a.X + (2 * a.Y * a.Y)).CompareTo(b.X * b.X + (2 * b.Y * b.Y)));
         return list.ToArray();
     }
 }
