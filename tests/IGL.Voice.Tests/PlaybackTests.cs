@@ -5,6 +5,7 @@ using IGL.Core.Infra;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
 using IGL.Game.Playback;
+using IGL.Game.Speech.Engine;
 using Xunit.Abstractions;
 
 namespace IGL.Voice.Tests;
@@ -33,13 +34,14 @@ public class PlaybackTests
     {
         private readonly SessionEngine _engine = new(Cfg, new SeededRngFactory(), new Store(), new Day(), 7);
         private readonly List<InputEvent> _inputs = new();
-        public readonly PlaybackFeed Feed = new(new ArenaGraph(), Cfg);
+        public readonly PlaybackFeed Feed;
         public SessionView View = null!;
         public IReadOnlyList<GameEvent> Events = Array.Empty<GameEvent>();
         public bool Silent;
 
-        public Game()
+        public Game(Func<double, bool>? hasClip = null)
         {
+            Feed = new PlaybackFeed(new ArenaGraph(), Cfg, hasClip);
             Tick();
             _inputs.Add(new StaffCommand(View.Now, StaffCommandId.ToggleKeyboardMode));
             Tick();
@@ -159,6 +161,56 @@ public class PlaybackTests
         }
 
         Assert.Contains(heard, e => e is VoiceLineRequested);
+    }
+
+    // The same session twice over: once for a call that was typed, once for one whose recording is gone.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_best_call_with_no_recording_is_replayed_with_teammate_voices(bool wasSpoken)
+    {
+        var buffer = new ReplayAudioBuffer(Cfg.ReplayBufferSeconds);
+        var clips = new ReplayClips(buffer);
+        var game = new Game(clips.Has);
+        game.Start();
+        game.Until(Phase.Result);
+        var best = game.View.Result!.BestCall!;
+        if (wasSpoken)
+        {
+            clips.Link(best.OnsetAt, 1); // linked, but the buffer no longer holds it
+        }
+
+        game.Until(Phase.Replay);
+        Assert.True(ReplayWindow.Choose(best, game.Feed.Recorder, clips.Has)!.TeamVoices);
+        var heard = new List<GameEvent>();
+        while (game.View.Phase == Phase.Replay)
+        {
+            Assert.Null(game.Feed.PlayClipOnset);
+            heard.AddRange(game.Feed.Announce);
+            game.Tick();
+        }
+
+        Assert.Contains(heard, e => e is VoiceLineRequested);
+    }
+
+    [Fact]
+    public void Only_a_linked_recording_with_sound_counts_as_a_clip()
+    {
+        var buffer = new ReplayAudioBuffer(Cfg.ReplayBufferSeconds);
+        var clips = new ReplayClips(buffer);
+        buffer.Open(1);
+        buffer.Append(VadSignal.At(-12, 16000));
+        buffer.Open(2);
+        buffer.Append(new short[16000]);
+        buffer.Close();
+        clips.Link(3.5, 1);
+        clips.Link(4.5, 2);
+
+        Assert.True(clips.Has(3.5));
+        Assert.False(clips.Has(4.5)); // silence
+        Assert.False(clips.Has(9.0)); // typed: never linked
+        clips.Clear();
+        Assert.False(clips.Has(3.5));
     }
 
     [Fact]

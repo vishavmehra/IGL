@@ -35,7 +35,7 @@ public sealed partial class StageFeed : Node, IGameView
 
     public void Bind(IGameHost host)
     {
-        _feed = new PlaybackFeed(host.Arena, host.Config);
+        _feed = new PlaybackFeed(host.Arena, host.Config, onsetAt => _audio()?.HasClip(onsetAt) ?? false);
         foreach (var view in _stage)
         {
             view.Bind(host);

@@ -26,6 +26,7 @@ public sealed class PlaybackFeed
 
     private readonly MatchRecorder _recorder = new();
     private readonly MatchRecorder[] _demos;
+    private readonly Func<double, bool>? _hasClip;
     private readonly List<GameEvent> _played = new();
     private readonly List<GameEvent> _stage = new();
     private readonly List<GameEvent> _hud = new();
@@ -38,8 +39,11 @@ public sealed class PlaybackFeed
     private int _demo;
     private bool _clipDue;
 
-    public PlaybackFeed(ArenaGraph arena, Balance cfg) =>
+    public PlaybackFeed(ArenaGraph arena, Balance cfg, Func<double, bool>? hasClip = null)
+    {
+        _hasClip = hasClip;
         _demos = Enumerable.Range(0, DemoTimeline.Count).Select(i => DemoTimeline.Build(i, arena, cfg)).ToArray();
+    }
 
     public FeedSource Source { get; private set; }
 
@@ -142,7 +146,7 @@ public sealed class PlaybackFeed
             StartDemo(view);
         }
         else if (wanted == FeedSource.Replay
-                 && ReplayWindow.Choose(view.Result?.BestCall, _recorder) is { } window)
+                 && ReplayWindow.Choose(view.Result?.BestCall, _recorder, _hasClip) is { } window)
         {
             _window = window;
             _cursor = new RecordingCursor(_recorder, window.From, window.To);

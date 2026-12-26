@@ -11,29 +11,18 @@ namespace IGL.Game.Speech;
 public sealed class ReplayAudioSource : IReplayAudioSource
 {
     private const int SampleRate = 16000;
-    private const double SameOnset = 1e-6; // the same double comes back; this only absorbs rounding
-
-    private readonly ReplayAudioBuffer _buffer;
-    private readonly List<(double OnsetAt, int Utterance)> _links = new();
+    private readonly ReplayClips _clips;
     private readonly List<AudioStreamWav> _handedOut = new();
 
-    public ReplayAudioSource(ReplayAudioBuffer buffer) => _buffer = buffer;
+    public ReplayAudioSource(ReplayAudioBuffer buffer) => _clips = new ReplayClips(buffer);
 
-    /// <summary>Links the logic time sent to Core with the utterance that was recorded.</summary>
-    public void Link(double onsetAt, int utterance) => _links.Add((onsetAt, utterance));
+    public void Link(double onsetAt, int utterance) => _clips.Link(onsetAt, utterance);
+
+    public bool HasClip(double onsetAt) => _clips.Has(onsetAt);
 
     public AudioStream? ClipFor(double onsetAt)
     {
-        // Newest first: a repeated onset means the later recording is the current one.
-        int i = _links.FindLastIndex(l => Math.Abs(l.OnsetAt - onsetAt) <= SameOnset);
-        if (i < 0 || _buffer.Copy(_links[i].Utterance) is not { } raw)
-        {
-            return null;
-        }
-
-        short[] clip = ReplayClipPrep.Prepare(raw);
-        Array.Clear(raw);
-        if (clip.Length == 0)
+        if (_clips.Take(onsetAt) is not { } clip)
         {
             return null;
         }
@@ -58,7 +47,6 @@ public sealed class ReplayAudioSource : IReplayAudioSource
     /// <summary>Also empties any stream handed out, so a stopped player holds no voice.</summary>
     public void Clear()
     {
-        _links.Clear();
         foreach (AudioStreamWav stream in _handedOut)
         {
             // Safe even while playing: Godot 4.7 set_data swaps under the audio server lock and the
@@ -70,6 +58,6 @@ public sealed class ReplayAudioSource : IReplayAudioSource
         }
 
         _handedOut.Clear();
-        _buffer.Clear();
+        _clips.Clear();
     }
 }

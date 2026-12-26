@@ -6,7 +6,7 @@ namespace IGL.Game.Playback;
 
 /// <summary>
 /// The stretch of the recording to play. ClipOnset names the player's recording and ClipAt the moment
-/// it was spoken; TeamVoices is for the replay without a call, where the teammates are heard instead.
+/// it was spoken; TeamVoices is for a replay with no recording to play, where the teammates are heard instead.
 /// </summary>
 public sealed record ReplayWindow(double From, double To, double? ClipAt, double? ClipOnset, bool TeamVoices)
 {
@@ -15,12 +15,14 @@ public sealed record ReplayWindow(double From, double To, double? ClipAt, double
     private const double BeforeFight = 4;  // long enough to see the squad arrive
     private const double AfterFight = 2;
 
-    /// <summary>Null when nothing was recorded that could be shown.</summary>
-    public static ReplayWindow? Choose(CallRecord? best, MatchRecorder recorded)
+    /// <summary>Null when nothing was recorded that could be shown. No hasClip means every call has one.</summary>
+    public static ReplayWindow? Choose(CallRecord? best, MatchRecorder recorded, Func<double, bool>? hasClip = null)
     {
         if (best is not null && Clamp(recorded, best.OnsetAt, Before, After) is { } call)
         {
-            return new ReplayWindow(call.From, call.To, best.OnsetAt, best.OnsetAt, false);
+            bool heard = hasClip?.Invoke(best.OnsetAt) ?? true;
+            double? clip = heard ? best.OnsetAt : null;
+            return new ReplayWindow(call.From, call.To, clip, clip, !heard);
         }
 
         // The best squad moment: the last fight won, or failing that the last fight.
