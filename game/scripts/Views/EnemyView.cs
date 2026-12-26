@@ -246,7 +246,7 @@ public partial class EnemyView : Node2D, IGameView
 
     // Core's points can run straight down a lane, where tall figures hide each other. Stand the group
     // shoulder to shoulder round the first point instead, so one, two and three count at a glance.
-    private static Vector2 Spot(ZoneId zone, int index, int count)
+    internal static Vector2 Spot(ZoneId zone, int index, int count)
     {
         var first = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]);
         var row = index - ((count - 1) / 2f);
@@ -255,26 +255,30 @@ public partial class EnemyView : Node2D, IGameView
             : first + new Vector2(row * (count > 3 ? 56f : 80f), index % 2 * 22f);
     }
 
-    // A big number beside the group, inside a ring that drains with the time left.
-    private void DrawCount(in Slot slot)
+    /// <summary>Beside the figures, on the side nearer the middle of the screen, so names stay clear.</summary>
+    internal static Vector2 BadgeAt(SkyStage stage, ZoneId zone, int count)
     {
-        var count = Mathf.Min(slot.Count, RevealPoints.For(slot.Zone).Count);
         var left = float.MaxValue;
         var right = float.MinValue;
         var middle = 0f;
         for (var i = 0; i < count; i++)
         {
-            var at = _stage.ScreenOf(Spot(slot.Zone, i, count), 0.65f);
+            var at = stage.ScreenOf(Spot(zone, i, count), 0.65f);
             left = Mathf.Min(left, at.X);
             right = Mathf.Max(right, at.X);
             middle += at.Y / count;
         }
 
-        // Beside the figures, on the side nearer the middle of the screen, so names stay clear.
         // The start screen's table is small, so there the badge goes outwards: inwards it lands on names.
-        var planeX = ArenaLayout.ToGodot(RevealPoints.For(slot.Zone)[0]).X;
-        var x = (_stage.Aside ? planeX < 960f : planeX > 960f) ? left - 88f : right + 88f;
-        var centre = new Vector2(x, middle);
+        var planeX = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]).X;
+        var x = (stage.Aside ? planeX < 960f : planeX > 960f) ? left - 88f : right + 88f;
+        return new Vector2(x, middle);
+    }
+
+    // A big number beside the group, inside a ring that drains with the time left.
+    private void DrawCount(in Slot slot)
+    {
+        var centre = BadgeAt(_stage, slot.Zone, Mathf.Min(slot.Count, RevealPoints.For(slot.Zone).Count));
         var colour = slot.Friendly ? Palette.SkyBlue : Palette.SignalRed;
         DrawCircle(centre, 38f, new Color(Palette.Navy, 0.94f), true, -1f, true);
         var fraction = slot.Window > 0f ? Mathf.Clamp(slot.Left / slot.Window, 0f, 1f) : 0f;

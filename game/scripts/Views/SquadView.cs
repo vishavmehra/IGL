@@ -34,6 +34,7 @@ public partial class SquadView : Node2D, IGameView
     private readonly Node3D[] _pieces = new Node3D[Bots];
     private readonly GroundFx.Ribbon[] _trails = new GroundFx.Ribbon[Bots];
     private readonly GroundFx.Disc[] _bases = new GroundFx.Disc[Bots];
+    private readonly RevealRoom _room = new();
     private SkyStage _stage = null!;
     private bool _visible;
 
@@ -114,6 +115,12 @@ public partial class SquadView : Node2D, IGameView
             // Display only: Core sends bots with the same order to exactly the same point.
             var lift = _activity[id] == BotActivity.Moving ? 0f : RestLift;
             _target[id] = _core[id] + new Vector2(Offset(view, id), lift);
+        }
+
+        _room.StepAside(_stage, view, _target);
+        for (var i = 0; i < view.Bots.Count; i++)
+        {
+            var id = (int)view.Bots[i].Bot;
             if (appearing || _shown[id].DistanceTo(_target[id]) > SnapDistance)
             {
                 _shown[id] = _target[id];
