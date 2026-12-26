@@ -24,6 +24,18 @@ public sealed partial class BriefingView : ScreenView
 
     protected override bool Owns(Phase phase) => phase == Phase.Briefing;
 
+    public override void _Process(double delta)
+    {
+        // Built on the start screen, so the first visitor's briefing does not stall while it is made.
+        if (!_staged && View?.Phase == Phase.Attract)
+        {
+            Stage();
+            Show3D(false);
+        }
+
+        base._Process(delta);
+    }
+
     protected override void Entered()
     {
         Stage();
@@ -45,7 +57,7 @@ public sealed partial class BriefingView : ScreenView
         }
     }
 
-    // Built on first showing: the table is raised by the arena view, which may bind after this one.
+    // Built once, late: the table is raised by the arena view, which may bind after this one.
     private void Stage()
     {
         if (_staged || SkyStage.Current is not { } stage)
