@@ -132,6 +132,17 @@ public class CallParserTests
     [InlineData("two [unk] mid [unk]", "2 MID -")]
     [InlineData("[unk] rotate a", "- - ROTATE_A")]
     [InlineData("banana garden", "- GARDEN -")]
+    // a lone site letter beside a word outside the grammar is background talk (B-07); both
+    // transcripts are what Vosk returned for "the weather is lovely today" and "the train leaves at seven"
+    [InlineData("the [unk] two a", "?")]
+    [InlineData("the [unk] a [unk]", "?")]
+    [InlineData("[unk] b", "?")]
+    [InlineData("two on a [unk]", "?")]
+    [InlineData("hold [unk] a", "- - HOLD")]
+    // only the lone letter needs a clean sentence
+    [InlineData("[unk] a long", "- A_LONG -")]
+    [InlineData("[unk] b site", "- B_SITE -")]
+    [InlineData("[unk] a tower", "- TOWER -")]
     [InlineData("  Two   B\tMAIN ", "2 B_MAIN -")]
     [InlineData("Two, B main!", "2 B_MAIN -")]
     [InlineData("they\u2019re on B.", "- B_SITE -")]
