@@ -37,8 +37,8 @@ public static partial class Strings
             [StaffNoRecogniser] = "Vosk could not create a recogniser for this grammar.",
             [StaffVoskChanged] = "The Vosk package changed: no native handle to check.",
             [StaffMicLost] = "Voice is off: no microphone was found. Plug it in.",
-            [StaffMicNone] = "No microphone found. Plug in the headset.",
-            [StaffMicNoFrames] = "No audio from the microphone. Check the cable or pick it again.",
+            [StaffMicNone] = "No microphone found. Plug in the headset. On a Mac, also allow the microphone in System Settings.",
+            [StaffMicNoFrames] = "No audio from the microphone. Check the cable or pick it again. On a Mac, also check the microphone permission.",
             [StaffMicSilent] = "Microphone is silent. Check mute, the chosen device and the system microphone permission.",
         })
         {
