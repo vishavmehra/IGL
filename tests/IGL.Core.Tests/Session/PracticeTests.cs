@@ -131,9 +131,10 @@ public sealed class PracticeTests
     {
         var rig = Practising();
 
-        rig.Tick(rig.Cfg.PracticeStepSeconds);
+        rig.Tick(rig.Cfg.PracticeCallSeconds);
         Assert.Equal((Phase.Briefing, PracticeStep.Order), (rig.Phase, rig.View.PracticeStep));
-        rig.Tick(rig.Cfg.PracticeStepSeconds);
+        Assert.InRange(rig.View.PracticeTimeLeft!.Value, 5.4, 5.5);
+        rig.Tick(rig.Cfg.PracticeOrderSeconds);
 
         Assert.Equal(Phase.RoundIntro, rig.Phase);
         Assert.Equal(new[] { (PracticeStep.Call, false), (PracticeStep.Order, false) }, Steps(rig));
@@ -147,15 +148,15 @@ public sealed class PracticeTests
         var rig = Practising();
         double entered = rig.Now - rig.State.TimeInPhase;
 
-        rig.Tick(rig.Cfg.PracticeStepSeconds - 0.1);
+        rig.Tick(rig.Cfg.PracticeCallSeconds - 0.1);
         rig.Say("a long");
         rig.Tick(0.05);
-        rig.Tick(rig.Cfg.PracticeStepSeconds - 0.1);
+        rig.Tick(rig.Cfg.PracticeOrderSeconds - 0.1);
         rig.Say("rotate a");
         rig.Tick(0.05);
 
         Assert.Equal(Phase.RoundIntro, rig.Phase);
-        Assert.InRange(rig.Now - entered, 0, (2 * rig.Cfg.PracticeStepSeconds) + 0.1);
+        Assert.InRange(rig.Now - entered, 0, rig.Cfg.PracticeCallSeconds + rig.Cfg.PracticeOrderSeconds + 0.1);
     }
 
     [Fact]

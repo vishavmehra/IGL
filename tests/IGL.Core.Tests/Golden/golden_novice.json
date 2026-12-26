@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "seed": 5,
-  "balanceHash": "E194A6E6DD9F34BC",
+  "balanceHash": "3FEE87B181981051",
   "step": 0.0625,
   "inputs": [
     {
@@ -172,8 +172,8 @@
     "72.4375 PhaseChanged RoundResolve -> Result",
     "72.4375 SessionResult title='ROOKIE IGL' total=1390 calls=910 orders=280 rounds=200 streak=3 roundsWon=1 correct=5/6 fastest=1.75 best=[reveal=0 onset=13.75 reaction=1.75 said=B_MAIN count=- verdict=Correct points=172]",
     "72.4375 VoiceLineRequested line=VL_SESSION_END_ROOK speaker=Rook",
-    "80.4375 PhaseChanged Result -> Replay",
-    "89.4375 PhaseChanged Replay -> Initials",
+    "77.9375 PhaseChanged Result -> Replay",
+    "86.9375 PhaseChanged Replay -> Initials",
     "89.5 LeaderboardUpdated rank=1 score=1390",
     "89.5 PhaseChanged Initials -> LeaderboardShow",
     "93.5 PhaseChanged LeaderboardShow -> Reset",

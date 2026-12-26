@@ -21,7 +21,7 @@ public sealed partial class SessionEngine
 
         bool practising = s.Phase == Phase.Briefing;
         double? stepLeft = practising
-            ? Math.Max(0, _cfg.PracticeStepSeconds - (s.TimeInPhase - s.PracticeStepStartedAt))
+            ? Math.Max(0, StepSeconds - (s.TimeInPhase - s.PracticeStepStartedAt))
             : null;
         if (practising && s.PracticeStep == PracticeStep.Call && !s.PracticeCompleted)
         {

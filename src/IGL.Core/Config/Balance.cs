@@ -8,16 +8,18 @@ public sealed class Balance
     // Session and phases (seconds)
     public double CalibrateSeconds { get; init; } = 2.0;
     public double CalibrateTimeoutSeconds { get; init; } = 2.5;   // flow.md: cap if CalibrationDone never arrives
-    public double PracticeStepSeconds { get; init; } = 7.5;       // Briefing is two such steps at most
+    public double PracticeCallSeconds { get; init; } = 7.5;       // first contact: read, find the button
+    public double PracticeOrderSeconds { get; init; } = 5.5;    // 6.0 overran the 150 s contract
+    public double PracticeStepSeconds => (PracticeCallSeconds + PracticeOrderSeconds) / 2;   // Shell only: twice this is Briefing
     public double PracticeBeatSeconds { get; init; } = 1.0;       // shown success; counts inside the step
     public double RoundIntroSeconds { get; init; } = 2.5;
     public double RoundResolveSeconds { get; init; } = 2.0;
-    public double ResultSeconds { get; init; } = 8.0;
+    public double ResultSeconds { get; init; } = 5.5;
     public double ResultMinSeconds { get; init; } = 1.0;          // a press meant for round 3 must not skip the score
     public double ReplayMaxSeconds { get; init; } = 9.0;
     public double ReplayMinSeconds { get; init; } = 3.0;          // long enough to read the replay title
     public double ReplayTailSeconds { get; init; } = 1.0;         // a breath after the clip ends
-    public double InitialsTimeoutSeconds { get; init; } = 15.0;
+    public double InitialsTimeoutSeconds { get; init; } = 20.0;
     public double LeaderboardShowSeconds { get; init; } = 4.0;
     public double ResetSeconds { get; init; } = 1.0;              // flow.md
     public double WalkAwaySeconds { get; init; } = 45.0;

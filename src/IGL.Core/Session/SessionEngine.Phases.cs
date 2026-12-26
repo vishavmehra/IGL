@@ -8,7 +8,7 @@ public sealed partial class SessionEngine
     private double? PhaseLength() => _state.Phase switch
     {
         Phase.Calibrate => _cfg.CalibrateTimeoutSeconds,
-        Phase.Briefing => 2 * _cfg.PracticeStepSeconds,   // RunPractice usually ends it sooner
+        Phase.Briefing => _cfg.PracticeCallSeconds + _cfg.PracticeOrderSeconds,   // RunPractice usually ends it sooner
         Phase.RoundIntro => _cfg.RoundIntroSeconds,
         Phase.RoundLive => Math.Min(_state.CurrentRound!.EndAt, _cfg.RoundMaxSeconds),
         Phase.RoundResolve => _cfg.RoundResolveSeconds,

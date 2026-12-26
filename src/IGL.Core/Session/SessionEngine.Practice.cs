@@ -14,6 +14,9 @@ public sealed partial class SessionEngine
     private const ZoneId PracticeZone = ZoneId.A_LONG;
     private const OrderId PracticeOrder = OrderId.ROTATE_A;
 
+    private double StepSeconds =>
+        _state.PracticeStep == PracticeStep.Call ? _cfg.PracticeCallSeconds : _cfg.PracticeOrderSeconds;
+
     private void StartPractice()
     {
         _state.Squad = SquadMovement.Default(_arena);
@@ -63,7 +66,7 @@ public sealed partial class SessionEngine
         _state.PracticeStepStartedAt = _state.TimeInPhase;
     }
 
-    // The beat never outlasts its step, so Briefing is at most two steps long (SessionLength contract).
+    // The beat never outlasts its step, so Briefing is at most the two steps long (SessionLength contract).
     private void RunPractice(TickEvents events)
     {
         SessionState s = _state;
@@ -72,7 +75,7 @@ public sealed partial class SessionEngine
             return;
         }
 
-        bool timedOut = s.TimeInPhase - s.PracticeStepStartedAt >= _cfg.PracticeStepSeconds;
+        bool timedOut = s.TimeInPhase - s.PracticeStepStartedAt >= StepSeconds;
         bool beatOver = s.PracticeCompleted && s.TimeInPhase - s.PracticeDoneAt >= _cfg.PracticeBeatSeconds;
         if (!timedOut && !beatOver)
         {
