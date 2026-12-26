@@ -19,10 +19,26 @@ internal sealed class FakeRecognizer : IRecognizer
     public bool BlockFinal;
     public bool ThrowFinal;
 
+    /// <summary>What a real library keeps inside it across Reset: every chunk, until Purge.</summary>
+    public readonly ConcurrentQueue<short> Held = new();
+    public int Purges;
+    public int AcceptThread;
+    public int PurgeThread;
+
     public void Reset() => _words.Clear();
+
+    public void Purge()
+    {
+        _words.Clear();
+        Held.Clear();
+        PurgeThread = Environment.CurrentManagedThreadId;
+        Interlocked.Increment(ref Purges);
+    }
 
     public void Accept(short[] pcm)
     {
+        AcceptThread = Environment.CurrentManagedThreadId;
+        Held.Enqueue(pcm[0]);
         if (pcm[0] == Throw) throw new InvalidOperationException("boom");
         if (pcm[0] == Block) Wait();
         else if (pcm[0] > 0) _words.Add(pcm[0].ToString(System.Globalization.CultureInfo.InvariantCulture));

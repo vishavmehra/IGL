@@ -15,7 +15,8 @@ public sealed class VoskEngine : IRecognizer
     private const float SampleRate = 16000f;
 
     private readonly global::Vosk.Model _model;
-    private readonly global::Vosk.VoskRecognizer _recognizer;
+    private readonly string _grammar;
+    private global::Vosk.VoskRecognizer _recognizer;
 
     // Phrases Vosk already closed at a pause: it forgets them once their result has been read.
     private readonly List<string> _closed = new();
@@ -42,15 +43,29 @@ public sealed class VoskEngine : IRecognizer
                 Strings.Format(Strings.StaffModelUnreadable, ("path", modelPath)));
         }
 
-        _recognizer = new global::Vosk.VoskRecognizer(_model, SampleRate, grammarJson);
-        if (IsNull(_recognizer))
+        _grammar = grammarJson;
+        try
         {
-            _recognizer.Dispose();
+            _recognizer = CreateRecognizer();
+        }
+        catch
+        {
             _model.Dispose();
+            throw;
+        }
+    }
+
+    private global::Vosk.VoskRecognizer CreateRecognizer()
+    {
+        var recognizer = new global::Vosk.VoskRecognizer(_model, SampleRate, _grammar);
+        if (IsNull(recognizer))
+        {
+            recognizer.Dispose();
             throw new InvalidOperationException(Strings.Get(Strings.StaffNoRecogniser));
         }
 
-        _recognizer.SetWords(true);
+        recognizer.SetWords(true);
+        return recognizer;
     }
 
     // Godot loads assemblies from memory, so .NET does not look for native libraries beside them.
@@ -81,6 +96,16 @@ public sealed class VoskEngine : IRecognizer
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         _recognizer.Reset();
+        Forget();
+    }
+
+    // Reset() keeps the library's audio features for the next phrase, so only a new recogniser is certain.
+    public void Purge()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var fresh = CreateRecognizer();
+        _recognizer.Dispose();
+        _recognizer = fresh;
         Forget();
     }
 

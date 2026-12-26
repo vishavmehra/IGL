@@ -66,6 +66,44 @@ public class SpeechWorkerTests
     }
 
     [Fact]
+    public void A_reset_clears_the_recogniser_on_its_own_thread_before_the_next_press()
+    {
+        using var h = new Harness();
+        h.Say(1, 5, 6);
+        h.Through(1);
+        var fake = h.Recognizer();
+
+        h.Worker.Drop();
+        Harness.Until(() => Volatile.Read(ref fake.Purges) == 1);
+
+        Assert.Empty(fake.Held); // cleared at the reset, not at the next press
+        Assert.Equal(fake.AcceptThread, fake.PurgeThread);
+        Assert.NotEqual(Environment.CurrentManagedThreadId, fake.PurgeThread);
+        h.Say(2, 0);
+        Assert.Equal(Final(2, ""), h.Take());
+        Assert.Equal(new short[] { 0 }, fake.Held.ToArray());
+        Assert.Equal(1, fake.Purges); // a press does not pay for it
+    }
+
+    [Fact]
+    public void A_reset_during_speech_keeps_the_next_press()
+    {
+        using var h = new Harness(f => f.BlockFinal = true);
+        h.Say(1, 5);
+        var fake = h.Recognizer();
+        Assert.True(fake.Entered.Wait(Harness.Timeout));
+
+        h.Worker.Drop(); // returns at once although the recogniser is busy
+        h.Say(2, 7);
+        fake.BlockFinal = false;
+        fake.Release.Set();
+
+        Assert.Equal(new[] { Partial(2, "7"), Final(2, "7") }, h.Through(2));
+        Assert.Equal(1, fake.Purges);
+        Assert.Equal(new short[] { 7 }, fake.Held.ToArray());
+    }
+
+    [Fact]
     public void Drop_discards_the_result_being_computed_and_everything_queued()
     {
         using var h = new Harness(f => f.BlockFinal = true);

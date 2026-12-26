@@ -10,6 +10,11 @@ public interface IRecognizer : IDisposable
 {
     void Reset();
 
+    /// <summary>
+    /// Between players: nothing of the audio heard so far may stay, not even in the library's own buffers.
+    /// </summary>
+    void Purge();
+
     /// <summary>16 kHz mono PCM.</summary>
     void Accept(short[] pcm);
 

@@ -18,7 +18,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     // Long enough for an idle thread to leave, short enough that quitting never feels stuck.
     private const int DisposeJoinMs = 500;
 
-    private enum Kind { Begin, Audio, End }
+    private enum Kind { Begin, Audio, End, Purge }
 
     private sealed record Message(Kind Kind, int Utterance, int Generation, short[]? Pcm = null);
 
@@ -111,7 +111,12 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
 
     public void Drop()
     {
-        lock (_gate) Forget();
+        lock (_gate)
+        {
+            Forget();
+            // The recogniser belongs to the worker thread, so it is cleared there, ahead of the next press.
+            if (!_disposed && _state != WorkerState.Failed) Post(new Message(Kind.Purge, 0, _generation));
+        }
     }
 
     public bool TryTake(out SpeechResult result)
@@ -262,6 +267,11 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
                         recognizer.Reset();
                         active = message.Utterance;
                         heard = "";
+                        break;
+                    case Kind.Purge:
+                        active = null;
+                        heard = "";
+                        recognizer.Purge();
                         break;
                     case Kind.Audio when active == message.Utterance:
                         recognizer.Accept(message.Pcm!);
