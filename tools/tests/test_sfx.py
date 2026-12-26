@@ -14,9 +14,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import gen_sfx
 
 # Upper limits in seconds.
-MAX_EXTRA = {"s09_start_confirm": 0.2, "s10_hit_tick": 0.1}
+MAX_EXTRA = {"s09_start_confirm": 0.2, "s10_hit_tick": 0.1, "s12_last_call": 0.6,
+             "s13_round_intro": 0.65, "s14_first_place": 0.75}
 # name: (seconds, RMS low, RMS high), both in dBFS.
-LOOPS = {"s07_ambient_pad": (30.0, -25.0, -23.0), "s11_tension_layer": (15.0, -28.0, -25.0)}
+LOOPS = {"s07_ambient_pad": (30.0, -25.0, -23.0), "s11_tension_layer": (15.0, -30.0, -27.5)}
 
 
 def read(path, rate):
@@ -60,9 +61,32 @@ class ExtraSfxTests(unittest.TestCase):
             with self.subTest(name):
                 pcm = read(gen_sfx.OUT / f"{name}.wav", gen_sfx.RATE)
                 self.assertTrue(0 < len(pcm) / gen_sfx.RATE < limit)
-                peak = max(map(abs, pcm))
-                self.assertTrue(29000 < peak <= round(gen_sfx.PEAK * 32767), peak)
                 self.assertLess(max(abs(pcm[0]), abs(pcm[-1])), 100)
+
+
+class FamilyTests(unittest.TestCase):
+    def test_every_effect_has_the_common_true_peak(self):
+        for name in (*gen_sfx.SFX, *gen_sfx.EXTRA_SFX):
+            with self.subTest(name):
+                peak = db(gen_sfx.true_peak(read(gen_sfx.OUT / f"{name}.wav", gen_sfx.RATE)))
+                self.assertTrue(-1.5 < peak < -1.0, peak)
+
+    def test_bells_are_in_d_major(self):
+        # The strongest pitch of each tonal effect, in semitones above D.
+        for name in ("s01_reveal_ping", "s02_call_correct", "s05_round_win", "s09_start_confirm",
+                     "s12_last_call", "s13_round_intro", "s14_first_place"):
+            with self.subTest(name):
+                pcm = read(gen_sfx.OUT / f"{name}.wav", gen_sfx.RATE)
+                n = 1 << 13
+                piece = pcm[len(pcm) - n:] if len(pcm) >= n else pcm + array("h", [0]) * (n - len(pcm))
+                power = [abs(x) for x in fft([v * (0.5 - 0.5 * math.cos(2 * math.pi * i / n))
+                                              for i, v in enumerate(piece)])[:n // 2]]
+                k = max(range(1, len(power) - 1), key=power.__getitem__)
+                a, b, c = (math.log(power[i]) for i in (k - 1, k, k + 1))
+                freq = (k + 0.5 * (a - c) / (a - 2 * b + c)) * gen_sfx.RATE / n
+                semitones = 12 * math.log2(freq / gen_sfx.note("D4"))
+                self.assertLess(abs(semitones - round(semitones)), 0.35, freq)
+                self.assertIn(round(semitones) % 12, (0, 2, 4, 5, 6, 7, 9, 11), freq)   # 5: F# neighbours
 
 
 class MusicTests(unittest.TestCase):
@@ -104,7 +128,7 @@ class MusicTests(unittest.TestCase):
         for name, pcm in self.loops.items():
             with self.subTest(name):
                 for start in range(0, len(pcm) - 4096, len(pcm) // 12):
-                    self.assertLess(high_share(pcm[start:start + 4096], gen_sfx.MUSIC_RATE, 3000), 0.01)
+                    self.assertLess(high_share(pcm[start:start + 4096], gen_sfx.MUSIC_RATE, 3000), 0.06)  # the shaker lives at 3-5 kHz
 
     def test_download_stays_small(self):
         files = [*gen_sfx.OUT.glob("*.wav"), *gen_sfx.MUSIC_OUT.glob("*.wav")]

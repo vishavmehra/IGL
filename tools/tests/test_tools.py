@@ -69,8 +69,7 @@ class SfxTests(unittest.TestCase):
                 if sys.byteorder == "big":
                     pcm.byteswap()
                 self.assertTrue(0 < len(pcm) / gen_sfx.RATE < limit)
-                peak = max(map(abs, pcm))
-                self.assertTrue(29000 < peak <= round(gen_sfx.PEAK * 32767), peak)
+                self.assertLessEqual(max(map(abs, pcm)), round(gen_sfx.PEAK * 32767))
                 # Starting or ending away from zero is heard as a click.
                 self.assertLess(max(abs(pcm[0]), abs(pcm[-1])), 100)
 
