@@ -3,7 +3,8 @@
 # Usage: .\tools\export.ps1 -Soak ; .\tools\soak.ps1 [-Minutes 60]
 # The game opens a window on this PC and must stay visible. Run it on an idle machine: other work
 # shows up in the frame times. Sound goes to a dummy driver and no microphone is used.
-# Note: the automatic player types calls; speech recognition is not exercised.
+# Note: the speech model is loaded (--mic=1), as at the booth, because it is part of the working set. The
+# automatic player types the calls, and the dummy driver delivers silence, so recognition is not exercised.
 param(
     [int]$Minutes = 60,
     [string]$Build = (Join-Path $PSScriptRoot "..\export\soak"),
@@ -38,7 +39,7 @@ try {
         New-Item -ItemType Directory -Force $folder | Out-Null
         Set-Item "env:$name" $folder
     }
-    $arguments = "--audio-driver Dummy --log-file `"$godotLog`" -- --auto=cycle --minutes=$Minutes --log=`"$soakLog`""
+    $arguments = "--audio-driver Dummy --log-file `"$godotLog`" -- --auto=cycle --mic=1 --minutes=$Minutes --log=`"$soakLog`""
     $started = Get-Date
     $game = Start-Process $exe -ArgumentList $arguments -WorkingDirectory $build -PassThru
     $null = $game.Handle   # without this PowerShell 5.1 loses ExitCode
