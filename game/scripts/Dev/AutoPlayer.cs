@@ -82,6 +82,9 @@ public sealed partial class AutoPlayer : Node, IGameView
                 _shots.Request("order_" + o.Order, 0.3, "onTime " + o.OnTime);
                 _shots.Request("moving", 1.4);
                 break;
+            case LastCallShown:
+                _shots.Request("last_call", 0.5);
+                break;
             case FightResolved:
                 _shots.Request("fight", 0.15, Numbers("fight"));
                 break;

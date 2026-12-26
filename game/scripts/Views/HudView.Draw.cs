@@ -66,8 +66,27 @@ public partial class HudView
             else
             {
                 DrawTop();
+                DrawLastCall();
             }
         }
+    }
+
+    // Top left, the one corner with neither table, figures, clock nor words. It comes and goes once
+    // (no flashing, design-doc 21); with reduced motion it only fades.
+    private void DrawLastCall()
+    {
+        float age = (float)(_time - _lastCallAt);
+        if (age >= LastCallSeconds)
+        {
+            return;
+        }
+
+        float alpha = Mathf.Min(Motion.Out(Motion.At(age, 0, 0.25)), Mathf.Clamp((LastCallSeconds - age) / 0.3f, 0, 1));
+        float slide = Motion.Reduced ? 0 : (1 - Motion.Land(Motion.At(age, 0, 0.35))) * -200;
+        float x = ScreenKit.Edge + 16 + slide;
+        ScreenKit.Glow(this, new Vector2(x + 300, 110), new Vector2(900, 320), ScreenKit.Fade(Palette.Navy, 0.85f * alpha));
+        ScreenKit.Over(this, Strings.Get(Strings.UiLastCall), x, 108, 140, ScreenKit.Fade(Palette.Gold, alpha), 620, ScreenKit.Heavy);
+        DrawRect(new Rect2(x, 190, 150, 10), ScreenKit.Fade(Palette.CloudWhite, alpha));
     }
 
     private void Shade()

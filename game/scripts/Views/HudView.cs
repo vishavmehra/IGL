@@ -16,6 +16,7 @@ public partial class HudView : Node2D, IGameView
     private const float OrderSeconds = 2.2f;
     private const float PopupSeconds = 1.4f;
     private const float CaptionSeconds = 1.8f; // content.md 8
+    private const float LastCallSeconds = 1.8f;
 
     private enum Mark { None, Good, Close, Bad }
 
@@ -70,6 +71,7 @@ public partial class HudView : Node2D, IGameView
     private double _talkAt = -10;
     private double _roundAt;
     private double _resolveAt;
+    private double _lastCallAt = -LastCallSeconds;
     private float _waveClock;
     private float _scoreShown;
     private bool _intro;
@@ -137,6 +139,9 @@ public partial class HudView : Node2D, IGameView
                 _heardLeft = HeardSeconds;
                 _heardAt = _time;
                 break;
+            case LastCallShown:
+                _lastCallAt = _time;
+                break;
             case CallScored scored:
                 Scored(scored.Record);
                 _scoredThisTick = true;
@@ -154,6 +159,7 @@ public partial class HudView : Node2D, IGameView
 
                 break;
             case RoundEnded ended:
+                _lastCallAt = -LastCallSeconds;
                 _roundWon = ended.Won;
                 _roundResult = Strings.Get(ended.Won ? Strings.UiRoundWon : Strings.UiRoundLost);
                 // Labelled, so a lost round's points do not read as a reward for losing.
@@ -163,6 +169,7 @@ public partial class HudView : Node2D, IGameView
             case ResetCompleted:
                 _scoredThisTick = false;
                 _scoreShown = 0;
+                _lastCallAt = -LastCallSeconds;
                 _score = "0";
                 _heardLeft = _orderLeft = _popupLeft = _captionNewLeft = _captionOldLeft = 0f;
                 break;
@@ -302,7 +309,7 @@ public partial class HudView : Node2D, IGameView
     // Short moves after an event, and in voice mode the strip breathes; a keyboard HUD rests.
     private bool Animating =>
         !_keyboard || _talking || _voicePlaying || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
-        || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || (_tenths >= 0 && _tenths <= 30)
+        || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || _time - _lastCallAt < LastCallSeconds + 0.1 || (_tenths >= 0 && _tenths <= 30)
         || _time - System.Math.Max(System.Math.Max(_botChangedAt[0], _botChangedAt[1]), System.Math.Max(_botChangedAt[2], _botChangedAt[3])) < 0.6;
 
     private static bool Expire(ref float left, float dt)
