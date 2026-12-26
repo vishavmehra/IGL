@@ -14,6 +14,8 @@ public sealed class Balance
     public double ResultSeconds { get; init; } = 8.0;
     public double ResultMinSeconds { get; init; } = 1.0;          // a press meant for round 3 must not skip the score
     public double ReplayMaxSeconds { get; init; } = 9.0;
+    public double ReplayMinSeconds { get; init; } = 3.0;          // long enough to read the replay title
+    public double ReplayTailSeconds { get; init; } = 1.0;         // a breath after the clip ends
     public double InitialsTimeoutSeconds { get; init; } = 20.0;
     public double LeaderboardShowSeconds { get; init; } = 4.0;
     public double ResetSeconds { get; init; } = 1.0;              // flow.md

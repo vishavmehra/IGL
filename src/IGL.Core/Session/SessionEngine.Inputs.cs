@@ -1,3 +1,4 @@
+using System;
 using IGL.Core.Leaderboard;
 using IGL.Core.Voice;
 
@@ -60,6 +61,14 @@ public sealed partial class SessionEngine
                 {
                     s.NoiseFloorDb = done.NoiseFloorDb;
                     Enter(Phase.Briefing, events);
+                }
+
+                break;
+            case ReplayFinished:
+                if (s.Phase == Phase.Replay)
+                {
+                    s.ReplayLength ??= Math.Clamp(
+                        s.TimeInPhase + _cfg.ReplayTailSeconds, _cfg.ReplayMinSeconds, _cfg.ReplayMaxSeconds);
                 }
 
                 break;
