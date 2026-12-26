@@ -45,6 +45,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     private int _generation;
     private int _queuedSamples;
     private int _recreations;
+    private int _restarts;
     private long _serial; // unique across lanes, so Watch never mistakes a new thread's message for the old one
     private long _watchedSerial;
     private double _watchedSince;
@@ -61,6 +62,9 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     public WorkerState State { get { lock (_gate) return _state; } }
 
     public string? Problem { get { lock (_gate) return _problem; } }
+
+    /// <summary>Stuck threads replaced so far, so the host can log each one.</summary>
+    public int Restarts { get { lock (_gate) return _restarts; } }
 
     public void Begin(int utterance)
     {
@@ -153,7 +157,11 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
             }
 
             if (++_recreations > MaxRecreations) Fail(Strings.Get(Strings.StaffSpeechStalled));
-            else StartLane();
+            else
+            {
+                _restarts++;
+                StartLane();
+            }
             Monitor.PulseAll(_gate); // lets an idle abandoned thread leave
         }
     }

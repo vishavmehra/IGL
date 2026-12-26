@@ -36,12 +36,15 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private bool _readyLogged;
     private bool _sound;
     private bool _failureLogged;
+    private int _restartsLogged;
+    private double _stallSeconds;
     private bool _modelMissing;
 
     /// <summary>Call once, before the node enters the tree. No input means the real microphone.</summary>
     public void Setup(Balance config, string micDevice, IAudioInput? input = null)
     {
         _mic = input ?? new MicCapture();
+        _stallSeconds = config.WorkerStallSeconds;
         _startedAt = Now();
         _deaf = new DeafWatch(_startedAt);
         _startup = new SpeechStartup(_startedAt);
@@ -91,6 +94,11 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         double now = Now();
         _pipeline.Update(now);
         WatchDevice(now);
+        if (_worker.Restarts > _restartsLogged)
+        {
+            _restartsLogged = _worker.Restarts;
+            GD.PushWarning($"Speech worker stalled over {_stallSeconds} s and was restarted ({_restartsLogged} so far)");
+        }
         _startup.Update(now, _worker.State == WorkerState.Ready);
         if (!_readyLogged && _worker.State == WorkerState.Ready)
         {

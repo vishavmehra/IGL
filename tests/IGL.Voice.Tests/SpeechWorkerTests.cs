@@ -104,6 +104,20 @@ public class SpeechWorkerTests
     }
 
     [Fact]
+    public void Each_restart_of_a_stalled_worker_is_counted_for_the_log()
+    {
+        using var h = new Harness();
+        h.Say(1, Block);
+        Assert.True(h.Recognizer().Entered.Wait(Harness.Timeout));
+        h.Worker.Watch(0);
+        Assert.Equal(0, h.Worker.Restarts);
+
+        h.Worker.Watch(new IGL.Core.Config.Balance().WorkerStallSeconds + 1);
+
+        Assert.Equal(1, h.Worker.Restarts);
+    }
+
+    [Fact]
     public void Drop_discards_the_result_being_computed_and_everything_queued()
     {
         using var h = new Harness(f => f.BlockFinal = true);
