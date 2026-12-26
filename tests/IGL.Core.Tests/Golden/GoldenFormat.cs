@@ -36,6 +36,7 @@ internal static class GoldenFormat
         VoiceLineRequested v => $"line={v.LineId} speaker={v.Speaker}",
         SessionResult s => $"title='{s.Title}' {Sheet(s.Score)} best=[{(s.BestCall is null ? "-" : Call(s.BestCall))}]",
         LeaderboardUpdated l => $"rank={Int(l.Rank)} score={Int(l.Score)}",
+        PracticeStepDone p => $"step={p.Step} byPlayer={Flag(p.ByPlayer)}",
         LastCallShown => "",
         ResetCompleted => "",
         _ => throw new NotSupportedException($"Golden log has no format for {e.GetType().Name}; add one."),

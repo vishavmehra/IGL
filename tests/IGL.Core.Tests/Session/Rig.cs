@@ -91,8 +91,7 @@ internal sealed class Rig
             return;
         }
 
-        Press();
-        RunUntil(phase);
+        RunUntil(phase);   // the practice times out by itself
     }
 
     public RevealShown NextReveal(bool friendly = false)

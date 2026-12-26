@@ -59,12 +59,10 @@ public sealed class SessionEngineTests
     }
 
     [Fact]
-    public void Button_skips_briefing_and_result()
+    public void Button_skips_the_result_screen()
     {
         var rig = new Rig();
-        rig.DriveTo(Phase.Briefing);
-        rig.Press();
-        Assert.Equal(Phase.RoundIntro, rig.Phase);
+        rig.DriveTo(Phase.RoundIntro);
 
         rig.RunUntil(Phase.Result);
         rig.Tick(rig.Cfg.ResultMinSeconds);          // earlier presses are meant for round 3
@@ -192,10 +190,10 @@ public sealed class SessionEngineTests
     }
 
     [Fact]
-    public void Speech_before_the_rounds_is_ignored()
+    public void Speech_before_the_practice_is_ignored()
     {
         var rig = new Rig();
-        rig.DriveTo(Phase.Briefing);
+        rig.DriveTo(Phase.Calibrate);
 
         Assert.Empty(rig.Say("mid"));
     }

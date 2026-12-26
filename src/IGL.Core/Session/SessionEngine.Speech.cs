@@ -12,25 +12,18 @@ namespace IGL.Core.Session;
 public sealed partial class SessionEngine
 {
     private bool CanSpeak(double onset) =>
-        _state.Phase == Phase.RoundLive && !_state.FightDone && !SpamGuard.IsLockedOut(_state.Spam, onset);
+        _state.Phase == Phase.RoundLive && !_state.FightDone && onset >= _state.PracticeEndedAt
+        && !SpamGuard.IsLockedOut(_state.Spam, onset);
 
     /// <summary>One utterance, voice or keyboard. onset is when the player started.</summary>
     private void Speak(ParsedUtterance u, double onset, TickEvents events)
     {
         SessionState s = _state;
         onset = Math.Min(onset, s.Now);
-        s.LastUtterance = u;
-        events.Heard.Add(new UtteranceHeard(s.Now, u));
-
+        Hear(u, events);
         if (u.Unrecognised)
         {
             s.LastVerdict = null;
-            if (s.LastSayAgainAt is not double last || s.Now - last >= _cfg.SayAgainCooldown)
-            {
-                s.LastSayAgainAt = s.Now;
-                Say(VoiceEvent.SayAgain, events.Lines);
-            }
-
             return;
         }
 
@@ -42,6 +35,19 @@ public sealed partial class SessionEngine
         if (u.Order is OrderId order)
         {
             Order(order, onset, events);
+        }
+    }
+
+    /// <summary>Shows what was heard; an unrecognised phrase also gets "Say again?", not too often.</summary>
+    private void Hear(ParsedUtterance u, TickEvents events)
+    {
+        SessionState s = _state;
+        s.LastUtterance = u;
+        events.Heard.Add(new UtteranceHeard(s.Now, u));
+        if (u.Unrecognised && (s.LastSayAgainAt is not double last || s.Now - last >= _cfg.SayAgainCooldown))
+        {
+            s.LastSayAgainAt = s.Now;
+            Say(VoiceEvent.SayAgain, events.Lines);
         }
     }
 

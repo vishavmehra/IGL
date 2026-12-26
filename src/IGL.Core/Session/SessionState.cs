@@ -30,6 +30,12 @@ public sealed class SessionState
     public float NoiseFloorDb;
     public bool CalibrationRestarted;
 
+    public PracticeStep PracticeStep;         // meaningful in Briefing; Done afterwards
+    public bool PracticeCompleted;            // the player did the current step; its beat is running
+    public double PracticeStepStartedAt;      // TimeInPhase
+    public double PracticeDoneAt;             // TimeInPhase
+    public double PracticeEndedAt;            // speech that began before this never counts in a round
+
     public int RoundIndex;                    // 0..RoundCount-1
     public RoundScript? CurrentRound;
     public double RoundStartedAt;             // logic time RoundLive began
@@ -59,7 +65,9 @@ public sealed class SessionState
     public double? LastSayAgainAt;
 
     public HashSet<int> HiddenRevealIds = new(); // RevealHidden already sent; never iterate
-    public double? LastButtonPressAt;
+    public ZoneId? HintZone;                     // what the round 1 "say the zone" hint names
+    public double HintZoneUntil;                 // its reveal can no longer be called after this
+    public int HintRevealId = -1;                // last reveal that hint was raised for
     public List<double> OpenMicOnsets = new();   // speech heard with the button up, for the hold hint
     public List<string> ActiveHints = new();
     public int LastDelta;

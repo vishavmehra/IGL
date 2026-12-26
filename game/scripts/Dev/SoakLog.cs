@@ -317,7 +317,7 @@ public sealed partial class SoakLog : Node
     private double Limit(Phase phase) => phase switch
     {
         Phase.Calibrate => _cfg.CalibrateTimeoutSeconds * 2,
-        Phase.Briefing => _cfg.BriefingSeconds,
+        Phase.Briefing => 2 * _cfg.PracticeStepSeconds,
         Phase.RoundIntro => _cfg.RoundIntroSeconds,
         Phase.RoundLive => _cfg.RoundMaxSeconds,
         Phase.RoundResolve => _cfg.RoundResolveSeconds,

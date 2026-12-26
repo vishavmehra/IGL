@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "seed": 42,
-  "balanceHash": "54DE1E97531CC331",
+  "balanceHash": "E194A6E6DD9F34BC",
   "step": 0.0625,
   "inputs": [
     {
@@ -16,6 +16,20 @@
       "at": 2,
       "type": "calibration",
       "floor": -40
+    },
+    {
+      "at": 2.5,
+      "type": "say",
+      "onset": 2.25,
+      "text": "a long",
+      "conf": 0.9
+    },
+    {
+      "at": 6,
+      "type": "say",
+      "onset": 5.75,
+      "text": "rotate a",
+      "conf": 0.9
     },
     {
       "at": 12.5,
@@ -118,9 +132,18 @@
   "events": [
     "0.5 PhaseChanged Attract -> Calibrate",
     "2 PhaseChanged Calibrate -> Briefing",
+    "2.5 UtteranceHeard text='a long' count=- zone=A_LONG order=- conf=0.9 unrecognised=no",
+    "2.5 PracticeStepDone step=Call byPlayer=yes",
+    "2.5 VoiceLineRequested line=VL_CALL_OK_NOVA speaker=Nova",
+    "6 UtteranceHeard text='rotate a' count=- zone=- order=ROTATE_A conf=0.9 unrecognised=no",
+    "6 PracticeStepDone step=Order byPlayer=yes",
+    "6 OrderAccepted order=ROTATE_A onTime=yes bot=Rook",
+    "6 SquadPlanChanged Nova to=A_SITE order=ROTATE_A depart=6.0875 arrive=0 path=(380,690) | Rook to=A_SITE order=ROTATE_A depart=6.0875 arrive=7.1505 path=(560,470)>(380,690) | Echo to=A_SITE order=ROTATE_A depart=6.0875 arrive=8.6838 path=(960,560)>(560,470)>(380,690) | Vale to=A_SITE order=ROTATE_A depart=6.0875 arrive=10.9375 path=(1540,690)>(960,980)>(380,690)",
+    "6 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
     "7 PhaseChanged Briefing -> RoundIntro",
     "9.5 PhaseChanged RoundIntro -> RoundLive",
     "12 RevealShown id=0 zone=VENT count=1 friendly=no window=1.6 shownAt=12",
+    "12.0625 HintRequested hint=HINT_SAY_ZONE",
     "12.5 UtteranceHeard text='one vent' count=1 zone=VENT order=- conf=0.9 unrecognised=no",
     "12.5 CallScored reveal=0 onset=12.25 reaction=0.25 said=VENT count=1 verdict=Correct points=300",
     "12.5 VoiceLineRequested line=VL_CALL_OK_NOVA speaker=Nova",

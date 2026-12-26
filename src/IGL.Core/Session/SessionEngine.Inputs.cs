@@ -28,6 +28,10 @@ public sealed partial class SessionEngine
                 {
                     Speak(CallParser.Parse(final.Text, final.Conf, _cfg), final.OnsetAt, events);
                 }
+                else if (s.Phase == Phase.Briefing)
+                {
+                    Practise(CallParser.Parse(final.Text, final.Conf, _cfg), events);
+                }
                 else if (s.Phase is Phase.RoundIntro or Phase.RoundResolve)
                 {
                     // Too early or too late to count, but the player spoke: show what was heard, or "Say again?".
@@ -39,12 +43,20 @@ public sealed partial class SessionEngine
                 s.LastInputTime = s.Now;
 
                 // Outside keyboard mode a key press would put keyboard scores on the voice board.
-                if (s.KeyboardMode && CanSpeak(key.At))
+                bool live = CanSpeak(key.At);
+                if (s.KeyboardMode && (live || s.Phase == Phase.Briefing))
                 {
                     bool empty = key.Zone is null && key.Order is null;
                     var typed = new ParsedUtterance(empty ? null : key.Count, key.Zone, key.Order, "", 1f, empty);
-                    s.KeyboardCallAccepted = true;
-                    Speak(typed, key.At, events);
+                    if (live)
+                    {
+                        s.KeyboardCallAccepted = true;
+                        Speak(typed, key.At, events);
+                    }
+                    else
+                    {
+                        Practise(typed, events);
+                    }
                 }
 
                 break;
@@ -83,8 +95,6 @@ public sealed partial class SessionEngine
         SessionState s = _state;
         s.ButtonHeld = true;
         s.LastInputTime = s.Now;
-        s.LastButtonPressAt = s.Now;
-        s.ActiveHints.Remove(Config.Strings.HintSayZone);
         s.ActiveHints.Remove(Config.Strings.HintHoldButton);
 
         switch (s.Phase)
@@ -96,9 +106,6 @@ public sealed partial class SessionEngine
             case Phase.Calibrate when !s.CalibrationRestarted:
                 s.CalibrationRestarted = true;
                 s.TimeInPhase = 0;
-                break;
-            case Phase.Briefing:
-                Enter(Phase.RoundIntro, events);
                 break;
             case Phase.Result when s.TimeInPhase >= _cfg.ResultMinSeconds:
                 Enter(Phase.Replay, events);

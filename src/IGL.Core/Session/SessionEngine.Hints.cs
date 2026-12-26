@@ -1,3 +1,4 @@
+using System.Linq;
 using IGL.Core.Config;
 using IGL.Core.Rules;
 
@@ -33,17 +34,24 @@ public sealed partial class SessionEngine
             return;
         }
 
-        if (s.Calls.Count == 0 && s.Reveals.Count > 0)
+        // Round 1 coaching: every enemy until the first correct call, then where to send the squad.
+        if (s.CorrectCallsThisRound == 0 && s.Reveals.LastOrDefault(r => !r.Source.Friendly) is { } seen
+            && s.Now > seen.ShownAt && seen.Id != s.HintRevealId)   // once it has been on screen
         {
-            double shownAt = s.Reveals[0].ShownAt;
-            bool pressed = s.ButtonHeld || s.LastButtonPressAt >= shownAt;
-            if (!pressed && s.Now - shownAt >= _cfg.HintSayZoneDelay)
-            {
-                HintOnce(Strings.HintSayZone, events);
-            }
+            s.HintRevealId = seen.Id;
+            s.HintZone = seen.Source.Zone;
+            s.HintZoneUntil = seen.HiddenAt + _cfg.LateCallGrace;
+            ShowHint(Strings.HintSayZone, events.All);
         }
 
-        if (!s.OrderEverGiven && s.Now >= HitAt - _cfg.HintGiveOrderLead)
+        if (s.CorrectCallsThisRound > 0 || s.Now >= s.HintZoneUntil)
+        {
+            s.ActiveHints.Remove(Strings.HintSayZone);
+        }
+
+        bool allShown = s.NextRevealIndex == s.CurrentRound!.Reveals.Count && s.Reveals.Count > 0;
+        if (!s.OrderEverGiven && allShown
+            && (s.Reveals[^1].HiddenAt <= s.Now || s.Now >= HitAt - _cfg.HintGiveOrderLead))
         {
             HintOnce(Strings.HintGiveOrder, events);
         }

@@ -90,6 +90,12 @@ internal sealed class BotPlayer
                     _plans.Add((change.At + new Balance().CalibrateSeconds,
                                 now => _outbox.Add(new CalibrationDone(now, -40))));
                 }
+                else if (change.To == Phase.Briefing && _bot.Speaks)
+                {
+                    // The practice call, at a newcomer's pace; a silent bot lets it time out.
+                    _plans.Add((change.At + 2, now => Say("a long", now)));
+                    _plans.Add((change.At + 4, now => Say("rotate a", now)));
+                }
                 else if (change.To == Phase.RoundIntro)
                 {
                     StartRound();

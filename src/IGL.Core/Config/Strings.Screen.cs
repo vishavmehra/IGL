@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using System.Globalization;
+using IGL.Core.Arena;
 
 namespace IGL.Core.Config;
 
@@ -43,6 +45,38 @@ public static partial class Strings
     public const string HintGiveOrder = "HINT_GIVE_ORDER";
     public const string HintCounts = "HINT_COUNTS";
     public const string HintFake = "HINT_FAKE";
+
+    // Coaching that names the zone or site (see Coach); the practice lines inside Briefing.
+    public const string HintSayZoneNamed = "HINT_SAY_ZONE_NAMED";
+    public const string HintSayZoneNamedKeys = "HINT_SAY_ZONE_NAMED_KEYS";
+    public const string HintGiveOrderNamed = "HINT_GIVE_ORDER_NAMED";
+    public const string HintGiveOrderNamedKeys = "HINT_GIVE_ORDER_NAMED_KEYS";
+    public const string UiPracticeCall = "UI_PRACTICE_CALL";
+    public const string UiPracticeCallKeys = "UI_PRACTICE_CALL_KEYS";
+    public const string UiPracticeOrder = "UI_PRACTICE_ORDER";
+    public const string UiPracticeOrderKeys = "UI_PRACTICE_ORDER_KEYS";
+
+    /// <summary>
+    /// A hint's text, naming SessionView.HintZone or HintSite when it is about one. Keys follow the
+    /// keyboard map: zones 1-9 in ZoneId order, Q rotates A, W rotates B.
+    /// </summary>
+    public static string Coach(string hintId, bool keyboard, ZoneId? zone, ZoneId? site)
+    {
+        if (hintId == HintSayZone && zone is ZoneId z)
+        {
+            return Format(keyboard ? HintSayZoneNamedKeys : HintSayZoneNamed,
+                ("zone", Get("ZONE_" + z)), ("key", ((int)z + 1).ToString(CultureInfo.InvariantCulture)));
+        }
+
+        if (hintId == HintGiveOrder && site is ZoneId s)
+        {
+            bool a = s == ZoneId.A_SITE;
+            return Format(keyboard ? HintGiveOrderNamedKeys : HintGiveOrderNamed,
+                ("site", a ? "A" : "B"), ("key", a ? "Q" : "W"));
+        }
+
+        return Get(keyboard ? ForKeyboard(hintId) : hintId);
+    }
 
     public const string UiAttractPromptKeys = "UI_ATTRACT_PROMPT_KEYS";
 
@@ -132,6 +166,14 @@ public static partial class Strings
             [HintGiveOrder] = "Tell them where to go: \"ROTATE A\"",
             [HintCounts] = "Say how many: \"TWO B MAIN\"",
             [HintFake] = "Blue = your team. Don't call them!",
+            [HintSayZoneNamed] = "SAY: {zone}",
+            [HintSayZoneNamedKeys] = "PRESS {key} FOR {zone}",
+            [HintGiveOrderNamed] = "THEY'RE ATTACKING {site}. SAY: ROTATE {site}",
+            [HintGiveOrderNamedKeys] = "THEY'RE ATTACKING {site}. PRESS {key}",
+            [UiPracticeCall] = "SAY: A LONG",
+            [UiPracticeCallKeys] = "PRESS 1 FOR A LONG",
+            [UiPracticeOrder] = "NOW SAY: ROTATE A",
+            [UiPracticeOrderKeys] = "NOW PRESS Q: ROTATE A",
             [UiAttractPromptKeys] = "PRESS SPACE TO START",
             [HintSayZoneKeys] = "Press the zone number: 1 is A LONG",
             [HintGiveOrderKeys] = "Send your squad: press Q for ROTATE A",

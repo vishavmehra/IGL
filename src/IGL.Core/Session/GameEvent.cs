@@ -11,6 +11,8 @@ namespace IGL.Core.Session;
 public abstract record GameEvent(double At);
 
 public sealed record PhaseChanged(double At, Phase From, Phase To) : GameEvent(At);
+/// <summary>A practice step ended: done by the player, or timed out.</summary>
+public sealed record PracticeStepDone(double At, PracticeStep Step, bool ByPlayer) : GameEvent(At);
 public sealed record RevealShown(double At, RevealInstance Reveal) : GameEvent(At);
 public sealed record RevealHidden(double At, int RevealId) : GameEvent(At);
 public sealed record LastCallShown(double At) : GameEvent(At);

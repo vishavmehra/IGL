@@ -86,7 +86,7 @@ public sealed class SessionRoundTests
         rig.RunUntil(Phase.RoundLive);
 
         Assert.Equal(
-            new[] { Strings.HintSayZone, Strings.HintGiveOrder, Strings.HintCounts },
+            new[] { Strings.HintSayZone, Strings.HintSayZone, Strings.HintGiveOrder, Strings.HintCounts },
             rig.Log.OfType<HintRequested>().Select(h => h.HintId));
         Assert.Empty(rig.View.Hints);                  // the counts hint hides when round 2 starts
     }

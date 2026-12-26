@@ -121,7 +121,7 @@ public sealed partial class BriefingView : ScreenView
             ScreenKit.Over(this, Strings.Get(Strings.UiBriefPtt), x + 116, 990, 52, Palette.CloudWhite, 1100);
         }
 
-        double total = host.Config.BriefingSeconds;
+        double total = 2 * host.Config.PracticeStepSeconds;
         ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
     }
 

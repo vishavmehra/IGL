@@ -8,7 +8,8 @@ public sealed class Balance
     // Session and phases (seconds)
     public double CalibrateSeconds { get; init; } = 2.0;
     public double CalibrateTimeoutSeconds { get; init; } = 2.5;   // flow.md: cap if CalibrationDone never arrives
-    public double BriefingSeconds { get; init; } = 5.0;
+    public double PracticeStepSeconds { get; init; } = 7.5;       // Briefing is two such steps at most
+    public double PracticeBeatSeconds { get; init; } = 1.0;       // shown success; counts inside the step
     public double RoundIntroSeconds { get; init; } = 2.5;
     public double RoundResolveSeconds { get; init; } = 2.0;
     public double ResultSeconds { get; init; } = 8.0;
@@ -16,7 +17,7 @@ public sealed class Balance
     public double ReplayMaxSeconds { get; init; } = 9.0;
     public double ReplayMinSeconds { get; init; } = 3.0;          // long enough to read the replay title
     public double ReplayTailSeconds { get; init; } = 1.0;         // a breath after the clip ends
-    public double InitialsTimeoutSeconds { get; init; } = 20.0;
+    public double InitialsTimeoutSeconds { get; init; } = 15.0;
     public double LeaderboardShowSeconds { get; init; } = 4.0;
     public double ResetSeconds { get; init; } = 1.0;              // flow.md
     public double WalkAwaySeconds { get; init; } = 45.0;
@@ -128,8 +129,7 @@ public sealed class Balance
     public int TitleCaptainMin { get; init; } = 3600;
 
     // Hints, voice and staff timings (content.md)
-    public double HintSayZoneDelay { get; init; } = 2.0;
-    public double HintGiveOrderLead { get; init; } = 8.0;
+    public double HintGiveOrderLead { get; init; } = 8.0;          // latest moment before the hit
     public int HintHoldButtonHits { get; init; } = 2;
     public double HintHoldButtonWindow { get; init; } = 5.0;
     public double ClutchMarginSeconds { get; init; } = 1.0;

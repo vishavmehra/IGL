@@ -10,13 +10,14 @@ public class BalanceTests
     [Fact]
     public void Session_and_round_numbers_match_balance_doc()
     {
-        Assert.Equal(new[] { 2.0, 5.0, 2.5, 2.0, 8.0, 9.0, 20.0, 4.0, 45.0, 150.0 }, new[]
+        Assert.Equal(new[] { 2.0, 7.5, 2.5, 2.0, 8.0, 9.0, 15.0, 4.0, 45.0, 150.0 }, new[]
         {
-            _cfg.CalibrateSeconds, _cfg.BriefingSeconds, _cfg.RoundIntroSeconds, _cfg.RoundResolveSeconds,
+            _cfg.CalibrateSeconds, _cfg.PracticeStepSeconds, _cfg.RoundIntroSeconds, _cfg.RoundResolveSeconds,
             _cfg.ResultSeconds, _cfg.ReplayMaxSeconds, _cfg.InitialsTimeoutSeconds, _cfg.LeaderboardShowSeconds,
             _cfg.WalkAwaySeconds, _cfg.MaxSessionSeconds,
         });
         Assert.Equal(0.75, _cfg.RoundThreeWindowFactor);
+        Assert.Equal(1.0, _cfg.PracticeBeatSeconds);
         Assert.Equal((60, 2.0), (_cfg.PtsPushMid, _cfg.PushMidGrace));
         Assert.Equal(new[] { 3.0, 1.0 }, new[] { _cfg.ReplayMinSeconds, _cfg.ReplayTailSeconds });
         Assert.Equal(new[] { 3, 2.5, 1.6, 0.8, 4.0, 2.2, 8.5, 10.0, 26, 3, 1.0, 1.0, 3, 2, 2 }, new[]

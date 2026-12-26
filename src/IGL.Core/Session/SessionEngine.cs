@@ -55,6 +55,7 @@ public sealed partial class SessionEngine
         }
 
         RunPhaseTimer(events);
+        RunPractice(events);
         RunReveals(events);
         if (RunInputs(inputs, events))
         {
