@@ -14,3 +14,5 @@ public sealed record KeyboardCall(double At, ZoneId? Zone, int? Count, OrderId? 
 public sealed record InitialsSubmitted(double At, string Initials) : InputEvent(At);
 public sealed record StaffCommand(double At, StaffCommandId Cmd) : InputEvent(At);
 public sealed record CalibrationDone(double At, float NoiseFloorDb) : InputEvent(At);
+/// <summary>The replayed clip has played to its end. Ignored outside Replay.</summary>
+public sealed record ReplayFinished(double At) : InputEvent(At);

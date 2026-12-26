@@ -53,8 +53,16 @@ public static class Director
             group = Math.Max(group, cfg.Round2MinGroup);
         }
 
+        // The finale flashes shorter. Scaling only the room above the minimum keeps it shorter than
+        // round 2 at any skill, without ever going under the shortest window a player can read.
+        double window = Lerp(cfg.RevealWindowMax, cfg.RevealWindowMin, skill);
+        if (roundIndex >= 2)
+        {
+            window = Lerp(cfg.RevealWindowMin, window, cfg.RoundThreeWindowFactor);
+        }
+
         return new DirectorParams(
-            Lerp(cfg.RevealWindowMax, cfg.RevealWindowMin, skill),
+            window,
             Lerp(cfg.GapMax, cfg.GapMin, skill),
             group,
             roundIndex + 1 < cfg.FakeFromRound ? 0 : Lerp(cfg.FakePMin, cfg.FakePMax, skill));

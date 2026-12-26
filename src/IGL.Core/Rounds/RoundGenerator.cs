@@ -15,30 +15,32 @@ public static class RoundGenerator
         ulong seed = (ulong)rng.Next(int.MaxValue);
         ZoneId site = PickSite(rng, previousSites, cfg);
 
-        var plan = new List<(ZoneId Zone, bool Friendly)>();
+        var plan = new List<(ZoneId Zone, bool Friendly, bool Lurker)>();
         for (int i = 0; i < cfg.PathRevealsPerRound[index]; i++)
         {
-            plan.Add((Pick(rng, arena.ApproachZones(site)), false));
+            plan.Add((Pick(rng, arena.ApproachZones(site)), false, false));
         }
 
         for (int i = 0; i < cfg.LurkersPerRound[index]; i++)
         {
-            InsertAnywhere(rng, plan, (Pick(rng, arena.LurkerZones), false));
+            InsertAnywhere(rng, plan, (Pick(rng, arena.LurkerZones), false, true));
         }
 
         // The friendly shows up where a rotation to the wrong site would look tempting.
         if (index + 1 >= cfg.FakeFromRound && rng.NextDouble() < p.FakeProbability)
         {
-            InsertAnywhere(rng, plan, (Pick(rng, arena.ApproachZones(Other(site))), true));
+            InsertAnywhere(rng, plan, (Pick(rng, arena.ApproachZones(Other(site))), true, false));
         }
 
         // Gap is always longer than the reveal window, so reveals never overlap, in round 3 either.
         var reveals = new List<RevealEvent>(plan.Count);
         double lastEnemyAt = 0;
-        foreach (var (zone, friendly) in plan)
+        foreach (var (zone, friendly, lurker) in plan)
         {
             double at = cfg.FirstRevealAt + (reveals.Count * p.Gap);
-            reveals.Add(new RevealEvent(at, zone, 1 + rng.Next(p.MaxPerReveal), friendly, p.RevealWindow));
+            // A lurker is one player. The size is still rolled, so no later roll in the round moves.
+            int count = 1 + rng.Next(p.MaxPerReveal);
+            reveals.Add(new RevealEvent(at, zone, lurker ? 1 : count, friendly, p.RevealWindow));
             if (!friendly)
             {
                 lastEnemyAt = at;

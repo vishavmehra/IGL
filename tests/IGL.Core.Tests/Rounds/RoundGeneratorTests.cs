@@ -52,6 +52,14 @@ public class RoundGeneratorTests
     }
 
     [Fact]
+    public void Generate_Lurker_IsExactlyOneEnemyAtAnySkill()
+    {
+        var lurkers = All.SelectMany(x => Enemies(x.Script)).Where(r => Arena.LurkerZones.Contains(r.Zone)).ToList();
+        Assert.NotEmpty(lurkers);
+        Assert.All(lurkers, r => Assert.Equal(1, r.Count));
+    }
+
+    [Fact]
     public void Generate_Length_FitsRoundCapAndCoversEveryReveal()
     {
         Assert.All(All, x =>
