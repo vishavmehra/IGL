@@ -94,7 +94,8 @@ public sealed partial class App : Control
         // The arena views and HUD are fed through the live/replay/demo switch instead of by the host.
         var stage = views.Where(v => v is ArenaView or EnemyView or SquadView or ImpactFx).ToArray();
         var hud = views.OfType<HudView>().FirstOrDefault();
-        var feed = new StageFeed(stage, hud, () => speech.Replay, host.Dispatch);
+        var feed = new StageFeed(stage, hud, () => speech.Replay, host.Dispatch,
+                                 () => host.Send(at => new ReplayFinished(at)));
         AddChild(feed);
         host.AddView(feed);
 

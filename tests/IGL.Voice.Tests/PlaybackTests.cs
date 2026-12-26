@@ -38,6 +38,8 @@ public class PlaybackTests
         public SessionView View = null!;
         public IReadOnlyList<GameEvent> Events = Array.Empty<GameEvent>();
         public bool Silent;
+        public bool VoicePlaying;
+        public int ReplayEnds;
 
         public Game(Func<double, bool>? hasClip = null)
         {
@@ -54,7 +56,12 @@ public class PlaybackTests
             Events = _engine.Tick(Dt, _inputs.ToArray());
             _inputs.Clear();
             View = _engine.Snapshot();
-            Feed.Step(Events, View);
+            Feed.Step(Events, View, VoicePlaying);
+            if (Feed.ReplayEnded)
+            {
+                ReplayEnds++;
+                _inputs.Add(new ReplayFinished(View.Now));   // as Playback/StageFeed does
+            }
             foreach (var e in Events.OfType<RevealShown>())
             {
                 if (!Silent)
@@ -211,6 +218,43 @@ public class PlaybackTests
         Assert.False(clips.Has(9.0)); // typed: never linked
         clips.Clear();
         Assert.False(clips.Has(3.5));
+    }
+
+    [Fact]
+    public void Core_is_told_once_when_the_replay_window_has_ended()
+    {
+        var game = new Game();
+        game.Start();
+        game.Until(Phase.Result);
+        var best = game.View.Result!.BestCall!;
+        game.Until(Phase.Replay);
+        var window = ReplayWindow.Choose(best, game.Feed.Recorder)!;
+        double entered = game.View.Now, told = 0;
+        while (game.View.Phase == Phase.Replay)
+        {
+            game.Tick();
+            if (game.Feed.ReplayEnded)
+            {
+                told = game.View.Now;
+                Assert.InRange(game.Feed.StageView.Now, window.To - 0.1, window.To + Dt);
+            }
+        }
+
+        Assert.Equal(1, game.ReplayEnds);
+        Assert.InRange(told - entered, window.To - window.From - 0.1, window.To - window.From + 0.1);
+        double expected = Math.Clamp(told - entered + Cfg.ReplayTailSeconds, Cfg.ReplayMinSeconds, Cfg.ReplayMaxSeconds);
+        Assert.InRange(game.View.Now - entered, expected - 0.1, expected + 0.1);
+    }
+
+    [Fact]
+    public void The_end_is_not_told_while_the_recording_is_still_heard()
+    {
+        var game = new Game();
+        game.Start();
+        game.Until(Phase.Replay);
+        game.VoicePlaying = true;
+        game.Until(Phase.LeaderboardShow);
+        Assert.Equal(0, game.ReplayEnds);
     }
 
     [Fact]

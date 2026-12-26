@@ -38,6 +38,7 @@ public sealed class PlaybackFeed
     private double _now;
     private int _demo;
     private bool _clipDue;
+    private bool _endTold;
 
     public PlaybackFeed(ArenaGraph arena, Balance cfg, Func<double, bool>? hasClip = null)
     {
@@ -65,8 +66,11 @@ public sealed class PlaybackFeed
     /// <summary>Set on the one tick at which the player's recording (this onset) should start.</summary>
     public double? PlayClipOnset { get; private set; }
 
+    /// <summary>Set on the one tick at which the replay has shown and said all it had.</summary>
+    public bool ReplayEnded { get; private set; }
+
     /// <summary>One engine tick: the live events of it, then its snapshot.</summary>
-    public void Step(IReadOnlyList<GameEvent> live, SessionView view)
+    public void Step(IReadOnlyList<GameEvent> live, SessionView view, bool voicePlaying = false)
     {
         _stage.Clear();
         _hud.Clear();
@@ -124,6 +128,11 @@ public sealed class PlaybackFeed
 
         StageView = stage;
         HudView = Source == FeedSource.Replay ? stage : view;
+
+        // With nothing recorded to replay, it is over at once; Core keeps the title up long enough.
+        ReplayEnded = Source == FeedSource.Replay && !_endTold && (_cursor?.Finished ?? true)
+                      && !_clipDue && PlayClipOnset is null && !voicePlaying;
+        _endTold |= ReplayEnded;
     }
 
     private void Switch(FeedSource wanted, SessionView view)
@@ -134,6 +143,7 @@ public sealed class PlaybackFeed
         _window = null;
         _frame = null;
         _clipDue = false;
+        _endTold = false;
         Clean(_stage, view);
         if (hudWasReplaying || wanted == FeedSource.Replay)
         {

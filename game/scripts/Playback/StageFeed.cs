@@ -19,16 +19,19 @@ public sealed partial class StageFeed : Node, IGameView
     private readonly IGameView? _hud;
     private readonly Func<IReplayAudioSource?> _audio;
     private readonly Action<GameEvent> _announce;
+    private readonly Action _replayEnded;
     private readonly AudioStreamPlayer _voice = new();
     private PlaybackFeed _feed = null!;
     private bool _failed;
 
-    public StageFeed(IGameView[] stage, IGameView? hud, Func<IReplayAudioSource?> audio, Action<GameEvent> announce)
+    public StageFeed(IGameView[] stage, IGameView? hud, Func<IReplayAudioSource?> audio, Action<GameEvent> announce,
+                     Action replayEnded)
     {
         _stage = stage;
         _hud = hud;
         _audio = audio;
         _announce = announce;
+        _replayEnded = replayEnded;
     }
 
     public override void _Ready() => AddChild(_voice);
@@ -49,7 +52,7 @@ public sealed partial class StageFeed : Node, IGameView
     public void Refresh(SessionView view)
     {
         var before = _feed.Source;
-        _feed.Step(_live, view);
+        _feed.Step(_live, view, _voice.Playing);
         _live.Clear();
 
         // Demo frames say RoundLive, so the camera is told it is still the start screen.
@@ -93,6 +96,11 @@ public sealed partial class StageFeed : Node, IGameView
         if (_hud is HudView speaking)
         {
             speaking.VoicePlaying = _voice.Playing;
+        }
+
+        if (_feed.ReplayEnded)
+        {
+            _replayEnded();
         }
     }
 
