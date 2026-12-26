@@ -1,8 +1,10 @@
 #if DEBUG
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
@@ -29,6 +31,11 @@ public sealed partial class SoakLog : Node
     private Phase _worstRoundPhase;
     private int _slowInRound;
     private readonly System.Diagnostics.Process _self = System.Diagnostics.Process.GetCurrentProcess();
+    private readonly System.Diagnostics.Process _memory = System.Diagnostics.Process.GetCurrentProcess();   // writer's own
+    // Printing, appending and reading process memory cost tens of ms under load, which the run would then
+    // report as the game's slow frames. One thread does them all, so lines keep their order.
+    private readonly BlockingCollection<Func<string>> _queue = new();
+    private Thread? _writer;
     private double _lastCpu;
     private int _lastGc;
     private int _frames;
@@ -48,14 +55,51 @@ public sealed partial class SoakLog : Node
     {
         _cfg = cfg;
         _file = file;
+        _writer = new Thread(() =>
+        {
+            foreach (var line in _queue.GetConsumingEnumerable())
+            {
+                Write(line);
+            }
+        }) { IsBackground = true, Name = "soak log" };
+        _writer.Start();
     }
 
-    public void Line(string text)
+    public void Line(string text) => Queue(() => text);
+
+    // Runs on any quit through the tree (finished run, staff keys): what is queued is written first.
+    public override void _ExitTree()
     {
-        GD.Print(text);
-        if (_file.Length > 0)
+        _queue.CompleteAdding();
+        _writer?.Join();
+    }
+
+    private void Queue(Func<string> line)
+    {
+        if (_queue.IsAddingCompleted)
         {
-            File.AppendAllText(_file, text + System.Environment.NewLine);
+            Write(line);
+        }
+        else
+        {
+            _queue.Add(line);
+        }
+    }
+
+    private void Write(Func<string> line)
+    {
+        try
+        {
+            var text = line();
+            GD.Print(text);   // VERIFY IN GODOT: GD.Print is safe off the main thread
+            if (_file.Length > 0)
+            {
+                File.AppendAllText(_file, text + System.Environment.NewLine);
+            }
+        }
+        catch (Exception e)
+        {
+            GD.PushError("soak log: " + e.Message);   // soak.ps1 fails the run on an ERROR line
         }
     }
 
@@ -94,20 +138,26 @@ public sealed partial class SoakLog : Node
         static double Mb(Performance.Monitor monitor) => Performance.GetMonitor(monitor) / 1048576.0;
         static double Count(Performance.Monitor monitor) => Performance.GetMonitor(monitor);
 
-        _self.Refresh();
-        Line(string.Format(CultureInfo.InvariantCulture,
-            "MEM s{0} {1}: ws {2:F0} private {3:F0} static {4:F1} managed {5:F1} video {6:F1} texture {7:F1} "
-            + "buffer {8:F1} MB; objects {9} resources {10} nodes {11} orphans {12}",
-            Sessions, at, _self.WorkingSet64 / 1048576.0, _self.PrivateMemorySize64 / 1048576.0,
-            Mb(Performance.Monitor.MemoryStatic), GC.GetTotalMemory(false) / 1048576.0,
-            Mb(Performance.Monitor.RenderVideoMemUsed), Mb(Performance.Monitor.RenderTextureMemUsed),
-            Mb(Performance.Monitor.RenderBufferMemUsed), Count(Performance.Monitor.ObjectCount),
-            Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount),
-            Count(Performance.Monitor.ObjectOrphanNodeCount))
-            // Copying every atlas is itself a hitch and a large allocation: never between rounds of one session.
-            + (at is "Calibrate" or "Reset" ? Fonts() : "")
+        // Godot's own figures are read here; the process figures and the text are the writer's.
+        var session = Sessions;
+        var managed = GC.GetTotalMemory(false) / 1048576.0;
+        double native = Mb(Performance.Monitor.MemoryStatic), video = Mb(Performance.Monitor.RenderVideoMemUsed),
+            texture = Mb(Performance.Monitor.RenderTextureMemUsed), buffer = Mb(Performance.Monitor.RenderBufferMemUsed),
+            objects = Count(Performance.Monitor.ObjectCount), resources = Count(Performance.Monitor.ObjectResourceCount),
+            nodes = Count(Performance.Monitor.ObjectNodeCount), orphans = Count(Performance.Monitor.ObjectOrphanNodeCount);
+        // Copying every atlas is itself a hitch and a large allocation: never between rounds of one session.
+        var tail = (at is "Calibrate" or "Reset" ? Fonts() : "")
             + "; pipelines compiled at draw " + Count(Performance.Monitor.PipelineCompilationsDraw).ToString(CultureInfo.InvariantCulture)
-            + " canvas " + Count(Performance.Monitor.PipelineCompilationsCanvas).ToString(CultureInfo.InvariantCulture));
+            + " canvas " + Count(Performance.Monitor.PipelineCompilationsCanvas).ToString(CultureInfo.InvariantCulture);
+        Queue(() =>
+        {
+            _memory.Refresh();
+            return string.Format(CultureInfo.InvariantCulture,
+                "MEM s{0} {1}: ws {2:F0} private {3:F0} static {4:F1} managed {5:F1} video {6:F1} texture {7:F1} "
+                + "buffer {8:F1} MB; objects {9} resources {10} nodes {11} orphans {12}",
+                session, at, _memory.WorkingSet64 / 1048576.0, _memory.PrivateMemorySize64 / 1048576.0,
+                native, managed, video, texture, buffer, objects, resources, nodes, orphans) + tail;
+        });
     }
 
     // Glyph atlases are kept in RAM and video memory for every size and outline ever drawn.
@@ -231,16 +281,25 @@ public sealed partial class SoakLog : Node
             _worstInRound, _worstRoundPhase, _slowInRound, _sum / _frames,
             managed, native, growth,
             (int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount), Stuck));
-        _self.Refresh();
-        Line(string.Format(CultureInfo.InvariantCulture,
+        // Taken now: the statistics are cleared below, before the writer gets to the line.
+        object[] perf =
+        {
+            _minutes, _frameMs.Percentile(0.99), _allFrames.Percentile(0.99),
+            _tickMs.Average, _tickMs.Percentile(0.99), _tickMs.Worst, _allTicks.Percentile(0.99),
+            0.0,   // working set, read by the writer
+            NewCollections(0), NewCollections(1), NewCollections(2),
+            _frameMs.Percentile(0.5), _allFrames.Percentile(0.5),
+        };
+        Queue(() =>
+        {
+            _memory.Refresh();
+            perf[7] = _memory.WorkingSet64 / 1048576.0;
+            return string.Format(CultureInfo.InvariantCulture,
             "PERF {0}: frame p99 {1:F1} ms (whole run {2:F1}); frame median {11:F1} ms (whole run {12:F1}); "
             + "tick avg {3:F3} p99 {4:F3} worst {5:F1} ms "
             + "(whole run p99 {6:F3}); working set {7:F0} MB; gc gen0 +{8} gen1 +{9} gen2 +{10}",
-            _minutes, _frameMs.Percentile(0.99), _allFrames.Percentile(0.99),
-            _tickMs.Average, _tickMs.Percentile(0.99), _tickMs.Worst, _allTicks.Percentile(0.99),
-            _self.WorkingSet64 / 1048576.0,
-            NewCollections(0), NewCollections(1), NewCollections(2),
-            _frameMs.Percentile(0.5), _allFrames.Percentile(0.5)));
+            perf);
+        });
         _frameMs.Clear();
         _tickMs.Clear();
         _sessionsAtMinute = Sessions;
