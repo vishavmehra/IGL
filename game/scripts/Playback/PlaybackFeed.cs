@@ -66,7 +66,7 @@ public sealed class PlaybackFeed
     /// <summary>Set on the one tick at which the player's recording (this onset) should start.</summary>
     public double? PlayClipOnset { get; private set; }
 
-    /// <summary>Set on the one tick at which the replay has shown and said all it had.</summary>
+    /// <summary>Set on the one tick at which the player's clip has ended; with no clip, the recording.</summary>
     public bool ReplayEnded { get; private set; }
 
     /// <summary>One engine tick: the live events of it, then its snapshot.</summary>
@@ -130,7 +130,8 @@ public sealed class PlaybackFeed
         HudView = Source == FeedSource.Replay ? stage : view;
 
         // With nothing recorded to replay, it is over at once; Core keeps the title up long enough.
-        ReplayEnded = Source == FeedSource.Replay && !_endTold && (_cursor?.Finished ?? true)
+        ReplayEnded = Source == FeedSource.Replay && !_endTold
+                      && (_window?.ClipAt is not null || (_cursor?.Finished ?? true))
                       && !_clipDue && PlayClipOnset is null && !voicePlaying;
         _endTold |= ReplayEnded;
     }

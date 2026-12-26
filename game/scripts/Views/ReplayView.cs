@@ -6,7 +6,7 @@ using IGL.Game.Bridge;
 namespace IGL.Game.Views;
 
 /// <summary>
-/// The replay's frame: a title and the time left. Playback/StageFeed replays the moment on the real
+/// The replay's frame: a title, with no time bar because the replay ends when the clip does. Playback/StageFeed replays the moment on the real
 /// table underneath, and the HUD shows the words, the squad's answers and plays the player's voice.
 /// </summary>
 public sealed partial class ReplayView : ScreenView
@@ -22,8 +22,5 @@ public sealed partial class ReplayView : ScreenView
         ScreenKit.Glow(this, new Vector2(300, 80), new Vector2(1000, 300), ScreenKit.Fade(Palette.Navy, 0.75f));
         string title = Strings.Get(view.Result?.BestCall is null ? Strings.UiReplayNoCall : Strings.UiReplayTitle);
         ScreenKit.Over(this, title, x, 132 + Motion.Rise(t, -24), 96, ScreenKit.Fade(Palette.Gold, Motion.Out(t)), 660, ScreenKit.Heavy);
-
-        double total = host.Config.ReplayMaxSeconds;
-        ScreenKit.TimeBar(this, new Rect2(0, ScreenKit.Height - 10, ScreenKit.Width, 10), (view.PhaseTimeLeft ?? total) / total, Palette.Gold);
     }
 }
