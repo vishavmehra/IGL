@@ -76,6 +76,7 @@ public sealed partial class SoakLog : Node
             _phase = phase;
             _inPhase = 0;
             _flagged = false;
+            Memory(phase.ToString());
         }
 
         _inPhase += dt;
@@ -85,6 +86,57 @@ public sealed partial class SoakLog : Node
             Stuck++;
             Line($"STUCK in {phase} after {_inPhase:F1} s");
         }
+    }
+
+    // performance.md 1.5: one line per phase, so growth can be pinned to the step that causes it.
+    private void Memory(string at)
+    {
+        static double Mb(Performance.Monitor monitor) => Performance.GetMonitor(monitor) / 1048576.0;
+        static double Count(Performance.Monitor monitor) => Performance.GetMonitor(monitor);
+
+        _self.Refresh();
+        Line(string.Format(CultureInfo.InvariantCulture,
+            "MEM s{0} {1}: ws {2:F0} private {3:F0} static {4:F1} managed {5:F1} video {6:F1} texture {7:F1} "
+            + "buffer {8:F1} MB; objects {9} resources {10} nodes {11} orphans {12}",
+            Sessions, at, _self.WorkingSet64 / 1048576.0, _self.PrivateMemorySize64 / 1048576.0,
+            Mb(Performance.Monitor.MemoryStatic), GC.GetTotalMemory(false) / 1048576.0,
+            Mb(Performance.Monitor.RenderVideoMemUsed), Mb(Performance.Monitor.RenderTextureMemUsed),
+            Mb(Performance.Monitor.RenderBufferMemUsed), Count(Performance.Monitor.ObjectCount),
+            Count(Performance.Monitor.ObjectResourceCount), Count(Performance.Monitor.ObjectNodeCount),
+            Count(Performance.Monitor.ObjectOrphanNodeCount))
+            // Copying every atlas is itself a hitch and a large allocation: never between rounds of one session.
+            + (at is "Calibrate" or "Reset" ? Fonts() : "")
+            + "; pipelines compiled at draw " + Count(Performance.Monitor.PipelineCompilationsDraw).ToString(CultureInfo.InvariantCulture)
+            + " canvas " + Count(Performance.Monitor.PipelineCompilationsCanvas).ToString(CultureInfo.InvariantCulture));
+    }
+
+    // Glyph atlases are kept in RAM and video memory for every size and outline ever drawn.
+    private static string Fonts()
+    {
+        var text = "";
+        foreach (var path in new[] { "res://fonts/Archivo.ttf", "res://fonts/BigShoulders.ttf" })
+        {
+            var font = GD.Load<FontFile>(path);
+            int sizes = 0, pages = 0;
+            long bytes = 0;
+            for (var cache = 0; cache < font.GetCacheCount(); cache++)
+            {
+                foreach (var size in font.GetSizeCacheList(cache))
+                {
+                    sizes++;
+                    for (var page = 0; page < font.GetTextureCount(cache, size); page++)
+                    {
+                        pages++;
+                        bytes += font.GetTextureImage(cache, size, page).GetData().Length;
+                    }
+                }
+            }
+
+            text += string.Format(CultureInfo.InvariantCulture, "; {0} sizes {1} pages {2} {3:F1} MB",
+                System.IO.Path.GetFileNameWithoutExtension(path), sizes, pages, bytes / 1048576.0);
+        }
+
+        return text;
     }
 
     public override void _Ready()
