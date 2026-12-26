@@ -130,7 +130,7 @@ public sealed partial class ResultView : ScreenView
     {
         ScreenKit.Over(this, Strings.Get(Strings.UiResultRounds), Column, 904, ScreenKit.Small, Palette.Dim);
         ScreenKit.Over(this, Strings.Get(Strings.UiResultCalls), 420, 904, ScreenKit.Small, Palette.Dim, 200);
-        ScreenKit.Over(this, Strings.Get(Strings.UiResultOrders), 650, 904, ScreenKit.Small, Palette.Dim, 200);
+        ScreenKit.Over(this, Strings.Get(Strings.UiResultOrders), 650, 904, ScreenKit.Small, Palette.Dim, 220);
         ScreenKit.Over(this, Strings.Get(Strings.UiResultRoundWins), 880, 904, ScreenKit.Small, Palette.Dim, 250);
     }
 

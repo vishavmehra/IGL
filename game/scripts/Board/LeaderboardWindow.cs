@@ -220,7 +220,6 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
             }
 
             ScreenKit.Backdrop(this);
-            BoardPainter.Heading(this, ScreenKit.Margin, 180);
             if (View is { Phase: Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve } view)
             {
                 string now = Strings.Format(Strings.UiBoardNow, ("n", (view.RoundIndex + 1).ToString(System.Globalization.CultureInfo.InvariantCulture)));
@@ -235,6 +234,8 @@ public sealed partial class LeaderboardWindow : Window, IGameView, IRankHighligh
             var keyboard = LeaderboardModel.Top(Host.Board, true, Host.Config);
             bool split = keyboard.Count > 0;
             bool keyboardPlayer = View?.KeyboardMode ?? false;
+            // Two tables leave the title less room.
+            BoardPainter.Heading(this, ScreenKit.Margin, 180, split ? 470 : 600);
             var area = split ? new Rect2(620, 70, 710, 940) : new Rect2(760, 70, 1070, 940);
             BoardPainter.Table(this, voice, rows, area, keyboardPlayer ? 0 : Rank, pop);
             if (split)

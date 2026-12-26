@@ -140,6 +140,27 @@ public static class ScreenKit
         return width <= maxWidth ? size : (int)(size * maxWidth / width);
     }
 
+    /// <summary>One line, or two when one would have to be set below Small: at " · " or the space nearest the middle.</summary>
+    public static string[] Lines(Font font, string text, int size, float maxWidth)
+    {
+        if (FitSize(font, text, size, maxWidth) >= Small)
+        {
+            return new[] { text };
+        }
+
+        int dot = text.IndexOf(" \u00B7 ", System.StringComparison.Ordinal);
+        if (dot >= 0)
+        {
+            return new[] { text[..dot], text[(dot + 3)..] };
+        }
+
+        int middle = text.Length / 2;
+        int before = text.LastIndexOf(' ', middle);
+        int after = text.IndexOf(' ', middle);
+        int cut = before < 0 || (after >= 0 && after - middle < middle - before) ? after : before;
+        return cut < 0 ? new[] { text } : new[] { text[..cut], text[(cut + 1)..] };
+    }
+
     private const string Blur = """
         shader_type canvas_item;
         uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap;

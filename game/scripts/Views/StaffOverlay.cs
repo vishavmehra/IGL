@@ -248,12 +248,22 @@ public sealed partial class StaffOverlay : Control, IGameView
 
         if (_host!.StorageProblem is { } problem)
         {
-            ScreenKit.Over(this, problem, x, 960, ScreenKit.Label, Palette.SignalRed, 1720);
+            Alarm(problem, x, 960);
         }
 
         if (!_host.VoiceAvailable)
         {
-            ScreenKit.Over(this, (VoiceReason ?? SourceReason)() ?? Strings.Get(Strings.StaffMicMissing), x, 1026, ScreenKit.Label, Palette.SignalRed, 1720);
+            Alarm((VoiceReason ?? SourceReason)() ?? Strings.Get(Strings.StaffMicMissing), x, 1040);
+        }
+    }
+
+    // An error with a path or an exception in it can be long: it ends at y, on two lines if need be.
+    private void Alarm(string text, float x, float y)
+    {
+        string[] lines = ScreenKit.Lines(ScreenKit.Bold, text, ScreenKit.Label, 1720);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            ScreenKit.Over(this, lines[i], x, y - ((lines.Length - 1 - i) * 44), ScreenKit.Label, Palette.SignalRed, 1720);
         }
     }
 

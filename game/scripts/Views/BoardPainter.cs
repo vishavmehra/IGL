@@ -11,12 +11,19 @@ namespace IGL.Game.Views;
 public static class BoardPainter
 {
     /// <summary>The board's title, one word to a line, the last one in gold.</summary>
-    public static void Heading(CanvasItem canvas, float x, float y)
+    public static void Heading(CanvasItem canvas, float x, float y, float width = 600)
     {
         string[] words = Strings.Get(Strings.UiBoardTitle).Split(' ');
+        // One size for all the words, set by the widest.
+        int size = 190;
+        foreach (string word in words)
+        {
+            size = Math.Min(size, ScreenKit.FitSize(ScreenKit.Heavy, word, 190, width));
+        }
+
         for (int i = 0; i < words.Length; i++)
         {
-            ScreenKit.Over(canvas, words[i], x, y + (i * 182), 190, i == words.Length - 1 ? Palette.Gold : Palette.CloudWhite, 600, ScreenKit.Heavy);
+            ScreenKit.Over(canvas, words[i], x, y + (i * 182), size, i == words.Length - 1 ? Palette.Gold : Palette.CloudWhite, width, ScreenKit.Heavy);
         }
     }
 
@@ -60,12 +67,24 @@ public static class BoardPainter
 
             LeaderboardEntry e = entries[i];
             ScreenKit.Text(canvas, e.Initials, x + (w * 0.13f), mid, size, ink, w * 0.26f, ScreenKit.Heavy, HorizontalAlignment.Left);
-            ScreenKit.Text(canvas, e.Title, x + (w * 0.42f), mid, titleSize, mine ? Palette.Navy : Palette.Dim, w * 0.34f, align: HorizontalAlignment.Left);
+            Title(canvas, e.Title, x + (w * 0.41f), mid, titleSize, mine ? Palette.Navy : Palette.Dim, w * 0.36f);
             ScreenKit.Text(canvas, Math.Max(0, e.Score).ToString("N0", CultureInfo.InvariantCulture), x + (w * 0.965f), mid, size, gold, w * 0.2f, ScreenKit.Heavy, HorizontalAlignment.Right);
         }
     }
 
-    /// <summary>The all-time best, crown first, starting at x.</summary>
+    // In the narrow keyboard column a long title goes narrower, then onto two lines, never smaller.
+    private static void Title(CanvasItem canvas, string title, float x, float mid, int size, Color colour, float room)
+    {
+        var font = ScreenKit.Measure(ScreenKit.Bold, title, size) <= room ? ScreenKit.Bold : ScreenKit.Narrow;
+        string[] lines = ScreenKit.Measure(font, title, size) <= room ? new[] { title } : title.Split(' ', 2);
+        for (int i = 0; i < lines.Length; i++)
+        {
+            float y = mid + ((i - ((lines.Length - 1) / 2f)) * size * 1.1f);
+            ScreenKit.Text(canvas, lines[i], x, y, size, colour, room, font, HorizontalAlignment.Left);
+        }
+    }
+
+    /// <summary>The all-time best, crown first, its name above it, starting at x.</summary>
     public static void AllTime(CanvasItem canvas, AllTimeBest? best, float x, float y)
     {
         if (best is null)
