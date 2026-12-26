@@ -78,7 +78,7 @@ public partial class SquadView : Node2D, IGameView
                 }
 
                 break;
-            case RoundEnded or ResetCompleted:
+            case RoundEnded or ResetCompleted or PhaseChanged { To: Phase.RoundIntro }:
                 System.Array.Clear(_paths);
                 break;
         }
@@ -87,7 +87,7 @@ public partial class SquadView : Node2D, IGameView
     public void Refresh(SessionView view)
     {
         var appearing = !_visible;
-        Visible = MapDraw.InMatch(view.Phase);
+        Visible = MapDraw.OnTable(view.Phase);
         _visible = view.Bots.Count > 0;
         for (var i = 0; i < view.Bots.Count; i++)
         {

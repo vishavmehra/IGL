@@ -241,9 +241,13 @@ public sealed partial class UiPreview : Node, IGameHost
         _cases.Add(new("attract_keys", State(Phase.Attract, keyboard: true), 1.6,
             Before: () => Line("VC_ROTATE_B", VoiceLines.Commander), Voice: false));
         _cases.Add(new("calibrate", State(Phase.Calibrate, 1.0), 1.0));
-        _cases.Add(new("briefing", State(Phase.Briefing, 3.5), 1.8));
-        _cases.Add(new("briefing_keys", State(Phase.Briefing, 3.5, keyboard: true), 1.8));
-        _cases.Add(new("briefing_arriving", State(Phase.Briefing, 4.8), 0.3));
+        _cases.Add(new("practice_call", Practice(PracticeStep.Call), 1.8));
+        _cases.Add(new("practice_call_keys", Practice(PracticeStep.Call, keyboard: true), 1.8));
+        _cases.Add(new("practice_marked", Practice(PracticeStep.Call, done: true), 1.2));
+        _cases.Add(new("practice_order", Practice(PracticeStep.Order), 1.8));
+        _cases.Add(new("practice_moving", Practice(PracticeStep.Order, done: true), 1.2));
+        _cases.Add(new("hud_coach_zone", Coached(Strings.HintSayZone), 1.2));
+        _cases.Add(new("hud_coach_order", Coached(Strings.HintGiveOrder), 1.2));
         _cases.Add(new("hud_intro", State(Phase.RoundIntro, round: 0), 1.2));
         _cases.Add(new("hud_idle", State(Phase.RoundLive, hit: 9.4, score: sheet, round: 2), 1.2,
             After: () =>
@@ -366,6 +370,18 @@ public sealed partial class UiPreview : Node, IGameHost
         return new(0, phase, left, round, keyboard, hit, Array.Empty<RevealView>(), bots,
             score ?? new ScoreSheet(), delta, null, null, shown, result);
     }
+
+    private SessionView Practice(PracticeStep step, bool done = false, bool keyboard = false) =>
+        State(Phase.Briefing, keyboard: keyboard, orders: true) with
+        {
+            PracticeStep = step, PracticeCompleted = done,
+            Reveals = new[] { new RevealView(-1, ZoneId.A_LONG, 1, false, 5) },
+        };
+
+    private SessionView Coached(string hint) => State(Phase.RoundLive, hit: 7) with
+    {
+        Hints = new[] { hint }, HintZone = ZoneId.B_MAIN, HintSite = ZoneId.B_SITE,
+    };
 
     private static LeaderboardData Full()
     {

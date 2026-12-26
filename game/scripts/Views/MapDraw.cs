@@ -21,6 +21,9 @@ internal static class MapDraw
     public static bool InMatch(Phase phase) =>
         phase is Phase.RoundIntro or Phase.RoundLive or Phase.RoundResolve;
 
+    /// <summary>The table with its names, squad and enemies: the match, and the practice that looks like it.</summary>
+    public static bool OnTable(Phase phase) => phase == Phase.Briefing || InMatch(phase);
+
     /// <summary>Archivo when it is installed in res://fonts, else the engine font emboldened.</summary>
     public static Font Bold => _bold ??= Load("res://fonts/Archivo.ttf", 700, 0.8f);
 

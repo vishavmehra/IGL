@@ -71,7 +71,8 @@ public partial class HudView
         }
     }
 
-    // Top left, the one corner with neither table, figures, clock nor words. It comes and goes once
+    // Top left, the one corner with neither table, figures, clock nor words; under the microphone notice
+    // and smaller while that is up. It comes and goes once
     // (no flashing, design-doc 21); with reduced motion it only fades.
     private void DrawLastCall()
     {
@@ -84,9 +85,11 @@ public partial class HudView
         float alpha = Mathf.Min(Motion.Out(Motion.At(age, 0, 0.25)), Mathf.Clamp((LastCallSeconds - age) / 0.3f, 0, 1));
         float slide = Motion.Reduced ? 0 : (1 - Motion.Land(Motion.At(age, 0, 0.35))) * -200;
         float x = ScreenKit.Edge + 16 + slide;
-        ScreenKit.Glow(this, new Vector2(x + 300, 110), new Vector2(900, 320), ScreenKit.Fade(Palette.Navy, 0.85f * alpha));
-        ScreenKit.Over(this, Strings.Get(Strings.UiLastCall), x, 108, 140, ScreenKit.Fade(Palette.Gold, alpha), 620, ScreenKit.Heavy);
-        DrawRect(new Rect2(x, 190, 150, 10), ScreenKit.Fade(Palette.CloudWhite, alpha));
+        bool under = MicNotice.Up;
+        float y = under ? 234 : 108;
+        ScreenKit.Glow(this, new Vector2(x + 300, y + 2), new Vector2(900, 320), ScreenKit.Fade(Palette.Navy, 0.85f * alpha));
+        ScreenKit.Over(this, Strings.Get(Strings.UiLastCall), x, y, under ? 96 : 140, ScreenKit.Fade(Palette.Gold, alpha), 620, ScreenKit.Heavy);
+        DrawRect(new Rect2(x, y + (under ? 56 : 82), 150, 10), ScreenKit.Fade(Palette.CloudWhite, alpha));
     }
 
     private void Shade()
@@ -187,42 +190,6 @@ public partial class HudView
 
     // Bottom left above the squad, newest lowest (content.md 8).
     private void DrawCaption(float y, string lineId) => Caption.Draw(this, lineId, ScreenKit.Edge + 16, y, 500);
-
-    private void DrawHints()
-    {
-        DrawHint(1008, _hintFirst, 1);
-
-        // The newest hint is the one that matters; keyboard mode shows only that.
-        if (!_keyboard)
-        {
-            DrawHint(948, _hintSecond, 0.75f);
-        }
-    }
-
-    private void DrawHint(float y, string hint, float alpha)
-    {
-        if (hint.Length == 0)
-        {
-            return;
-        }
-
-        const float max = 520;
-        float right = ScreenKit.Width - ScreenKit.Edge - 16;
-        // Only the long keyboard hints need two lines, and keyboard mode shows one hint, so they have room.
-        string[] lines = ScreenKit.Lines(ScreenKit.Bold, hint, ScreenKit.Body, max);
-        float width = 0;
-        foreach (var line in lines)
-        {
-            width = Mathf.Max(width, Mathf.Min(ScreenKit.Measure(ScreenKit.Bold, line, ScreenKit.Body), max));
-        }
-
-        float top = y - ((lines.Length - 1) * 40);
-        DrawRect(new Rect2(right - width - 24, top - 17, 5, y - top + 34), ScreenKit.Fade(Palette.Gold, alpha));
-        for (var i = 0; i < lines.Length; i++)
-        {
-            ScreenKit.Over(this, lines[i], right, top + (i * 40), ScreenKit.Body, ScreenKit.Fade(Palette.CloudWhite, alpha), max, align: HorizontalAlignment.Right);
-        }
-    }
 
     private void DrawRoundTitle()
     {

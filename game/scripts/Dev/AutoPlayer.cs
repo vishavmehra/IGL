@@ -104,7 +104,12 @@ public sealed partial class AutoPlayer : Node, IGameView
             case LeaderboardUpdated board:
                 _log.Line($"saved rank={board.Rank} score={board.Score}");
                 break;
+            case PracticeStepDone p:
+                _shots.Request("practice_done_" + p.Step, 0.4);
+                _log.Line($"practice {p.Step} {(p.ByPlayer ? "done" : "timed out")}");
+                break;
             case ResetCompleted:
+                _practised = null;
                 _log.SessionDone();
                 _plan.Clear();
                 _seen.Clear();
@@ -211,7 +216,9 @@ public sealed partial class AutoPlayer : Node, IGameView
             case Phase.Attract when _inPhase > (Stressing ? 0.1 : _options.Shots.Length > 0 ? 6 : 1) && _clock >= _nextPress:
                 Press(5);
                 break;
-            case Phase.Briefing when persona == "good" && _inPhase > 2.5 && _clock >= _nextPress:
+            case Phase.Briefing:
+                Practise(view, persona);
+                break;
             case Phase.Result when persona == "good" && _inPhase > 4 && _clock >= _nextPress:
                 Press(10);
                 break;

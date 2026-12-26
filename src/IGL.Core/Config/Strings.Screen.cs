@@ -14,11 +14,6 @@ public static partial class Strings
     // public const string UiAttractCredit = "UI_ATTRACT_CREDIT";
     public const string UiCalibrate = "UI_CALIBRATE";
     public const string UiCalibrateLoud = "UI_CALIBRATE_LOUD";
-    public const string UiBriefTitle = "UI_BRIEF_TITLE";
-    public const string UiBriefLine = "UI_BRIEF_LINE";
-    public const string UiBriefEx1 = "UI_BRIEF_EX1";
-    public const string UiBriefEx2 = "UI_BRIEF_EX2";
-    public const string UiBriefEx3 = "UI_BRIEF_EX3";
     public const string UiBriefPtt = "UI_BRIEF_PTT";
     public const string UiRound1 = "UI_ROUND_1";
     public const string UiRound2 = "UI_ROUND_2";
@@ -86,13 +81,9 @@ public static partial class Strings
 
     public const string HintCountsKeys = "HINT_COUNTS_KEYS";
 
-    public const string UiBriefKey1 = "UI_BRIEF_KEY1";
 
-    public const string UiBriefKey2 = "UI_BRIEF_KEY2";
 
-    public const string UiBriefKey3 = "UI_BRIEF_KEY3";
 
-    public const string UiBriefKeys = "UI_BRIEF_KEYS";
 
     public const string UiKeysZones = "UI_KEYS_ZONES";
 
@@ -118,6 +109,16 @@ public static partial class Strings
     public const string UiInitialsHelpWait = "UI_INITIALS_HELP_WAIT";
 
     public const string UiRoundPoints = "UI_ROUND_POINTS";
+    public const string UiAttractGoal = "UI_ATTRACT_GOAL";
+    public const string UiPracticeTag = "UI_PRACTICE_TAG";
+    public const string UiPracticeWhySee = "UI_PRACTICE_WHY_SEE";
+    public const string UiPracticeWhyTell = "UI_PRACTICE_WHY_TELL";
+    public const string UiPracticeWhyOrder = "UI_PRACTICE_WHY_ORDER";
+    public const string UiPracticeHold = "UI_PRACTICE_HOLD";
+    public const string UiPracticeMarked = "UI_PRACTICE_MARKED";
+    public const string UiPracticeMoving = "UI_PRACTICE_MOVING";
+    public const string UiPracticeDone = "UI_PRACTICE_DONE";
+    public const string UiPracticeHeard = "UI_PRACTICE_HEARD";
     public const string UiPopupReadFake = "UI_POPUP_READ_FAKE";
     public const string UiPopupPushMid = "UI_POPUP_PUSH_MID";
 
@@ -135,11 +136,6 @@ public static partial class Strings
             // [UiAttractCredit] = "Built with JetBrains Rider", // not true yet, see the constant above
             [UiCalibrate] = "Stay quiet — tuning to the room…",
             [UiCalibrateLoud] = "Loud here! Keep the mic close to your mouth",
-            [UiBriefTitle] = "YOU ARE THE IGL",
-            [UiBriefLine] = "Spot enemies. Call where they are. Send your squad.",
-            [UiBriefEx1] = "\"TWO B MAIN\"",
-            [UiBriefEx2] = "\"ROTATE A\"",
-            [UiBriefEx3] = "\"HOLD\"",
             [UiBriefPtt] = "Hold the button while you talk",
             [UiRound1] = "ROUND 1 — WARM-UP",
             [UiRound2] = "ROUND 2 — READ",
@@ -178,10 +174,6 @@ public static partial class Strings
             [HintSayZoneKeys] = "Press the zone number: 1 is A LONG",
             [HintGiveOrderKeys] = "Send your squad: press Q for ROTATE A",
             [HintCountsKeys] = "2 enemies: Shift+number · 3: Ctrl+number",
-            [UiBriefKey1] = "SHIFT + 7",
-            [UiBriefKey2] = "Q",
-            [UiBriefKey3] = "E",
-            [UiBriefKeys] = "Number = call a zone · Q to T = orders",
             [UiKeysZones] = "1-9: call that zone",
             [UiKeysCounts] = "Shift = 2 enemies · Ctrl = 3",
             [UiKeysOrders1] = "Q rotate A · W rotate B · E hold",
@@ -190,6 +182,16 @@ public static partial class Strings
             [UiInitialsHelpSaveKeys] = "Space: hold to change the letter, tap to confirm",
             [UiInitialsHelpWait] = "When time runs out, typed letters are saved",
             [UiRoundPoints] = "Points earned: {points}",
+            [UiAttractGoal] = "Red enemies attack A or B. Call them out and send your squad.",
+            [UiPracticeTag] = "PRACTICE",
+            [UiPracticeWhySee] = "Red = enemy. Your squad can't see them.",
+            [UiPracticeWhyTell] = "Tell them where.",
+            [UiPracticeWhyOrder] = "They're attacking A. Send your squad!",
+            [UiPracticeHold] = "HOLD THE BUTTON AND",
+            [UiPracticeMarked] = "ENEMY MARKED!",
+            [UiPracticeMoving] = "SQUAD ON THE WAY!",
+            [UiPracticeDone] = "That's it. Now for real!",
+            [UiPracticeHeard] = "We heard: {words}",
             [UiPopupReadFake] = "READ THE FAKE",
             [UiPopupPushMid] = "GOOD PUSH",
             [UiMapFallback] = "FALL BACK SPOT",

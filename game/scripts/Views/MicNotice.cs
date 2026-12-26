@@ -33,6 +33,9 @@ public sealed partial class MicNotice : Control, IGameView
         _ => "",
     };
 
+    /// <summary>The notice box is on screen: the HUD and the practice make room for it.</summary>
+    internal static bool Up { get; private set; }
+
     public void Setup(IMicMonitor? mic) => _mic = mic;
 
     public void Bind(IGameHost host) => _host = host;
@@ -59,6 +62,7 @@ public sealed partial class MicNotice : Control, IGameView
 
         bool held = !_keyboard && Input.IsActionPressed(PlayerInput.Ptt);
         _say = _notices.Update(delta, _host.VoiceWarning, held, _mic?.SilentSeconds ?? 0);
+        Up = _say != MicSay.Nothing;
         var state = (_say, _notices.Why, _phase, _keyboard);
         if (state != _drawn)
         {

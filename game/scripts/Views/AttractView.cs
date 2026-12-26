@@ -74,6 +74,13 @@ public sealed partial class AttractView : ScreenView
         ScreenKit.Over(this, "IGL", x - 8, 244, 440, Palette.CloudWhite, font: ScreenKit.Heavy);
         ScreenKit.Over(this, Strings.Get(Strings.UiAttractTag), x + 2, 486, 128, Palette.Gold, font: ScreenKit.Heavy);
 
+        // What the game is, before the player decides to play; a commander shout borrows the line.
+        const float goalY = 590;
+        if (_caption is null || Shown >= _captionUntil)
+        {
+            ScreenKit.Over(this, Strings.Get(Strings.UiAttractGoal), x + 4, goalY, ScreenKit.Label, Palette.CloudWhite, 1100);
+        }
+
         // The second focus and the only action: the button and its words, two big lines.
         string prompt = Strings.Get(keyboard ? Strings.UiAttractPromptKeys : Strings.UiAttractPrompt);
         // Until the recogniser is loaded there is nothing to hold, so the action says so.
@@ -111,7 +118,7 @@ public sealed partial class AttractView : ScreenView
         // A commander shout takes over the line under the action.
         if (_caption is not null && Shown < _captionUntil)
         {
-            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", left, 596, ScreenKit.Label, Palette.SkyBlue, 700);
+            ScreenKit.Over(this, "\u201C" + _caption + "\u201D", x + 4, goalY, ScreenKit.Label, Palette.SkyBlue, 900);
         }
 
         PaintGlimpse(host);

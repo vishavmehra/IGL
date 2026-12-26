@@ -166,7 +166,7 @@ public sealed partial class App : Control
         {
             new ArenaView(), new EnemyView(), new SquadView(),
             new ImpactFx { ReducedMotion = settings.ReducedMotion }, new HudView(), meter,
-            new AttractView(), new BriefingView(), new ResultView(), new ReplayView(),
+            new AttractView(), new BriefingView { Mic = mic }, new ResultView(), new ReplayView(),
             new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), notice, panel, new LeaderboardWindow { BoardScreen = settings.BoardScreen },
         };
     }

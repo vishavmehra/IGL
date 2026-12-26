@@ -79,12 +79,14 @@ public partial class EnemyView : Node2D, IGameView
 
     public void Refresh(SessionView view)
     {
-        Visible = MapDraw.InMatch(view.Phase);
+        Visible = MapDraw.OnTable(view.Phase);
+        // The practice enemy (id below 0) stays marked until the practice is over.
+        var practice = view.Phase == Phase.Briefing;
 
         // The view is the truth about what is visible; events only supply the full window length.
         for (var i = _used - 1; i >= 0; i--)
         {
-            var seen = false;
+            var seen = practice && _slots[i].Id < 0;
             for (var j = 0; j < view.Reveals.Count; j++)
             {
                 seen |= view.Reveals[j].Id == _slots[i].Id;
@@ -107,7 +109,8 @@ public partial class EnemyView : Node2D, IGameView
 
             if (i >= 0)
             {
-                _slots[i].Left = (float)r.TimeLeft;
+                // Practice has no clock to beat: its ring stays full.
+                _slots[i].Left = practice ? _slots[i].Window : (float)r.TimeLeft;
             }
         }
     }

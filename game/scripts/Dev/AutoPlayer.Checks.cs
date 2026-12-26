@@ -31,6 +31,7 @@ public sealed partial class AutoPlayer
             await Seconds(2);
             await Windows();
             await KeyMapping();
+            await Practice();
             foreach (var phase in new[] { Phase.Calibrate, Phase.Briefing, Phase.RoundIntro, Phase.RoundLive,
                 Phase.RoundResolve, Phase.Result, Phase.Replay })
             {
@@ -107,14 +108,28 @@ public sealed partial class AutoPlayer
         {
             var press = V.Phase switch
             {
-                Phase.Attract or Phase.Briefing or Phase.Result => _clock - lastPress > 1.5,
+                Phase.Attract or Phase.Result => _clock - lastPress > 1.5,
                 Phase.RoundIntro or Phase.RoundLive => _clock - lastPress > 20,   // stay present
                 _ => false,
             };
-            if (press && !(V.Phase == Phase.Briefing && target == Phase.Briefing))
+            if (press)
             {
                 lastPress = _clock;
                 _keys.Tap(Key.Space);
+            }
+
+            // A press no longer skips Briefing, so the practice is played through on the way past it.
+            if (V.Phase == Phase.Briefing && target != Phase.Briefing && !V.PracticeCompleted && _clock - lastPress > 1.5)
+            {
+                lastPress = _clock;
+                if (V.PracticeStep == PracticeStep.Call)
+                {
+                    Call(ZoneId.A_LONG, 1);
+                }
+                else
+                {
+                    Order(OrderId.ROTATE_A);
+                }
             }
 
             if (_clock > until)
@@ -124,6 +139,29 @@ public sealed partial class AutoPlayer
 
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
+    }
+
+    // The practice by keys: each step by the player, nothing scored, the squad sent, then round 1.
+    private async Task Practice()
+    {
+        await DriveTo(Phase.Briefing);
+        await Seconds(0.5);
+        Check("practice starts with one enemy", V.PracticeStep == PracticeStep.Call && V.Reveals.Count == 1, $"{V.PracticeStep} reveals={V.Reveals.Count}");
+        _shots.Request("practice_call", 0.1);
+        await Seconds(0.3);
+        Call(ZoneId.B_MAIN, 1);
+        await Seconds(0.5);
+        Check("practice wrong place does not pass", V.PracticeStep == PracticeStep.Call && !V.PracticeCompleted, $"{V.PracticeStep}");
+        Call(ZoneId.A_LONG, 1);
+        await Until(() => V.PracticeStep == PracticeStep.Order, 4, "practice order step");
+        _shots.Request("practice_order", 0.3);
+        await Seconds(0.6);
+        Order(OrderId.ROTATE_A);
+        await Seconds(0.3);
+        Check("practice order sends the squad", V.PracticeCompleted && V.Bots.Any(b => b.Order == OrderId.ROTATE_A), $"completed={V.PracticeCompleted}");
+        await Until(() => V.Phase == Phase.RoundIntro, 4, "round 1");
+        Check("practice scores nothing", V.Score.Total == 0 && V.Score.CallsTotal == 0 && V.PracticeStep == PracticeStep.Done, $"score={V.Score.Total}");
+        await Staff(Key.R);
     }
 
     private async Task ResetAndVerify(Phase from)
