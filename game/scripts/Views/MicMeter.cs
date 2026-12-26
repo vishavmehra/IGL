@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
+using IGL.Game.Boot;
 using IGL.Game.Bridge;
 using IGL.Game.Speech;
 
@@ -135,7 +136,7 @@ public sealed partial class MicMeter : Control, IGameView
     }
 
     // VERIFY IN GODOT: same "ptt" action the HUD pill reads.
-    private static bool Held => Input.IsActionPressed("ptt");
+    private static bool Held => Input.IsActionPressed(PlayerInput.Ptt);
 
     // Digital silence is -infinity and an unfinished reading may be NaN.
     private static double Clamp(double db) => double.IsNaN(db) ? BottomDb : Math.Clamp(db, BottomDb, 0);

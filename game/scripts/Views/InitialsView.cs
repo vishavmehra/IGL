@@ -2,6 +2,7 @@ using System;
 using Godot;
 using IGL.Core.Config;
 using IGL.Core.Session;
+using IGL.Game.Boot;
 using IGL.Game.Bridge;
 using GodotInput = Godot.InputEvent;
 
@@ -58,7 +59,7 @@ public sealed partial class InitialsView : ScreenView
         }
 
         // Releases arrive as events before this; a button that is up without one was lost with the focus.
-        if (!Input.IsActionPressed("ptt"))
+        if (!Input.IsActionPressed(PlayerInput.Ptt))
         {
             _entry.Cancel();
         }
@@ -81,7 +82,7 @@ public sealed partial class InitialsView : ScreenView
             return;
         }
 
-        if (@event.IsActionReleased("ptt"))
+        if (@event.IsActionReleased(PlayerInput.Ptt))
         {
             if (_entry.Up())
             {
@@ -97,14 +98,14 @@ public sealed partial class InitialsView : ScreenView
             return;
         }
 
-        if (@event is InputEventJoypadButton button && !@event.IsActionPressed("ptt"))
+        if (@event is InputEventJoypadButton button && !@event.IsActionPressed(PlayerInput.Ptt))
         {
             Pad(button.ButtonIndex);
             return;
         }
 
         var key = @event as InputEventKey;
-        if (@event.IsActionPressed("ptt"))
+        if (@event.IsActionPressed(PlayerInput.Ptt))
         {
             _entry.Down();
         }

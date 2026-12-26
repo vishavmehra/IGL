@@ -16,6 +16,9 @@ namespace IGL.Game.Boot;
 /// </summary>
 public sealed partial class PlayerInput : Node
 {
+    /// <summary>The talk action, made once: a literal would make a native name on every call for the finalizer.</summary>
+    public static readonly StringName Ptt = "ptt";
+
     private static readonly Key[] OrderKeys = { Key.Q, Key.W, Key.E, Key.R, Key.T };
 
     private CoreHost _host = null!;
@@ -43,7 +46,7 @@ public sealed partial class PlayerInput : Node
     // down would otherwise swallow the release.
     public override void _Input(Godot.InputEvent @event)
     {
-        if (!@event.IsPressed() && @event.IsAction("ptt") && Source(@event) is { } source)
+        if (!@event.IsPressed() && @event.IsAction(Ptt) && Source(@event) is { } source)
         {
             _down.Remove(source);
             SetHeld(_down.Count > 0);
@@ -58,7 +61,7 @@ public sealed partial class PlayerInput : Node
             return;
         }
 
-        if (@event.IsAction("ptt") && Source(@event) is { } source)
+        if (@event.IsAction(Ptt) && Source(@event) is { } source)
         {
             _down.Add(source);
             SetHeld(true);
