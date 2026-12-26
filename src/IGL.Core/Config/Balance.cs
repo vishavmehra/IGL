@@ -25,6 +25,7 @@ public sealed class Balance
     public double FirstRevealAt { get; init; } = 2.5;
     public double RevealWindowMax { get; init; } = 1.6;
     public double RevealWindowMin { get; init; } = 0.8;
+    public double RoundThreeWindowFactor { get; init; } = 0.75;   // share of the window's room above the minimum
     public double GapMax { get; init; } = 4.0;
     public double GapMin { get; init; } = 2.2;
     public double HitDelayAfterLastRevealMin { get; init; } = 8.5;

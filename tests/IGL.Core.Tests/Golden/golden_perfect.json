@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "seed": 42,
-  "balanceHash": "FD6F778BC6B52C46",
+  "balanceHash": "3868BBD45D32534D",
   "step": 0.0625,
   "inputs": [
     {
@@ -166,13 +166,13 @@
     "48.5625 PhaseChanged RoundResolve -> RoundIntro",
     "48.5625 HintRequested hint=HINT_FAKE",
     "51.0625 PhaseChanged RoundIntro -> RoundLive",
-    "53.5625 RevealShown id=5 zone=VENT count=3 friendly=yes window=0.8269 shownAt=53.5625",
+    "53.5625 RevealShown id=5 zone=VENT count=3 friendly=yes window=0.8202 shownAt=53.5625",
     "54.0625 UtteranceHeard text='hold' count=- zone=- order=HOLD conf=0.9 unrecognised=no",
     "54.0625 OrderAccepted order=HOLD onTime=yes bot=Echo",
     "54.0625 SquadPlanChanged Nova to=A_SITE order=HOLD depart=54.15 arrive=0 path=(380,690) | Rook to=A_SHORT order=HOLD depart=54.15 arrive=0 path=(560,470) | Echo to=MID order=HOLD depart=54.15 arrive=0 path=(960,560) | Vale to=B_SITE order=HOLD depart=54.15 arrive=0 path=(1540,690)",
     "54.0625 VoiceLineRequested line=VL_READ_FAKE_ECHO speaker=Echo",
     "54.4375 RevealHidden id=5",
-    "55.875 RevealShown id=6 zone=A_SHORT count=3 friendly=no window=0.8269 shownAt=55.823",
+    "55.875 RevealShown id=6 zone=A_SHORT count=3 friendly=no window=0.8202 shownAt=55.823",
     "56.375 UtteranceHeard text='three a short' count=3 zone=A_SHORT order=- conf=0.9 unrecognised=no",
     "56.375 CallScored reveal=6 onset=56.125 reaction=0.302 said=A_SHORT count=3 verdict=Correct points=300",
     "56.375 VoiceLineRequested line=VL_CALL_COUNT3_NOVA speaker=Nova",
@@ -181,7 +181,7 @@
     "57.125 OrderAccepted order=ROTATE_A onTime=yes bot=Rook",
     "57.125 SquadPlanChanged Nova to=A_SITE order=ROTATE_A depart=57.2125 arrive=0 path=(380,690) | Rook to=A_SITE order=ROTATE_A depart=57.2125 arrive=58.2755 path=(560,470)>(380,690) | Echo to=A_SITE order=ROTATE_A depart=57.2125 arrive=59.8088 path=(960,560)>(560,470)>(380,690) | Vale to=A_SITE order=ROTATE_A depart=57.2125 arrive=62.0625 path=(1540,690)>(960,980)>(380,690)",
     "57.125 VoiceLineRequested line=VL_ROTATE_A_ROOK speaker=Rook",
-    "58.125 RevealShown id=7 zone=A_LONG count=2 friendly=no window=0.8269 shownAt=58.0835",
+    "58.125 RevealShown id=7 zone=A_LONG count=2 friendly=no window=0.8202 shownAt=58.0835",
     "58.625 UtteranceHeard text='two a long' count=2 zone=A_LONG order=- conf=0.9 unrecognised=no",
     "58.625 CallScored reveal=7 onset=58.375 reaction=0.2915 said=A_LONG count=2 verdict=Correct points=300",
     "58.625 VoiceLineRequested line=VL_CALL_COUNT_ROOK speaker=Rook",

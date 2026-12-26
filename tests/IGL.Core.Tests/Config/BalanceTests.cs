@@ -16,6 +16,7 @@ public class BalanceTests
             _cfg.ResultSeconds, _cfg.ReplayMaxSeconds, _cfg.InitialsTimeoutSeconds, _cfg.LeaderboardShowSeconds,
             _cfg.WalkAwaySeconds, _cfg.MaxSessionSeconds,
         });
+        Assert.Equal(0.75, _cfg.RoundThreeWindowFactor);
         Assert.Equal(new[] { 3, 2.5, 1.6, 0.8, 4.0, 2.2, 8.5, 10.0, 26, 3, 1.0, 1.0, 3, 2, 2 }, new[]
         {
             _cfg.RoundCount, _cfg.FirstRevealAt, _cfg.RevealWindowMax, _cfg.RevealWindowMin, _cfg.GapMax,
