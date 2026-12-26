@@ -31,7 +31,9 @@ public sealed partial class BriefingView : ScreenView
         uniform vec2 radius = vec2(300.0, 320.0);
         void fragment() {
             float d = length((UV * vec2(1920.0, 1080.0) - centre) / radius);
-            COLOR = vec4(0.039, 0.063, 0.133, 0.62 * smoothstep(0.9, 1.35, d));
+            // Darker still behind the words, so no zone name reads through them.
+            float words = 0.86 * smoothstep(0.49, 0.57, UV.x);
+            COLOR = vec4(0.039, 0.063, 0.133, max(0.62 * smoothstep(0.9, 1.35, d), words));
         }
         """;
 
@@ -333,7 +335,7 @@ public sealed partial class BriefingView : ScreenView
         {
             var above = stage.ScreenOf(spot, 1.3f);
             var bob = Motion.Reduced ? 0 : Mathf.Abs(Mathf.Sin((float)Shown * Mathf.Pi)) * 12;
-            Icons.Chevron(this, above - new Vector2(0, 30 + bob), 34, 1, Palette.SignalRed);
+            Icons.Chevron(this, above - new Vector2(0, 92 + bob), 34, 1, Palette.SignalRed);
             return;
         }
 
