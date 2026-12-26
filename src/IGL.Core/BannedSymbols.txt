@@ -1,11 +1,11 @@
 T:System.Random;Use IRng (determinism)
 M:System.Guid.NewGuid;Use IRng (determinism)
-P:System.DateTime.Now;Use IClock
-P:System.DateTime.UtcNow;Use IClock
+P:System.DateTime.Now;Time comes in through Tick(dt)
+P:System.DateTime.UtcNow;Time comes in through Tick(dt)
 P:System.DateTime.Today;Use IDayProvider
-P:System.DateTimeOffset.Now;Use IClock
-P:System.DateTimeOffset.UtcNow;Use IClock
-T:System.Diagnostics.Stopwatch;Use IClock
+P:System.DateTimeOffset.Now;Time comes in through Tick(dt)
+P:System.DateTimeOffset.UtcNow;Time comes in through Tick(dt)
+T:System.Diagnostics.Stopwatch;Time comes in through Tick(dt)
 T:System.Environment;No environment access in Core
 T:System.IO.File;No file I/O in Core (use ILeaderboardStore)
 T:System.IO.FileInfo;No file I/O in Core
