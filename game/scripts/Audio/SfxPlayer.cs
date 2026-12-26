@@ -26,13 +26,22 @@ public sealed partial class SfxPlayer : Node, IGameView
     private const string CountTick = "s08_count_tick";
     private const string Start = "s09_start_confirm";
     private const string HitTick = "s10_hit_tick";
+    private const string LastCall = "s12_last_call";
+    private const string RoundIntro = "s13_round_intro";
+    private const string FirstPlace = "s14_first_place";
+    private const double LastCallDelay = 0.2;   // the last reveal pings at the same moment
 
-    // The files are all peak-normalised; this is the mix.
+    // The files share one peak; this is the mix, measured against the teammate lines (loudest 50 ms,
+    // A-weighted). The ping allows for the 3 to 6 dB the 2D panner takes off each ear.
     private static readonly (string Name, float GainDb)[] Sounds =
     {
-        (Ping, -4f), (Correct, -6f), (Wrong, -9f), (Whoosh, -8f), (Win, -3f), (Lose, -5f),
-        (CountTick, -12f), (Start, -8f), (HitTick, -8f),
+        (Ping, -4.7f), (Correct, -8.4f), (Wrong, -9.3f), (Whoosh, -3.3f), (Win, -8f), (Lose, -3.4f),
+        (CountTick, -9.5f), (Start, -8f), (HitTick, -4.3f), (LastCall, -2.8f), (RoundIntro, -5.5f),
+        (FirstPlace, -6.9f),
     };
+
+    // The countdown climbs: 3, 2, 1 are A, B and D.
+    private static readonly float[] HitPitches = { 1.335f, 1.122f, 1f };
 
     // A fixed cycle, not random: repeats stop sounding mechanical and every run sounds the same.
     private static readonly float[] Pitches = { 1f, 1.03f, 0.98f, 1.015f, 0.97f };
@@ -49,6 +58,7 @@ public sealed partial class SfxPlayer : Node, IGameView
     private int _countShown;
     private double _countElapsed;
     private double _lastCountTick;
+    private double _lastCallIn;
 
     public void Bind(IGameHost host)
     {
@@ -87,6 +97,19 @@ public sealed partial class SfxPlayer : Node, IGameView
 
     public void OnEvent(GameEvent e)
     {
+        // A reset must not leave a delayed or ringing sound to leak into the next calibration.
+        if (e is ResetCompleted or PhaseChanged { To: not Phase.RoundLive })
+        {
+            _lastCallIn = 0;
+        }
+
+        if (e is PhaseChanged { To: Phase.Calibrate })
+        {
+            Silence(LastCall);
+            Silence(RoundIntro);
+            Silence(FirstPlace);
+        }
+
         switch (e)
         {
             case RevealShown shown:
@@ -108,6 +131,15 @@ public sealed partial class SfxPlayer : Node, IGameView
             case PhaseChanged { From: Phase.Attract, To: Phase.Calibrate }:
             case PhaseChanged { From: Phase.Briefing, To: Phase.RoundIntro }:
                 Play(Start);
+                break;
+            case PhaseChanged { From: Phase.RoundResolve, To: Phase.RoundIntro }:
+                Play(RoundIntro);
+                break;
+            case LastCallShown:
+                _lastCallIn = LastCallDelay;
+                break;
+            case LeaderboardUpdated { Rank: 1 }:
+                Play(FirstPlace);
                 break;
         }
     }
@@ -146,6 +178,10 @@ public sealed partial class SfxPlayer : Node, IGameView
         }
 
         TickCountUp(delta);
+        if (_lastCallIn > 0 && (_lastCallIn -= delta) <= 0)
+        {
+            Play(LastCall);
+        }
     }
 
     // The same curve ResultView draws, so a tick is heard exactly when the number moves.
@@ -172,9 +208,10 @@ public sealed partial class SfxPlayer : Node, IGameView
         int second = view.Phase == Phase.RoundLive && view.HitIn is { } hit && hit > 0 && hit <= HitCountdownFrom
             ? (int)Math.Ceiling(hit)
             : 0;
-        if (second != 0 && second != _hitSecond)
+        if (second != 0 && second != _hitSecond && _players.TryGetValue(HitTick, out var tick))
         {
-            Play(HitTick);
+            tick.Player.PitchScale = HitPitches[second - 1];
+            tick.Player.Play();
         }
 
         _hitSecond = second;
@@ -209,6 +246,14 @@ public sealed partial class SfxPlayer : Node, IGameView
         if (_players.TryGetValue(name, out var sound))
         {
             sound.Player.Play();
+        }
+    }
+
+    private void Silence(string name)
+    {
+        if (_players.TryGetValue(name, out var sound))
+        {
+            sound.Player.Stop();
         }
     }
 
