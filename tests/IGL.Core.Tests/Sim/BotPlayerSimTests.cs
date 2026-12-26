@@ -67,6 +67,7 @@ public sealed class BotPlayerSimTests : IClassFixture<BotRuns>
     [Theory]
     [InlineData("Novice", 700, 1200)]
     [InlineData("Average", 1500, 2200)]
+    [InlineData("Gamer", 2600, 3400)]       // balance.md 3.2
     [InlineData("Expert", 3300, 3900)]
     public void MedianScore_IsInTheTargetBand(string bot, int min, int max)
     {

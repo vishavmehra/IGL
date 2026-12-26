@@ -103,6 +103,32 @@ public class DirectorTests
     }
 
     [Theory]
+    [InlineData(0.0)]
+    [InlineData(0.283)]         // where every player starts
+    [InlineData(0.5)]
+    [InlineData(0.66)]
+    [InlineData(0.99)]
+    public void Params_RoundThree_FlashesShorterThanRoundTwoAtEqualSkill(double skill)
+    {
+        double second = Director.Params(AtSkill(skill), 1, Cfg).RevealWindow;
+        double third = Director.Params(AtSkill(skill), 2, Cfg).RevealWindow;
+
+        Assert.True(third < second, $"round 3 {third} is not under round 2 {second}");
+        Assert.True(third >= Cfg.RevealWindowMin, $"round 3 {third} is under the minimum");
+    }
+
+    [Fact]
+    public void Params_RoundThree_AtTopSkill_StopsAtTheMinimumWindow() =>
+        Assert.Equal(Cfg.RevealWindowMin, Director.Params(AtSkill(1), 2, Cfg).RevealWindow, 9);
+
+    [Theory]
+    [InlineData(0.0, 1.6)]
+    [InlineData(0.5, 1.2)]
+    [InlineData(1.0, 0.8)]
+    public void Params_RoundTwo_WindowFollowsSkillOnly(double skill, double expected) =>
+        Assert.Equal(expected, Director.Params(AtSkill(skill), 1, Cfg).RevealWindow, 9);
+
+    [Theory]
     [InlineData(0.0, 1, 2)]     // round 2 always allows a pair
     [InlineData(0.0, 2, 1)]
     [InlineData(0.34, 2, 2)]

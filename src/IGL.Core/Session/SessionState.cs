@@ -65,6 +65,7 @@ public sealed class SessionState
     public ParsedUtterance? LastUtterance;
     public CallVerdict? LastVerdict;
     public ResultSummary? Result;
+    public double? ReplayLength;                 // set once the Shell reports the end of the clip
     public Phase? ResetFrom;                     // ForceReset happened; the next Tick reports it
 
     public SessionState(Balance cfg, ulong seed, IRng rng, bool keyboardMode = false)

@@ -14,6 +14,7 @@ public static partial class Strings
     public const string UiResultCalls = "UI_RESULT_CALLS";
     public const string UiResultOrders = "UI_RESULT_ORDERS";
     public const string UiResultRoundWins = "UI_RESULT_ROUND_WINS";
+    public const string UiLastCall = "UI_LAST_CALL";
     public const string StaffQuitAgain = "STAFF_QUIT_AGAIN";
     public const string StaffRemoved = "STAFF_REMOVED";
     public const string StaffNothingToRemove = "STAFF_NOTHING_TO_REMOVE";
@@ -56,6 +57,7 @@ public static partial class Strings
             [UiResultCalls] = "CALL POINTS",
             [UiResultOrders] = "ORDER POINTS",
             [UiResultRoundWins] = "WIN POINTS",
+            [UiLastCall] = "LAST CALL",
             [StaffQuitAgain] = "Press Q again to quit",
             [StaffRemoved] = "Last leaderboard entry removed",
             [StaffNothingToRemove] = "No leaderboard entry to remove",

@@ -192,12 +192,31 @@ public sealed class SessionEngineTests
     }
 
     [Fact]
-    public void Speech_outside_a_live_round_is_ignored()
+    public void Speech_before_the_rounds_is_ignored()
+    {
+        var rig = new Rig();
+        rig.DriveTo(Phase.Briefing);
+
+        Assert.Empty(rig.Say("mid"));
+    }
+
+    [Theory]
+    [InlineData("rotate b")]
+    [InlineData("two b main")]
+    [InlineData("banana")]
+    public void Speech_in_the_round_intro_is_shown_but_changes_nothing(string text)
     {
         var rig = new Rig();
         rig.DriveTo(Phase.RoundIntro);
+        var destinations = rig.View.Bots.Select(b => (b.Position, b.Destination, b.Order)).ToArray();
 
-        Assert.Empty(rig.Say("mid"));
+        var events = rig.Say(text);
+
+        Assert.Equal(text, Assert.IsType<UtteranceHeard>(Assert.Single(events)).Utterance.RawText);
+        Assert.Equal(0, rig.View.Score.Total);
+        Assert.Equal(0, rig.View.Score.CallsTotal);
+        Assert.Null(rig.State.RoundOrder);
+        Assert.Equal(destinations, rig.View.Bots.Select(b => (b.Position, b.Destination, b.Order)));
     }
 
     [Fact]

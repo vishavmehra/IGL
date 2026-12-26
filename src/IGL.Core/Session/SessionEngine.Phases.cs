@@ -13,7 +13,7 @@ public sealed partial class SessionEngine
         Phase.RoundLive => Math.Min(_state.CurrentRound!.EndAt, _cfg.RoundMaxSeconds),
         Phase.RoundResolve => _cfg.RoundResolveSeconds,
         Phase.Result => _cfg.ResultSeconds,
-        Phase.Replay => _cfg.ReplayMaxSeconds,
+        Phase.Replay => _state.ReplayLength ?? _cfg.ReplayMaxSeconds,
         Phase.Initials => _cfg.InitialsTimeoutSeconds,
         Phase.LeaderboardShow => _cfg.LeaderboardShowSeconds,
         Phase.Reset => _cfg.ResetSeconds,

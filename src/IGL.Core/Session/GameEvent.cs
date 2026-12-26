@@ -13,6 +13,7 @@ public abstract record GameEvent(double At);
 public sealed record PhaseChanged(double At, Phase From, Phase To) : GameEvent(At);
 public sealed record RevealShown(double At, RevealInstance Reveal) : GameEvent(At);
 public sealed record RevealHidden(double At, int RevealId) : GameEvent(At);
+public sealed record LastCallShown(double At) : GameEvent(At);
 public sealed record UtteranceHeard(double At, ParsedUtterance Utterance) : GameEvent(At);
 public sealed record CallScored(double At, CallRecord Record) : GameEvent(At);
 public sealed record OrderAccepted(double At, OrderId Order, bool OnTime, string BotCallSign) : GameEvent(At);
