@@ -246,8 +246,8 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
             return;
         }
 
-        float[] mono = _mic.Read();
-        _sound |= Array.Exists(mono, sample => sample != 0f);
+        ReadOnlySpan<float> mono = _mic.Read();
+        _sound |= mono.IndexOfAnyExcept(0f) >= 0;
         if (mono.Length == 0)
         {
             return;
@@ -255,7 +255,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
 
         double now = Now();
         _heardAt = now;
-        short[] pcm = _resampler.Push(mono);
+        ReadOnlySpan<short> pcm = _resampler.PushReused(mono);
         if (pcm.Length > 0)
         {
             _pipeline.PushAudio(pcm, now);

@@ -113,6 +113,28 @@ public class SignalTests
     }
 
     [Fact]
+    public void Resampler_ReusedOutput_MatchesPushAndAllocatesNothingPerFrame()
+    {
+        float[] frame = Tone(48000, 700, 0.02);
+        var copying = new Resampler(48000);
+        var reusing = new Resampler(48000);
+        for (int i = 0; i < 100; i++)
+        {
+            Assert.Equal(copying.Push(frame), reusing.PushReused(frame).ToArray());
+        }
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        int produced = 0;
+        for (int i = 0; i < 1000; i++)
+        {
+            produced += reusing.PushReused(frame).Length;
+        }
+
+        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        Assert.Equal(1000 * 320, produced);
+    }
+
+    [Fact]
     public void Resampler_BadSamples_DoNotCrashOrPoisonLaterOutput()
     {
         var resampler = new Resampler(48000);

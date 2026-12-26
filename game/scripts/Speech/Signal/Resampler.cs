@@ -23,6 +23,7 @@ public sealed class Resampler
     private readonly float[]?[] _phases;      // filter taps per fractional position, built on first use
 
     private float[] _buffer = new float[4096];
+    private short[] _output = new short[4096];
     private int _count;
     private long _first;                      // input index of _buffer[0]
     private long _next;                       // next output number
@@ -43,16 +44,21 @@ public sealed class Resampler
         Reset();
     }
 
-    public short[] Push(ReadOnlySpan<float> mono)
+    public short[] Push(ReadOnlySpan<float> mono) => PushReused(mono).ToArray();
+
+    /// <summary>Like Push, but the answer sits in a buffer that the next call overwrites.</summary>
+    public ReadOnlySpan<short> PushReused(ReadOnlySpan<float> mono)
     {
         Append(mono);
 
         // Output n needs input up to n * _num / _den + _half.
         long last = _first + _count - 1 - _half;
         long end = last < 0 ? 0 : ((last + 1) * _den - 1) / _num + 1;
-        if (end <= _next) return Array.Empty<short>();
+        if (end <= _next) return ReadOnlySpan<short>.Empty;
 
-        var output = new short[end - _next];
+        int count = (int)(end - _next);
+        if (count > _output.Length) _output = new short[Math.Max(_output.Length * 2, count)];
+        var output = _output.AsSpan(0, count);
         for (int i = 0; i < output.Length; i++, _next++)
         {
             long position = _next * _num;
@@ -70,6 +76,7 @@ public sealed class Resampler
     {
         // Silence before the first sample, so output 0 lines up with input 0. Old audio is wiped.
         Array.Clear(_buffer);
+        Array.Clear(_output);
         _count = _half;
         _first = -_half;
         _next = 0;

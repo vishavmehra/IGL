@@ -22,8 +22,9 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
     private readonly List<IGameView> _views = new();
     private readonly HashSet<(IGameView?, Type)> _logged = new();
     private readonly KeyboardFallback _fallback = new();
-    private List<InputEvent> _queue = new();
-    private List<InputEvent> _spare = new();
+    // Sized for more than one tick ever brings, so they never grow during a game.
+    private List<InputEvent> _queue = new(16);
+    private List<InputEvent> _spare = new(16);
     private SessionEngine _engine = null!;
     private JsonLeaderboardStore _store = null!;
     private ISpeechSource _speech = null!;

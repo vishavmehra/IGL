@@ -85,7 +85,7 @@ public sealed class WavFeed : IAudioInput
         }
     }
 
-    public float[] Read()
+    public ReadOnlySpan<float> Read()
     {
         var now = Now();
         _carry += Math.Min(now - _readAt, MaxBacklog) * Rate;

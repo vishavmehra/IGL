@@ -30,6 +30,7 @@ public sealed partial class MicCapture : Node, IAudioInput
     private double _listedAt = double.NegativeInfinity;
     private double _openedAt;
     private long _discarded;
+    private float[] _mono = new float[8192];
 
     public double SampleRate => AudioServer.GetMixRate();
 
@@ -93,9 +94,9 @@ public sealed partial class MicCapture : Node, IAudioInput
     }
 
     /// <summary>Everything captured since the last call; empty when there is nothing.</summary>
-    public float[] Read()
+    public ReadOnlySpan<float> Read()
     {
-        if (_capture == null) return Array.Empty<float>();
+        if (_capture == null) return ReadOnlySpan<float>.Empty;
 
         double now = Now();
         ReportOverflow();
@@ -103,7 +104,9 @@ public sealed partial class MicCapture : Node, IAudioInput
         int available = _capture.GetFramesAvailable();
         // VERIFY IN GODOT: after a device is unplugged these calls keep working and frames stop or turn to zero.
         Vector2[] stereo = available > 0 ? _capture.GetBuffer(available) : Array.Empty<Vector2>();
-        var mono = stereo.Length == 0 ? Array.Empty<float>() : new float[stereo.Length];
+        // GetBuffer itself hands over a new array each time; only our own copy of it can be reused.
+        if (stereo.Length > _mono.Length) _mono = new float[Math.Max(_mono.Length * 2, stereo.Length)];
+        var mono = _mono.AsSpan(0, stereo.Length);
         bool signal = false;
         for (int i = 0; i < mono.Length; i++)
         {
@@ -125,7 +128,11 @@ public sealed partial class MicCapture : Node, IAudioInput
     }
 
     /// <summary>Drops audio not yet read.</summary>
-    public void Clear() => _capture?.ClearBuffer();
+    public void Clear()
+    {
+        _capture?.ClearBuffer();
+        Array.Clear(_mono);   // the last player's words must not outlive the session
+    }
 
     private void Open()
     {

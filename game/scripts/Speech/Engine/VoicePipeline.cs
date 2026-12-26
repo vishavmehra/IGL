@@ -78,8 +78,8 @@ public sealed class VoicePipeline
 
     public bool Calibrating => _calibrator.Running;
 
-    /// <summary>pcm ended at now.</summary>
-    public void PushAudio(short[] pcm, double now)
+    /// <summary>pcm ended at now. It is not kept: the caller may reuse its buffer.</summary>
+    public void PushAudio(ReadOnlySpan<short> pcm, double now)
     {
         if (pcm.Length == 0) return;
         LevelDb = Levels.Db(pcm);
@@ -193,14 +193,14 @@ public sealed class VoicePipeline
         WaitForQuiet();
     }
 
-    private void Feed(Utterance u, short[] pcm, double now)
+    private void Feed(Utterance u, ReadOnlySpan<short> pcm, double now)
     {
         var chunkStart = now - (double)pcm.Length / Levels.SampleRate;
         var from = SampleAt(u.StartAt, chunkStart, pcm.Length);
         var to = SampleAt(u.EndAt, chunkStart, pcm.Length);
         if (to <= from) return;
 
-        var part = pcm[from..to]; // a copy: the worker keeps it
+        var part = pcm[from..to].ToArray(); // a copy: the worker keeps it
         _replay.Append(part);
         _talkVad.Push(part);
         if (_worker.State == WorkerState.Ready) _worker.Audio(part); // nothing piles up on a dead worker
@@ -219,7 +219,7 @@ public sealed class VoicePipeline
     private static int SampleAt(double time, double chunkStart, int length) =>
         (int)Math.Clamp(Math.Round((time - chunkStart) * Levels.SampleRate), 0, length);
 
-    private void Listen(short[] pcm, double now)
+    private void Listen(ReadOnlySpan<short> pcm, double now)
     {
         if (!_idleArmed) Arm();
 
@@ -227,7 +227,7 @@ public sealed class VoicePipeline
         var frame = Levels.SampleRate * _config.VadFrameMs / 1000;
         for (var from = 0; from < pcm.Length; from += frame)
         {
-            var part = pcm.AsSpan(from, Math.Min(frame, pcm.Length - from));
+            var part = pcm.Slice(from, Math.Min(frame, pcm.Length - from));
             if (_inSpell)
             {
                 var margin = FloorDb > _config.CalibrationLoudFloorDb ? _config.VadLoudMarginDb : _config.VadMarginDb;

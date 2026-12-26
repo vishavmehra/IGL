@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace IGL.Game.Speech;
@@ -17,8 +18,11 @@ public interface IAudioInput
     /// <summary>Opens (or opens again) a device; unknown names fall back to "Default".</summary>
     void Select(string device);
 
-    /// <summary>Mono samples since the last call; empty when there are none.</summary>
-    float[] Read();
+    /// <summary>
+    /// Mono samples since the last call; empty when there are none. Valid only until the next call, so an
+    /// input may hand out the same buffer again.
+    /// </summary>
+    ReadOnlySpan<float> Read();
 
     /// <summary>Drops audio not yet read.</summary>
     void Clear();
