@@ -97,7 +97,9 @@ public sealed partial class SessionEngine
     private bool RunInputs(IReadOnlyList<InputEvent> inputs, TickEvents events)
     {
         // OrderBy is stable: inputs with equal stamps keep the order the Shell queued them in.
-        foreach (InputEvent input in inputs.OrderBy(i => i.At))
+        // Most ticks carry none or one, and this runs every frame, so only two or more are sorted.
+        IEnumerable<InputEvent> ordered = inputs.Count > 1 ? inputs.OrderBy(i => i.At) : inputs;
+        foreach (InputEvent input in ordered)
         {
             if (input is StaffCommand { Cmd: StaffCommandId.Reset })
             {

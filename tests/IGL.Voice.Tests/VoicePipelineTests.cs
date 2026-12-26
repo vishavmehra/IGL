@@ -267,6 +267,8 @@ public class VoicePipelineTests
     [InlineData("rotate b guys", null)]
     [InlineData("rotate b rotate b", null)]
     [InlineData("rotate b hold", "hold")]
+    [InlineData("rotate b [unk] a", null)] // a lone letter stays unrecognised after an early order
+    [InlineData("rotate b [unk] two b main", "two b main [unk]")]
     [InlineData("rotate a", "rotate a")] // the recogniser changed its mind
     [InlineData("two mid rotate b", "two mid rotate b")]
     [InlineData("", null)]

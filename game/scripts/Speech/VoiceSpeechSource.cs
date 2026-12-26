@@ -25,6 +25,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private DeafWatch _deaf = null!;
     private SpeechStartup _startup = null!;
     private SpeechWorker _worker = null!;
+    private readonly LogicClock _clock = new(1.0 / 60);   // one tick of CoreHost
     private VoicePipeline _pipeline = null!;
     private ReplayAudioBuffer _buffer = null!;
     private ReplayAudioSource _replay = null!;
@@ -185,6 +186,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     {
         _mic.Clear();
         _resampler?.Reset();
+        _clock.Clear();   // the logic clock restarts on reset
         _pipeline.Flush();
         _replay.Clear();
         LastHeard = "";
@@ -221,9 +223,10 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         return make is not null;
     }
 
-    // Core's clock restarts on reset and runs apart from the wall clock: only the event's age carries over.
-    private static double LogicTime(double at, double eventWall) =>
-        Math.Max(0, Math.Min(at, at - (Now() - eventWall)));
+    public void Ticked(double wall, double logic) => _clock.Add(wall, logic);
+
+    // Core's clock runs apart from the wall clock and drops time on a stall, so the event is looked up.
+    private double LogicTime(double at, double eventWall) => Math.Clamp(_clock.At(eventWall) ?? at, 0, at);
 
     private static double Now() => Time.GetTicksUsec() / 1e6;
 

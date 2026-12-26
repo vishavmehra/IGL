@@ -60,7 +60,6 @@ public class FastPathTests
 
     [Theory]
     [InlineData("hold")]
-    [InlineData("wait")]
     [InlineData("fall back")]
     [InlineData("push mid")]
     [InlineData("rotate a")]
@@ -72,6 +71,10 @@ public class FastPathTests
         Assert.Null(path.Push(text, 1.29));
         Assert.Equal(text, path.Push(text, 1.30));
     }
+
+    // "where is the toilet" gave a stable partial "wait" and then a final "[unk]" (B-07).
+    [Fact]
+    public void Wait_acts_only_on_the_final() => NeverFires((0.6, "wait"));
 
     private static void NeverFires(params (double At, string Text)[] partials)
     {

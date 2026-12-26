@@ -118,6 +118,7 @@ public sealed partial class AutoPlayer : Node, IGameView
     public void Refresh(SessionView view)
     {
         _view = view;
+        if (_feed is not null) _ticks.Add((Wall, view.Now));
         if (Stressing && !_finished)
         {
             Stress(view);   // it does the talking itself, with the button already down

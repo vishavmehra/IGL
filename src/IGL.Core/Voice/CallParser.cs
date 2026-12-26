@@ -29,7 +29,9 @@ public static class CallParser
         var words = Synonyms.Tokenise(text).ToArray<string?>();
         var order = TakeOrders(words);
         // A lone letter comes last: "at" is often heard as "a", as in "three a tower".
-        var zone = FindZone(words, 2) ?? FindZone(words, 1, loneLetters: false) ?? FindZone(words, 1);
+        // It also needs a sentence the grammar fully covers: background talk comes out as "the [unk] a".
+        var clean = !text.Contains(Grammar.Unknown, StringComparison.Ordinal);
+        var zone = FindZone(words, 2) ?? FindZone(words, 1, loneLetters: false) ?? FindZone(words, 1, loneLetters: clean);
         if (zone is null && order is null) return unrecognised;
 
         var count = zone is null ? null : FindCount(words);

@@ -1,2 +1,12 @@
+* text=auto
+*.cs text eol=lf
+*.tscn text eol=lf
+*.tres text eol=lf
+*.godot text eol=lf
+*.json text eol=lf
+*.wav binary
+*.ogg binary
+*.png binary
+*.ttf binary
 tools/hooks/* text eol=lf
 *.sh text eol=lf

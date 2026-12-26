@@ -101,7 +101,10 @@ public sealed partial class AutoPlayer
     {
         var reveal = await Enemy();
         var scored = _scored;
-        Utter(CallClip(reveal));
+        var clip = CallClip(reveal);
+        Utter(clip);
+        // A frame that hangs in mid-sentence: the logic clock loses the time, and the onset must not move.
+        After(PressToSpeak + (clip.Start / 16000.0) + 0.2, () => System.Threading.Thread.Sleep(500));
         await Until(() => _scored > scored, 6, "a scored call");
         var record = _lastScored!.Record;
         Check("spoken call scores Correct", record.Verdict == CallVerdict.Correct, $"{record.Verdict} at {reveal.Zone}");

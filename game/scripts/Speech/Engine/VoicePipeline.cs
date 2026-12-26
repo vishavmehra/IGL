@@ -303,6 +303,9 @@ public sealed class VoicePipeline
         var words = Synonyms.Tokenise(final);
         var startsWithSent = words.Take(sent.Count).SequenceEqual(sent);
         var rest = startsWithSent ? string.Join(' ', words.Skip(sent.Count)) : final;
+        // The tokeniser dropped [unk]; the parser needs it to refuse a lone site letter.
+        if (startsWithSent && rest.Length > 0 && final.Contains(Grammar.Unknown, StringComparison.Ordinal))
+            rest += " " + Grammar.Unknown;
 
         // Confidence 1 only asks "is there anything here"; Core still judges the real confidence.
         var parsed = CallParser.Parse(rest, 1f, _config);

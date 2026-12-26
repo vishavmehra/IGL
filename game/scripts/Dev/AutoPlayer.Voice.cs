@@ -26,7 +26,9 @@ public sealed partial class AutoPlayer
 
     private readonly Queue<string> _toSay = new();
     private readonly List<WavClip> _said = new();
-    private readonly List<double> _onsets = new();   // logic time at which each clip's speech started
+    private readonly List<double> _onsets = new();   // wall time at which each clip's speech started
+    // The check's own record of the logic clock, so that it does not trust the game's mapping.
+    private readonly List<(double Wall, double Logic)> _ticks = new();
     private readonly List<double> _onsetErrors = new();
     private readonly List<double> _orderDelays = new();
     private VoiceSpeechSource? _voice;
@@ -96,7 +98,14 @@ public sealed partial class AutoPlayer
     {
         _feed!.Play(clip);
         _said.Add(clip);
-        _onsets.Add(_view!.Now + (_feed.SpeechStartAt - Wall));
+        _onsets.Add(_feed.SpeechStartAt);
+    }
+
+    // What was on screen then: the last tick before it, at most one tick on. A stalled screen stands still.
+    private double LogicAt(double wall)
+    {
+        var tick = _ticks.LastOrDefault(t => t.Wall <= wall);
+        return tick.Logic + Math.Min(wall - tick.Wall, Step);
     }
 
     private void HearVoice(GameEvent e)
@@ -122,7 +131,8 @@ public sealed partial class AutoPlayer
                 _lastScored = scored;
                 if (_feed is not null && _onsets.Count > 0)
                 {
-                    var error = scored.Record.OnsetAt - _onsets.MinBy(o => Math.Abs(o - scored.Record.OnsetAt));
+                    var said = _onsets.Select(LogicAt).MinBy(o => Math.Abs(o - scored.Record.OnsetAt));
+                    var error = scored.Record.OnsetAt - said;
                     _onsetErrors.Add(error);
                     _log.Line($"call {scored.Record.Verdict} reaction {scored.Record.ReactionSec:F2} s, onset off by {error * 1000:F0} ms");
                 }
@@ -248,6 +258,7 @@ public sealed partial class AutoPlayer
         _voice.WorstFrameMs = 0;
         _said.Clear();
         _onsets.Clear();
+        _ticks.Clear();   // the logic clock restarts
         _toSay.Clear();
     }
 }

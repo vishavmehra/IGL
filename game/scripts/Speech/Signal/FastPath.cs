@@ -11,6 +11,10 @@ public sealed class FastPath
     // Only feeds the parser's confidence threshold, and a partial is passed in as certain.
     private static readonly Balance Defaults = new();
 
+    // Background talk has produced a stable partial of this word ("where is the toilet"), and holding is
+    // not urgent, so it waits for the final.
+    private const string FinalOnly = "wait";
+
     private readonly double _stableSeconds;
     private string _partial = "";
     private double _since;
@@ -47,6 +51,7 @@ public sealed class FastPath
         var parsed = CallParser.Parse(text, 1f, Defaults);
         if (parsed.Order is not { } order || parsed.Zone is not null) return false;
         var words = Synonyms.Tokenise(text);
+        if (words is [FinalOnly]) return false;
         return Synonyms.OrderPhrases.Any(p => p.Order == order && Synonyms.Tokenise(p.Phrase).SequenceEqual(words));
     }
 }

@@ -7,6 +7,16 @@ if echo "$staged" | grep -qE '(^|/)\.env$|^docs/|^game/models/|^scratch/'; then
   echo "Blocked: secrets, docs, models or scratch staged"; exit 1; fi
 bad=$(echo "$staged" | grep -iE '\.wav$' | grep -vE '^game/audio/')
 if [ -n "$bad" ]; then echo "Blocked: .wav files are only allowed in game/audio:"; echo "$bad"; exit 1; fi
+# Real keys in added lines: a known key prefix, or KEY/TOKEN/SECRET/PASSWORD followed by a long value.
+# Only the file name is printed, so the key does not end up in a terminal log as well.
+prefixes='(^|[^A-Za-z0-9])(sk-[A-Za-z0-9_-]{20,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|hf_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|AIza[A-Za-z0-9_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,})|-----BEGIN [A-Z ]*PRIVATE KEY-----'
+assigned='[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD)[A-Z0-9_]*[[:space:]]*=[[:space:]]*["'\'']?[A-Za-z0-9_+/-]{16,}'
+quoted='([Aa]pi_?[Kk]ey|[Ss]ecret|[Tt]oken|[Pp]assword)["'\'']?[[:space:]]*[:=][[:space:]]*["'\''][A-Za-z0-9_+/=-]{20,}["'\'']'
+bad=$(echo "$staged" | while IFS= read -r f; do
+  [ -n "$f" ] && git diff --cached -U0 --no-color --no-ext-diff -- ":(top,literal)$f" | grep '^+' | grep -v '^+++ ' |
+    grep -qE -e "$prefixes" -e "$assigned" -e "$quoted" && echo "$f"
+done)
+if [ -n "$bad" ]; then echo "Blocked: this looks like a real key. Remove it; if it is one, revoke it:"; echo "$bad"; exit 1; fi
 if git diff --cached -U0 | grep -q '<protected'; then
   echo "Warning: diff touches a protected region - owner approval required"; fi
 exit 0

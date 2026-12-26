@@ -169,6 +169,7 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
         }
 
         _now = view.Now;
+        _speech.Ticked(Wall(), _now);
         View = view;
         Stamp(events, view);
 
