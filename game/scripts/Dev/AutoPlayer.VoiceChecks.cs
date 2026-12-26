@@ -135,16 +135,20 @@ public sealed partial class AutoPlayer
     private async Task MovesInTime()
     {
         var latency = ((CoreHost)_host).Latency;
+        // The clip has not started yet: until it does, the feed still holds the last clip's times.
+        var previous = _feed!.SpeechEndAt;
         // Until the new press is in, the sample is still the previous press's.
         await Until(() => latency.Last is null, 2, "the new press");
+        await Until(() => _feed.SpeechEndAt != previous, 2, "the clip to start");
+        var spoken = _feed.SpeechEndAt;
         var last = Wall;
         var stalled = 0.0;
         await Until(() =>
         {
             var now = Wall;
-            // ponytail: any frame over 50 ms after the release counts as a stall, the game's own hitches too;
+            // ponytail: any frame over 50 ms after the words end counts as a stall, the game's own hitches too;
             // compare with process CPU time if a slow game ever hides behind "not measurable".
-            if (latency.Last is not null)
+            if (now >= spoken)
             {
                 stalled += Math.Max(0, ((now - last) * 1000) - 50);
             }
@@ -153,18 +157,24 @@ public sealed partial class AutoPlayer
             return latency.Last?.MoveMs is not null;
         }, 6, "the squad to move");
 
-        var move = latency.Last!.MoveMs!.Value;
-        var detail = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms after release, {1:F0} ms stalled", move, stalled);
+        var sample = latency.Last!;
+        var release = (latency.ReleasedAt!.Value - spoken) * 1000;
+        var move = release + sample.MoveMs!.Value;
+        string After(double? ms) => ms is double v ? (release + v).ToString("F0", CultureInfo.InvariantCulture) : "-";
+        _log.Line(string.Format(CultureInfo.InvariantCulture,
+            "order timing, ms after the end of speech: release {0:F0}, final {1}, order {2}, move {3} ({4:F0} after release); {5:F0} stalled",
+            release, After(sample.FinalMs), After(sample.OrderMs), After(sample.MoveMs), sample.MoveMs!.Value, stalled));
+
+        var detail = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms after speech, {1:F0} ms stalled", move, stalled);
         var verdict = VoiceLatency.Judge(move, stalled);
         if (verdict == MoveVerdict.NotMeasurable)
         {
             _unmeasured++;
-            _log.Line("NOT MEASURABLE squad moves within 1 s of release: " + detail);
+            _log.Line("NOT MEASURABLE squad moves within 1 s of the end of speech: " + detail);
             return;
         }
 
-        Check("squad moves within 1 s of release", verdict == MoveVerdict.Passed, detail);
-        _log.Line("release to movement: " + detail);
+        Check("squad moves within 1 s of the end of speech", verdict == MoveVerdict.Passed, detail);
     }
 
     private async Task SilentAndNonsense()

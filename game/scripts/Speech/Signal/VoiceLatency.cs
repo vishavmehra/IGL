@@ -41,6 +41,9 @@ public sealed class VoiceLatency
 
     public void Released(double now) => _released ??= now;
 
+    /// <summary>Wall seconds of that release, to time the press from another moment.</summary>
+    public double? ReleasedAt => _released;
+
     public void Final(double now) => _final ??= now;
 
     public void OrderAccepted(double now) => _order ??= now;
@@ -64,7 +67,7 @@ public sealed class VoiceLatency
     }
 
     /// <summary>
-    /// AT-04: release to squad movement within 1 s. Time lost to stalled frames can excuse a late move,
+    /// AT-04: end of speech to squad movement within 1 s. Time lost to stalled frames can excuse a late move,
     /// but never turns it into a pass.
     /// </summary>
     public static MoveVerdict Judge(double moveMs, double stalledMs) =>
