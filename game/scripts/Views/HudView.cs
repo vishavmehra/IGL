@@ -29,6 +29,10 @@ public partial class HudView : Node2D, IGameView
     private string _heard = "";
     private string _order = "";
     private string _popup = "";
+    private string _popupReason = "";
+    private string? _bonusId;   // why the order accepted on this tick could earn points
+    private int _callPoints;
+    private int _orderPoints;
     private string _captionNew = "";
     private string _captionOld = "";
     private string _hintFirst = "";
@@ -45,6 +49,7 @@ public partial class HudView : Node2D, IGameView
     private bool _orderOnTime;
     private bool _popupGain;
     private bool _scoredThisTick;
+    private bool _foughtThisTick;
     private bool _unrecognised;
     private bool _resolving;
     private bool _roundWon;
@@ -147,7 +152,17 @@ public partial class HudView : Node2D, IGameView
                 Scored(scored.Record);
                 _scoredThisTick = true;
                 break;
+            case FightResolved:
+                _foughtThisTick = true;
+                break;
             case OrderAccepted accepted:
+                // Only these two orders carry a bonus; whether it was paid is read from the score.
+                _bonusId = accepted.Order switch
+                {
+                    OrderId.HOLD => Strings.UiPopupReadFake,
+                    OrderId.PUSH_MID => Strings.UiPopupPushMid,
+                    _ => _bonusId,
+                };
                 _order = OrderText(accepted.Order) + "  ·  " + accepted.BotCallSign.ToUpperInvariant();
                 _orderBot = System.Enum.TryParse<BotId>(accepted.BotCallSign, true, out var speaker) ? speaker : null;
                 _orderAt = _time;
@@ -168,7 +183,9 @@ public partial class HudView : Node2D, IGameView
                     ("points", ended.RoundScore.ToString("+#,0;-#,0;0", System.Globalization.CultureInfo.InvariantCulture)));
                 break;
             case ResetCompleted:
-                _scoredThisTick = false;
+                _scoredThisTick = _foughtThisTick = false;
+                _bonusId = null;
+                _callPoints = _orderPoints = 0;
                 _scoreShown = 0;
                 System.Array.Clear(_wave);   // the trace of the last player's voice
                 _lastCallAt = -LastCallSeconds;
@@ -182,18 +199,7 @@ public partial class HudView : Node2D, IGameView
 
     public void Refresh(SessionView view)
     {
-        // LastDelta is what Core actually added, streak included; it is current on the tick of a call.
-        if (_scoredThisTick)
-        {
-            _scoredThisTick = false;
-            if (view.LastDelta != 0)
-            {
-                _popupGain = view.LastDelta > 0;
-                _popup = view.LastDelta.ToString("+0;-0", System.Globalization.CultureInfo.InvariantCulture);
-                _popupLeft = PopupSeconds;
-                QueueRedraw();
-            }
-        }
+        Popup(view.Score);
 
         Visible = MapDraw.InMatch(view.Phase);
         var resolving = view.Phase == Phase.RoundResolve;
@@ -313,6 +319,32 @@ public partial class HudView : Node2D, IGameView
         !_keyboard || _talking || _voicePlaying || _time - _talkAt < 0.5 || _time - _heardAt < 0.5 || _time - _orderAt < 0.5
         || _time - _roundAt < 0.8 || _time - _resolveAt < 0.8 || _time - _lastCallAt < LastCallSeconds + 0.1 || (_tenths >= 0 && _tenths <= 30)
         || _time - System.Math.Max(System.Math.Max(_botChangedAt[0], _botChangedAt[1]), System.Math.Max(_botChangedAt[2], _botChangedAt[3])) < 0.6;
+
+    // What Core added on this tick, by the change in its own sums; LastDelta holds only the latest of them.
+    private void Popup(ScoreSheet score)
+    {
+        var call = _scoredThisTick ? score.CallPoints - _callPoints : 0;
+        // The hit settles the rotation on the same sum, so on that tick a bonus cannot be told apart.
+        var bonus = _bonusId is not null && !_foughtThisTick ? score.OrderPoints - _orderPoints : 0;
+        _callPoints = score.CallPoints;
+        _orderPoints = score.OrderPoints;
+        var id = _bonusId;
+        _scoredThisTick = _foughtThisTick = false;
+        _bonusId = null;
+        if (call + bonus == 0)
+        {
+            return;
+        }
+
+        _popupGain = call + bonus > 0;
+        _popup = Signed(call + bonus);
+        // With a call in the same breath the big number is the sum, so the reason names its own share.
+        _popupReason = bonus <= 0 ? "" : call == 0 ? Strings.Get(id!) : Signed(bonus) + " " + Strings.Get(id!);
+        _popupLeft = PopupSeconds;
+        QueueRedraw();
+    }
+
+    private static string Signed(int points) => points.ToString("+0;-0", System.Globalization.CultureInfo.InvariantCulture);
 
     private static bool Expire(ref float left, float dt)
     {

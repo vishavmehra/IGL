@@ -142,6 +142,10 @@ public partial class HudView
         colour.A = Mathf.Clamp(_popupLeft * 3, 0, 1);
         float rise = Motion.Rise(Motion.At(age, 0, 0.3), 30);
         ScreenKit.Over(this, _popup, right, 216 + rise, 80, colour, 320, ScreenKit.Heavy, HorizontalAlignment.Right);
+        if (_popupReason.Length > 0)
+        {
+            ScreenKit.Over(this, _popupReason, right, 260 + rise, ScreenKit.Small, colour, align: HorizontalAlignment.Right);
+        }
     }
 
     // The four are pieces standing on the edge of the table, not cards.
