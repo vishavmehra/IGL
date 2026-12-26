@@ -29,7 +29,7 @@ public sealed partial class ImpactFx : Control, IGameView
         public CallVerdict Verdict;
         public Vector2 At; // plane
         public string Points;
-        public bool PastBadge; // TOWER: names on both outer sides
+        public ZoneId Zone;
         public float Age;
         public float Life;
     }
@@ -169,7 +169,7 @@ public sealed partial class ImpactFx : Control, IGameView
             // Where a lone figure stands, so the ring frames what the player saw.
             At = ArenaLayout.ToGodot(RevealPoints.For(zone)[0]),
             Points = points,
-            PastBadge = zone == ZoneId.TOWER,
+            Zone = zone,
             Life = record.Verdict switch
             {
                 CallVerdict.Correct or CallVerdict.Adjacent => CallSeconds,
@@ -218,12 +218,10 @@ public sealed partial class ImpactFx : Control, IGameView
     {
         var alpha = Fade(call.Age, call.Life);
         var at = _stage.ScreenOf(call.At, 0.45f);
-        // The count badge stands on the side towards the middle (EnemyView); marks go the other way.
-        var outward = call.At.X > 960f ? 1f : -1f;
         switch (call.Verdict)
         {
             case CallVerdict.Correct:
-                var check = at + new Vector2(outward * RingScreen * 0.95f, RingScreen * 0.55f);
+                var check = ImpactMarks.Tick(_stage, call.Zone);
                 DrawCircle(check, 24f, new Color(Palette.Navy, alpha));
                 DrawArc(check, 24f, 0f, Mathf.Tau, 32, new Color(Palette.Mint, alpha), 3f, true);
                 DrawLine(check + new Vector2(-12, 1), check + new Vector2(-4, 10), new Color(Palette.Mint, alpha), 7f, true);
@@ -250,16 +248,9 @@ public sealed partial class ImpactFx : Control, IGameView
             return;
         }
 
-        // Beside the figures, away from the badge; at a screen edge it goes above them instead.
         var rise = ReducedMotion ? 0f : -24f + (34f * EaseOut(call.Age / call.Life));
         var colour = call.Verdict is CallVerdict.Correct or CallVerdict.Adjacent ? Palette.Gold : Palette.SignalRed;
-        var side = call.PastBadge ? -outward * (RingScreen + 265f) : outward * (RingScreen + 130f);
-        var spot = at + new Vector2(side, -rise);
-        if (spot.X is > 1855f or < 100f)
-        {
-            spot = at + new Vector2(0, -150f - rise);
-        }
-
+        var spot = ImpactMarks.Points(_stage, call.Zone) + new Vector2(0, -rise);
         MapDraw.Title(this, spot, call.Points, PointsSize, new Color(colour, alpha));
     }
 }

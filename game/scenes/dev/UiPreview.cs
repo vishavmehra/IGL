@@ -342,6 +342,7 @@ public sealed partial class UiPreview : Node, IGameHost
 
             Heard("three mid", CallVerdict.Correct);
         }));
+        Rooms();
         _cases.Add(new("staff_confirm", State(Phase.Attract), 1.2, Before: _staff.RequestClear));
     }
 

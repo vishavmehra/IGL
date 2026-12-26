@@ -24,6 +24,7 @@ public partial class SquadView : Node2D, IGameView
     private readonly Vector2[] _shown = new Vector2[Bots];
     private readonly Vector2[] _target = new Vector2[Bots];
     private readonly Vector2[] _core = new Vector2[Bots];
+    private readonly Vector2[] _home = new Vector2[Bots]; // the target before any stepping aside
     private readonly Vector2[] _label = new Vector2[Bots];
     private readonly float[] _facing = new float[Bots];
     private readonly float[] _step = new float[Bots];    // walk phase, radians
@@ -34,6 +35,7 @@ public partial class SquadView : Node2D, IGameView
     private readonly Node3D[] _pieces = new Node3D[Bots];
     private readonly GroundFx.Ribbon[] _trails = new GroundFx.Ribbon[Bots];
     private readonly GroundFx.Disc[] _bases = new GroundFx.Disc[Bots];
+    private readonly RevealRoom _room = new();
     private SkyStage _stage = null!;
     private bool _visible;
 
@@ -41,6 +43,7 @@ public partial class SquadView : Node2D, IGameView
     {
         ZIndex = -1;
         _stage = SkyStage.Ensure(this);
+        _room.Prepare(_stage.Table);
         var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
         for (var i = 0; i < Bots; i++)
         {
@@ -114,7 +117,26 @@ public partial class SquadView : Node2D, IGameView
             // Display only: Core sends bots with the same order to exactly the same point.
             var lift = _activity[id] == BotActivity.Moving ? 0f : RestLift;
             _target[id] = _core[id] + new Vector2(Offset(view, id), lift);
-            if (appearing || _shown[id].DistanceTo(_target[id]) > SnapDistance)
+        }
+
+        // Snap on a jump of the rules' own position only: stepping aside, however far, is a glide.
+        var jumped = 0;
+        for (var i = 0; i < view.Bots.Count; i++)
+        {
+            var id = (int)view.Bots[i].Bot;
+            if (appearing || _home[id].DistanceTo(_target[id]) > SnapDistance)
+            {
+                jumped |= 1 << id;
+            }
+
+            _home[id] = _target[id];
+        }
+
+        _room.StepAside(_stage, view, _target);
+        for (var i = 0; i < view.Bots.Count; i++)
+        {
+            var id = (int)view.Bots[i].Bot;
+            if ((jumped & (1 << id)) != 0)
             {
                 _shown[id] = _target[id];
                 Place(id);
