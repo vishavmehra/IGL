@@ -160,12 +160,15 @@ def add_note(out, start, seconds, freq, gain, attack, decay):
         out[(first + i) % len(out)] += gain * level * math.sin(step * i)
 
 
-def ambient_pad(seconds=30.0):
-    """Four open chords that cross-fade into each other, with a few soft bell notes."""
-    chords = ((146.83, 220.00, 329.63, 369.99),   # D
-              (123.47, 185.00, 293.66, 440.00),   # B minor
-              (98.00, 146.83, 246.94, 440.00),    # G
-              (110.00, 164.81, 246.94, 293.66))   # A suspended
+# D, B minor, G, A suspended
+PAD_CHORDS = ((146.83, 220.00, 329.63, 369.99),
+              (123.47, 185.00, 293.66, 440.00),
+              (98.00, 146.83, 246.94, 440.00),
+              (110.00, 164.81, 246.94, 293.66))
+
+
+def pad(chords, seconds):
+    """Open chords that cross-fade into each other, the last one into the first."""
     n = round(seconds * MUSIC_RATE)
     out = [0.0] * n
     part = n // len(chords)
@@ -192,6 +195,12 @@ def ambient_pad(seconds=30.0):
             for step, gain in steps:
                 v += gain * math.sin(step * i)
             out[i] += level * v
+    return out
+
+
+def ambient_pad(seconds=30.0):
+    """The pad with a few soft bell notes."""
+    out = pad(PAD_CHORDS, seconds)
     rng = random.Random(12)
     bells = (587.33, 659.25, 739.99, 880.00, 987.77)
     for b in range(10):
@@ -213,6 +222,38 @@ def tension_layer(seconds=15.0):
         add_note(out, b * beat, 0.4, 2 * root, 0.35, 0.012, 0.09)
         add_note(out, (b + 0.5) * beat, 0.08, 880.00, 0.08, 0.004, 0.015)
     return out
+
+
+def video_bed():
+    """M-01, three minutes for the demo video (not shipped in the game): the pad, its middle chords
+    swapped every other half minute, with sparser and quieter bells so speech stays clear."""
+    d, b, g, a = PAD_CHORDS
+    # Both orders start on D and end on A, so their half minutes join without a seam.
+    plain, turned = pad(PAD_CHORDS, 30.0), pad((d, g, b, a), 30.0)
+    out = (plain + turned) * 3
+    rng = random.Random(1)
+    bells = (587.33, 659.25, 739.99, 880.00)
+    for n in range(27):
+        add_note(out, 6.0 + 6.0 * n + 2.0 * rng.random(), 3.0, bells[int(rng.random() * len(bells))],
+                 0.25, 0.05, 0.8)
+    fade_in, fade_out = 2 * MUSIC_RATE, 6 * MUSIC_RATE
+    for i in range(fade_in):
+        out[i] *= i / fade_in
+    for i in range(fade_out):
+        out[-1 - i] *= i / fade_out
+    return out
+
+
+# RMS that measures as about -20 LUFS (ffmpeg's ebur128 filter).
+VIDEO_BED_RMS = -18.9
+
+
+def write_video_bed(path):
+    samples = video_bed()
+    rms = math.sqrt(sum(v * v for v in samples) / len(samples))
+    scale = 32767 * min(10 ** (VIDEO_BED_RMS / 20) / rms, MUSIC_PEAK / max(abs(v) for v in samples))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write(path, array("h", (round(v * scale) for v in samples)), MUSIC_RATE)
 
 
 # name: (generator, target RMS in dBFS)
@@ -267,4 +308,9 @@ def main(out_dir=OUT, music_dir=None):
 
 
 if __name__ == "__main__":
-    main()
+    # --video-bed [file.wav] writes only the music for the demo video, outside game/.
+    if sys.argv[1:2] == ["--video-bed"]:
+        default = OUT.parents[2] / "export" / "video" / "m01_video_bed.wav"
+        write_video_bed(Path(sys.argv[2]) if len(sys.argv) > 2 else default)
+    else:
+        main()

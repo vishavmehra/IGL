@@ -67,8 +67,8 @@ function Invoke-Godot([string]$step, [string]$arguments) {
 }
 
 # Licence texts are copied from what is really shipped or installed, or from tools\licences (each file
-# names its source), never retyped. What cannot be confirmed says VERIFY and is warned about here.
-function Write-ThirdParty([string]$file) {
+# names its source), never retyped. What cannot be confirmed is said plainly in the file.
+function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
     $nuget = $env:NUGET_PACKAGES
     if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
     $engine = [IO.Path]::GetTempFileName()
@@ -77,28 +77,42 @@ function Write-ThirdParty([string]$file) {
         $godotText = Get-Content $engine -Raw -Encoding UTF8
     }
     finally { Remove-Item $engine -ErrorAction SilentlyContinue }
-    $runtime = (Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw |
-        ConvertFrom-Json).runtimeOptions
+    $mac = $rid -like "osx-*"
+    $runtime = ($runtimeConfig | ConvertFrom-Json).runtimeOptions
     $version = @($runtime.includedFrameworks + $runtime.framework | Where-Object { $_ })[0].version
-    $pack = Join-Path $nuget "microsoft.netcore.app.runtime.win-x64\$version"
+    $pack = Join-Path $nuget "microsoft.netcore.app.runtime.$rid\$version"
     $dotnet = foreach ($name in "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT") {
         $source = Join-Path $pack $name
         if (-not (Test-Path $source)) { throw "Export FAILED: $source is missing." }
         Get-Content $source -Raw -Encoding UTF8
     }
 
-    $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
-        "1. Godot Engine (IGL.exe, GodotSharp.dll) - MIT, with the notices of its components",
-        "2. .NET runtime $version (data folder) - MIT, with its notices",
-        "3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0. libvosk.dll also contains,",
-        "   statically linked: Kaldi and OpenFst (Apache-2.0), OpenBLAS (BSD-3-Clause), CLAPACK (modified BSD),",
-        "   libf2c (AT&T, Lucent and Bellcore permissive notice) and the MinGW-w64 runtime.",
-        "   VERIFY: that list follows travis/Dockerfile.win of vosk-api v0.3.38, which fetches unpinned branches,",
-        "   so the exact versions inside the NuGet binary cannot be proven.",
-        "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0",
-        "5. libgcc_s_seh-1.dll and libstdc++-6.dll, GCC 8.3 runtime, unmodified - GPL-3.0 with the GCC Runtime",
+    $engineFiles = "IGL.exe, GodotSharp.dll"
+    $vosk = @("3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0.",
+        "   The Windows build recipe of vosk-api v0.3.38 (travis/Dockerfile.win) statically links these into",
+        "   libvosk.dll. Their licence texts are below.",
+        "     Kaldi - Apache-2.0 - https://github.com/alphacep/kaldi",
+        "     OpenFst - Apache-2.0 - https://github.com/alphacep/openfst",
+        "     OpenBLAS - BSD-3-Clause - https://github.com/xianyi/OpenBLAS",
+        "     CLAPACK - modified BSD - https://github.com/alphacep/clapack",
+        "     libf2c - AT&T, Lucent and Bellcore permissive notice - in the CLAPACK sources",
+        "     MinGW-w64 runtime - its own permissive terms - https://www.mingw-w64.org/",
+        "   Vosk itself: https://github.com/alphacep/vosk-api",
+        "   The recipe fetches unpinned branches and the package does not state the exact versions built in.")
+    $gcc = @("5. libgcc_s_seh-1.dll and libstdc++-6.dll, GCC 8.3 runtime, unmodified - GPL-3.0 with the GCC Runtime",
         "   Library Exception 3.1. libwinpthread-1.dll, mingw-w64 winpthreads - MIT and BSD style.",
-        "   Source code: https://ftp.gnu.org/gnu/gcc/gcc-8.3.0/ and https://www.mingw-w64.org/",
+        "   Source code: https://ftp.gnu.org/gnu/gcc/gcc-8.3.0/ and https://www.mingw-w64.org/")
+    if ($mac) {
+        $engineFiles = "IGL.app, GodotSharp.dll"
+        $vosk = @("3. Vosk 0.3.38 (Vosk.dll, libvosk.dylib), (c) Alpha Cephei Inc - Apache-2.0. Built on Kaldi and",
+            "   OpenFst (Apache-2.0). Sources: https://github.com/alphacep/vosk-api, .../kaldi and .../openfst.",
+            "   The package does not list what else is linked into libvosk.dylib, or the versions.")
+        $gcc = @("5. (Windows only: no GCC runtime libraries are in this build.)")
+    }
+    $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
+        "1. Godot Engine ($engineFiles) - MIT, with the notices of its components",
+        "2. .NET runtime $version (data folder) - MIT, with its notices") + $vosk + @(
+        "4. Speech model vosk-model-small-en-us-0.15, Copyright 2020 Alpha Cephei Inc - Apache-2.0") + $gcc + @(
         "6. Teammate voice lines, generated in advance with Piper. Licences as stated on the model cards:",
         "   Vale: en_GB-alba-medium, trained on the Alba speech corpus (Cassia Valentini-Botinhao and",
         "   Junichi Yamagishi, University of Edinburgh, https://datashare.ed.ac.uk/handle/10283/3270) and",
@@ -118,6 +132,13 @@ function Write-ThirdParty([string]$file) {
     $text += "", "==================== .NET runtime ====================", "", $dotnet
     $texts = @(Get-ChildItem (Join-Path $PSScriptRoot "licences") -Filter *.txt | Sort-Object Name)
     if ($texts.Count -lt 11) { throw "Export FAILED: licence texts are missing from tools\licences." }
+    # The GCC runtime and winpthreads DLLs are not in a macOS build. The other texts stay: what
+    # libvosk.dylib links is not listed anywhere.
+    if ($mac) {
+        $texts = @($texts | Where-Object {
+            $_.BaseName -notin "gcc-runtime-exception-3.1", "gpl-3.0", "mingw-w64-runtime", "winpthreads"
+        })
+    }
     foreach ($licence in $texts) {
         $text += "", "==================== $($licence.BaseName) ====================", ""
         $text += Get-Content $licence.FullName -Raw -Encoding UTF8
@@ -127,17 +148,13 @@ function Write-ThirdParty([string]$file) {
         $text += Get-Content (Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt") -Raw -Encoding UTF8
     }
     $text | Set-Content $file -Encoding UTF8
-    Write-Warning "THIRD-PARTY.txt has a VERIFY note (libvosk.dll contents): check before release."
+    if ($mac) { Write-Warning "THIRD-PARTY.txt: what libvosk.dylib links has not been checked." }
 }
 
 # One folder "IGL" inside the zip. Written entry by entry: PowerShell 5.1's own zip helpers write
 # backslashes into the names.
 function New-ReleaseZip {
-    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-    $setting = Select-String -Path (Join-Path $project "project.godot") -Pattern '^config/version="(.+)"'
-    $version = if ($setting) { $setting.Matches[0].Groups[1].Value } else { "dev" }
-    $zip = Join-Path $root "export\IGL-$version-windows-x64.zip"
-    Remove-Item (Join-Path $root "export\IGL-*-windows-x64.zip") -ErrorAction SilentlyContinue
+    $zip = Get-ZipPath "windows-x64"
     $archive = [IO.Compression.ZipFile]::Open($zip, "Create")
     try {
         foreach ($item in Get-ChildItem $outDir -Recurse -File) {
@@ -146,7 +163,19 @@ function New-ReleaseZip {
         }
     }
     finally { $archive.Dispose() }
+    Write-ZipReport $zip
+}
 
+# export\IGL-<version>-<platform>.zip; zips of older versions are removed.
+function Get-ZipPath([string]$platformName) {
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $setting = Select-String -Path (Join-Path $project "project.godot") -Pattern '^config/version="(.+)"'
+    $version = if ($setting) { $setting.Matches[0].Groups[1].Value } else { "dev" }
+    Remove-Item (Join-Path $root "export\IGL-*-$platformName.zip") -ErrorAction SilentlyContinue
+    return Join-Path $root "export\IGL-$version-$platformName.zip"
+}
+
+function Write-ZipReport([string]$zip) {
     $size = (Get-Item $zip).Length / 1MB
     Write-Host ("Zip: {0} - {1:N1} MB" -f $zip, $size)
     Write-Host "SHA-256: $((Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant())"
@@ -206,7 +235,8 @@ if ($Soak) {
 }
 elseif ($Platform -eq "windows") {
     Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
-    Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt")
+    $config = Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw
+    Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt") $config "win-x64"
     & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)
     if ($LASTEXITCODE -ne 0) { throw "Export FAILED: check_build.ps1 reported problems (above)." }
     New-ReleaseZip
@@ -226,7 +256,7 @@ else {
     # VERIFY IN GODOT: on a Mac, that the re-signed app loads libvosk.dylib and finds the model.
     $finish = @'
 import os, sys, zipfile
-source, dylib, model = sys.argv[1:4]
+source, dylib, model, target_zip, how_to, licence, third_party = sys.argv[1:8]
 windows = {"libvosk.dll", "libgcc_s_seh-1.dll", "libstdc++-6.dll", "libwinpthread-1.dll"}
 
 def entry(name, mode):
@@ -236,7 +266,17 @@ def entry(name, mode):
     info.compress_type = zipfile.ZIP_DEFLATED
     return info
 
-with zipfile.ZipFile(source) as old, zipfile.ZipFile(source + ".new", "w", zipfile.ZIP_DEFLATED) as new:
+NOTE = """MACOS BUILD - UNTESTED. Nobody has run IGL on a Mac.
+The app is not notarised and the files added after export break its signature. In Terminal, in this folder:
+  codesign --force --sign - IGL.app/Contents/Resources/data_*/libvosk.dylib
+  codesign --force --sign - --preserve-metadata=entitlements,flags IGL.app
+Then right-click IGL.app, choose Open, and allow the microphone.
+The rest of this file was written for Windows. Where it says Ctrl, IGL.exe or %APPDATA%, the Mac
+equivalent has not been checked; your files should be in ~/Library/Application Support/Godot/app_userdata/IGL.
+
+"""
+
+with zipfile.ZipFile(source) as old, zipfile.ZipFile(target_zip, "w", zipfile.ZIP_DEFLATED) as new:
     names = set(old.namelist())
     app = next(n for n in names if n.endswith("/Contents/Info.plist")).split("/")[0]
     folders = sorted({n.rsplit("/", 1)[0] for n in names if "/data_" in n and n.endswith("/IGL.Game.dll")})
@@ -258,17 +298,41 @@ with zipfile.ZipFile(source) as old, zipfile.ZipFile(source + ".new", "w", zipfi
                 with open(full, "rb") as f:
                     new.writestr(entry(target, 0o100644), f.read())
         new.writestr(entry(app + "/Contents/MacOS/models", 0o120755), "../Resources/models")
-os.replace(source + ".new", source)
+    # Beside IGL.app, never inside it: the bundle and its signature stay as they are.
+    for path, name in ((how_to, "HOW-TO-PLAY.txt"), (licence, "LICENSE"), (third_party, "THIRD-PARTY.txt")):
+        with open(path, "rb") as f:
+            data = f.read()
+        if name == "HOW-TO-PLAY.txt":
+            data = NOTE.encode("utf-8") + data
+        new.writestr(entry(name, 0o100644), data)
 print("macOS zip finished: libvosk.dylib in", len(folders), "data folders")
 '@
     $modelArgument = if ($hasModel) { $model } else { "-" }
-    $finish | & $python.Source -I - $out $dylib $modelArgument
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $reader = [IO.Compression.ZipFile]::OpenRead($out)
+    try {
+        $entry = $reader.Entries | Where-Object { $_.FullName -like "*/IGL.Game.runtimeconfig.json" } |
+            Select-Object -First 1
+        if (-not $entry) { throw "Export FAILED: no .NET runtimeconfig in the macOS zip." }
+        $stream = [IO.StreamReader]::new($entry.Open())
+        try { $config = $stream.ReadToEnd() } finally { $stream.Dispose() }
+    }
+    finally { $reader.Dispose() }
+    $thirdParty = Join-Path $outDir "THIRD-PARTY.txt"
+    Write-ThirdParty $thirdParty $config "osx-arm64"
+
+    $zip = Get-ZipPath "macos"
+    $finish | & $python.Source -I - $out $dylib $modelArgument $zip `
+        (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt") (Join-Path $root "LICENSE") $thirdParty
     if ($LASTEXITCODE -ne 0) { throw "Export FAILED: could not finish the macOS zip." }
+    Remove-Item $out, $thirdParty
+    $out = $zip
+    Write-ZipReport $zip
     Write-Warning ("The files added above break the app signature. On a Mac, in the unzipped folder, run:`n" +
         "  codesign --force --sign - IGL.app/Contents/Resources/data_*/libvosk.dylib`n" +
         "  codesign --force --sign - --preserve-metadata=entitlements,flags IGL.app")
 }
 
 $bytes = (Get-ChildItem $outDir -Recurse -File | Measure-Object Length -Sum).Sum
-Write-Host ("OK: {0:N1} MB in {1}" -f ($bytes / 1MB), $outDir)
+if ($Platform -eq "windows") { Write-Host ("OK: {0:N1} MB in {1}" -f ($bytes / 1MB), $outDir) }
 Write-Host "Run: $out"
