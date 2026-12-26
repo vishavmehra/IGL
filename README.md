@@ -1,5 +1,8 @@
 # IGL: Your voice is the strategy
 
+[![core-tests](https://github.com/vishavmehra/IGL/actions/workflows/core-tests.yml/badge.svg)](https://github.com/vishavmehra/IGL/actions/workflows/core-tests.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 IGL is a short booth game in which you are the in-game leader of a squad of four: hold one button,
 call where the enemies are, and tell your squad where to go. Speech is recognised on the PC itself,
 so the game needs no internet.
@@ -18,6 +21,10 @@ The arena, names, art and sounds are original.
 
 **No download is published yet.** Until then, [build it from source](#build-from-source-windows).
 You need Windows 10 or 11 (64-bit) and a headset with a microphone, or just the keyboard.
+
+**System requirements.** 8 GB of memory or more: in a 5-minute run of the exported game, with the
+speech model loaded, it used up to 810 MB. It draws with Direct3D 12. It has been run on one
+development laptop with an RTX 2060; weaker PCs have not been tried.
 
 <!-- MISSING: download links (itch.io page and GitHub Release zip) and the unzip-and-run steps. -->
 
@@ -49,14 +56,21 @@ Space still starts the game. Keyboard scores are kept on a separate board.
 ## Booth setup
 
 **Hardware:** one Windows PC, a headset with a boom microphone, and optionally a USB talk button and
-a second monitor for the leaderboard.
+a second monitor for the leaderboard. A headset with a boom microphone helps most in a loud hall. For
+an event, bring a spare headset, a USB hub and mic covers or wipes, because strangers share the
+headset. The talk button has not been tried with real hardware.
 
-1. Set the headset as the default input and output in Windows. Turn off sleep and notifications.
-2. Start the game. It should be fullscreen; press **F11** if it is not.
-3. With two monitors, the leaderboard opens on the second one. If the screens are the wrong way
+1. Unzip the game to a local folder, not a network drive (or build it, below). Plug in the laptop, set
+   its power plan to high performance, and set display scaling to 100% or 125%.
+2. Set the headset as the default input and output in Windows. Turn off sleep and notifications.
+3. Start the game. It should be fullscreen; press **F11** if it is not.
+4. With two monitors, the leaderboard opens on the second one. If the screens are the wrong way
    round, press **Ctrl+Shift+S**.
-4. Press **Ctrl+Shift+M**. Speak and check that the level bar moves and the right microphone is named.
-5. Play one session yourself.
+5. Press **Ctrl+Shift+M** in the venue. Speak, check that the level bar moves and the right
+   microphone is named, and move the microphone if needed.
+6. Play one session yourself, then clear today's board (**Ctrl+Shift+L** twice).
+
+At the end of the day, quit with **Ctrl+Shift+Q** twice, then wipe the headset.
 
 <!-- MISSING: measured booth numbers (players per hour, session length) from a real event or playtest. -->
 
@@ -80,8 +94,12 @@ Alt+F4 and the close button are ignored on purpose, so a visitor cannot close th
 
 | What you see | What to do |
 | --- | --- |
-| "Say again?" often | Ctrl+Shift+M: check the microphone name, move it closer to the mouth |
-| "Keyboard mode" banner | Plug in the headset, check mute and the Windows microphone permission |
+| "Say again?" often | Ctrl+Shift+M: check the microphone name. Move the boom to the corner of the mouth |
+| "Keyboard mode" banner | Plug in the headset, check mute and the Windows microphone permission. Ctrl+Shift+M shows the reason |
+| Calls appear while the player is silent | Check that the talk button is not stuck; plug it in again |
+| Leaderboard not on the second monitor | Check the monitor is connected and set to extend the desktop, then Ctrl+Shift+S |
+| Stutter | Plug in the laptop and use the high performance power plan |
+| The game closed or crashed | Start it again. The leaderboard is saved in a way that survives a crash. Note the time for a bug report |
 | Wrong microphone | Ctrl+Shift+D |
 | No sound | Check the output device in Windows |
 | A screen seems stuck | Ctrl+Shift+R |
@@ -110,6 +128,9 @@ Files are in `%APPDATA%\Godot\app_userdata\IGL\`: `leaderboard.json`, `sessions.
 - **Deterministic rules.** The rules engine has no Godot code, files, network, clock or unseeded
   randomness. Time goes in as tick lengths and randomness comes from a seed, so tests can play whole
   sessions.
+- **Teammates are scripted, not learned.** An order sends each of the four to a set place along the
+  arena's paths after a short reaction delay, and a very small behaviour tree shows each one as
+  fighting, moving or holding. They make no plans of their own: you are the leader.
 - **Teammates** answer out loud, with a caption for every line. The voices are computer-generated,
   made in advance with Piper; nothing is generated while you play.
 
@@ -156,6 +177,29 @@ These numbers come from design and simulation. They have not been tuned with rea
 <!-- MISSING: noisy-room result. -->
 <!-- MISSING: 60-minute soak of the exported build (sessions, memory growth, crashes). -->
 
+## Questions reviewers ask
+
+| Question | Answer |
+| --- | --- |
+| I don't have a microphone | Press Ctrl+Shift+K for keyboard mode |
+| A Mac says the app can't be opened | The app is unsigned: run the `codesign` commands in the zip, then right-click, Open, and allow the microphone. Untested: nobody has run it on a Mac |
+| Is my voice recorded? | No. Audio is held in memory only, for recognition and the replay; it is never written to disk or sent |
+| Does it need the internet? | No, not to play |
+
+## Report a bug
+
+[Open an issue](https://github.com/vishavmehra/IGL/issues) with this filled in. Leave out names and
+other personal details.
+
+```text
+Build version (top corner of the start screen):
+OS and machine:
+Mic/headset:
+What happened:
+What you expected:
+Round/phase:
+```
+
 ## Build from source (Windows)
 
 You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) and
@@ -183,7 +227,7 @@ information. Neither is in the released program.
 ### macOS (untested)
 
 **Nobody has run IGL on a Mac.** `tools/fetch_model.sh` fetches the model, and
-`.\tools\export.ps1 -Platform macos` builds a zip from Windows (it needs Python). The app is unsigned:
+`.\tools\export.ps1 -Platform macos` builds `IGL-<version>-macos.zip` from Windows (it needs Python). The app is unsigned:
 run the two `codesign` commands the script prints, then right-click, Open, and allow the microphone.
 
 ## Tests
@@ -193,8 +237,6 @@ dotnet test tests/IGL.Core.Tests
 dotnet test tests/IGL.Voice.Tests
 python -m unittest discover -s tools/tests
 ```
-
-<!-- MISSING: CI badge, once the core-tests workflow has run on main. -->
 
 ## Built with JetBrains
 
