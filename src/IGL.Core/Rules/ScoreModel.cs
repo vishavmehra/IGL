@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Rounds;
@@ -73,26 +74,15 @@ public static class ScoreModel
         sheet.Total += score.Points;
     }
 
-    public static bool IsReadFake(OrderId order, double at, IReadOnlyList<RevealInstance> reveals, Balance cfg)
-    {
-        if (order != OrderId.HOLD)
-            return false;
+    public static bool IsReadFake(OrderId order, double at, IReadOnlyList<RevealInstance> reveals, Balance cfg) =>
+        order == OrderId.HOLD && Answers(reveals, at, cfg.ReadFakeGrace, r => r.Friendly);
 
-        foreach (RevealInstance reveal in reveals)
-        {
-            if (reveal.Source.Friendly && reveal.ShownAt <= at && at <= reveal.HiddenAt + cfg.ReadFakeGrace)
-                return true;
-        }
+    public static bool IsPushMid(OrderId order, double at, IReadOnlyList<RevealInstance> reveals, Balance cfg) =>
+        order == OrderId.PUSH_MID && Answers(reveals, at, cfg.PushMidGrace, IsMidEnemy);
 
-        return false;
-    }
+    public static int ApplyReadFake(ScoreSheet sheet, Balance cfg) => ApplyBonus(sheet, cfg.PtsReadFake);
 
-    public static int ApplyReadFake(ScoreSheet sheet, Balance cfg)
-    {
-        sheet.OrderPoints += cfg.PtsReadFake;
-        sheet.Total += cfg.PtsReadFake;
-        return cfg.PtsReadFake;
-    }
+    public static int ApplyPushMid(ScoreSheet sheet, Balance cfg) => ApplyBonus(sheet, cfg.PtsPushMid);
 
     public static int ApplyRoundWin(ScoreSheet sheet, Balance cfg)
     {
@@ -137,11 +127,28 @@ public static class ScoreModel
 
             ApplyOrder(sheet, new OrderScore(true, true, cfg.PtsOrderOnTime));
             ApplyRoundWin(sheet, cfg);
+            if (script.Reveals.Any(IsMidEnemy))
+                ApplyPushMid(sheet, cfg);
             if (hasFake)
                 ApplyReadFake(sheet, cfg);
         }
 
         return sheet.Total;
+    }
+
+    private static bool IsMidEnemy(RevealEvent reveal) => !reveal.Friendly && reveal.Zone == ZoneId.MID;
+
+    /// <summary>Was it said while such a reveal showed, or just after? Judged by when the player started.</summary>
+    private static bool Answers(IReadOnlyList<RevealInstance> reveals, double at, double grace,
+                                Func<RevealEvent, bool> wanted) =>
+        reveals.Any(r => wanted(r.Source) && r.ShownAt <= at && at <= r.HiddenAt + grace);
+
+    /// <summary>Extra points for an order that reads the moment; it never stands in for the rotation.</summary>
+    private static int ApplyBonus(ScoreSheet sheet, int points)
+    {
+        sheet.OrderPoints += points;
+        sheet.Total += points;
+        return points;
     }
 
     private static RevealInstance? Match(ZoneId said, double onset, IReadOnlyList<RevealInstance> reveals,

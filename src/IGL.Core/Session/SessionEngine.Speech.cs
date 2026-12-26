@@ -122,6 +122,12 @@ public sealed partial class SessionEngine
             spoken = VoiceEvent.ReadFake;
         }
 
+        if (!s.PushMidAwarded && ScoreModel.IsPushMid(order, onset, s.Reveals, _cfg))
+        {
+            s.PushMidAwarded = true;
+            s.LastDelta = ScoreModel.ApplyPushMid(s.Score, _cfg);
+        }
+
         VoiceLine line = Say(spoken, events.Lines);
         events.Orders.Add(new OrderAccepted(s.Now, order, onTime, line.Speaker));
         if (changed)

@@ -40,6 +40,7 @@ public sealed class SessionState
     public OrderId? RoundOrder;               // order in effect this round
     public double RoundOrderAt;               // when it was first given
     public bool ReadFakeAwarded;
+    public bool PushMidAwarded;
     public bool FightDone;
     public int CorrectCallsThisRound;
     public int RoundStartTotal;

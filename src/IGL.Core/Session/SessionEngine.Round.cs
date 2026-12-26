@@ -31,6 +31,7 @@ public sealed partial class SessionEngine
         s.RoundOrder = null;
         s.RoundOrderAt = 0;
         s.ReadFakeAwarded = false;
+        s.PushMidAwarded = false;
         s.FightDone = false;
         s.CorrectCallsThisRound = 0;
         s.RoundStartTotal = s.Score.Total;

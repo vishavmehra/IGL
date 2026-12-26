@@ -78,6 +78,8 @@ public sealed class Balance
     public int PtsOrderWrong { get; init; } = -100;
     public int PtsReadFake { get; init; } = 120;
     public double ReadFakeGrace { get; init; } = 1.0;             // technical-doc 5.3
+    public int PtsPushMid { get; init; } = 60;                    // half of PtsReadFake
+    public double PushMidGrace { get; init; } = 2.0;
     public int PtsRoundWin { get; init; } = 200;
     public int StreakStep { get; init; } = 25;
     public int StreakCap { get; init; } = 100;

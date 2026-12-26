@@ -55,7 +55,7 @@ internal sealed class BotPlayer
         if (_bot.SpamPeriod is double period && _phase == Phase.RoundLive && now >= _nextSpam)
         {
             _nextSpam = now + period;
-            Say(Rig.Words(Zones[_rng.Next(Zones.Length)]), now);
+            Say(_bot.SpamSays ?? Rig.Words(Zones[_rng.Next(Zones.Length)]), now);
         }
 
         if (_late && _phase == Phase.RoundLive && Believed() is ZoneId site
@@ -157,9 +157,24 @@ internal sealed class BotPlayer
         {
             Believe(seen.Zone);
             Say(CallText(seen), now);
-            PlanOrder(now);
+            if (_bot.PushesMid && !seen.Friendly && seen.Zone == ZoneId.MID)
+            {
+                PushThenOrder(now);
+            }
+            else
+            {
+                PlanOrder(now);
+            }
         }));
     }
+
+    private void PushThenOrder(double now) =>
+        _plans.Add((now + _bot.OrderAfterCall, at =>
+        {
+            Say("push mid", at);
+            _orderedSite = null;        // the push replaced the rotation, so it has to be given again
+            PlanOrder(at);
+        }));
 
     private void PlanOrder(double now)
     {
