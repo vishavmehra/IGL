@@ -237,7 +237,7 @@ public sealed partial class AutoPlayer
 
         var latency = ((CoreHost)_host).Latency;
         foreach (var (name, pick) in new (string, Func<VoiceLatencySample, double?>)[]
-            { ("final", s => s.FinalMs), ("order", s => s.OrderMs), ("move", s => s.MoveMs) })
+            { ("final", s => s.FinalMs), ("order", s => s.OrderMs), ("move", s => s.MoveMs), ("reply", s => s.ReplyMs) })
         {
             _log.Line(string.Format(CultureInfo.InvariantCulture, "latency release to {0}: n {1}, p50 {2:F0} ms, p95 {3:F0} ms",
                 name, latency.Count(pick), latency.Percentile(pick, 0.5), latency.Percentile(pick, 0.95)));

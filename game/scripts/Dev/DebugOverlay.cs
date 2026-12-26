@@ -137,8 +137,9 @@ public sealed partial class DebugOverlay : Control, IGameView
             + "working set {5:F0} MB  managed {6:F1} MB  godot {7:F1} MB  gc {8}/{9}/{10}\n"
             + "phase {11}  round {12}  seed {13}\n"
             + "mic level {14}  room {15}\n"
-            + "last press: final {16}  order {17}  moving {18}\n"
+            + "last press: final {16}  order {17}  moving {18}  reply {22}\n"
             + "release to moving: p50 {19}  p95 {20}\n"
+            + "release to reply: p50 {23}  p95 {24}\n"
             + "heard:\n{21}",
             frames.Average, frames.Percentile(0.99), frames.Worst,
             ticks.Average, ticks.Percentile(0.99),
@@ -149,7 +150,8 @@ public sealed partial class DebugOverlay : Control, IGameView
             Db(_mic?.LevelDb), Db(_mic?.FloorDb),
             Ms(press.FinalMs), Ms(press.OrderMs), Ms(press.MoveMs),
             Ms(_timings.MovePercentile(0.5)), Ms(_timings.MovePercentile(0.95)),
-            _heard.Count == 0 ? "-" : string.Join('\n', _heard));
+            _heard.Count == 0 ? "-" : string.Join('\n', _heard),
+            Ms(press.ReplyMs), Ms(_timings.ReplyPercentile(0.5)), Ms(_timings.ReplyPercentile(0.95)));
     }
 
     private static string Ms(double? ms) =>

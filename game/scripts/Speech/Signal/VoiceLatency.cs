@@ -17,10 +17,11 @@ public sealed class VoiceLatency
     private double? _final;
     private double? _order;
     private double? _move;
+    private double? _reply;
 
     /// <summary>The press now being timed; null until it has been released.</summary>
     public VoiceLatencySample? Last => _released is not double from ? null
-        : new VoiceLatencySample(Ms(_final, from), Ms(_order, from), Ms(_move, from));
+        : new VoiceLatencySample(Ms(_final, from), Ms(_order, from), Ms(_move, from), Ms(_reply, from));
 
     /// <summary>A new press closes the one before.</summary>
     public void Pressed()
@@ -35,7 +36,7 @@ public sealed class VoiceLatency
             }
         }
 
-        _released = _final = _order = _move = null;
+        _released = _final = _order = _move = _reply = null;
     }
 
     public void Released(double now) => _released ??= now;
@@ -43,6 +44,15 @@ public sealed class VoiceLatency
     public void Final(double now) => _final ??= now;
 
     public void OrderAccepted(double now) => _order ??= now;
+
+    /// <summary>A voice line started. Only one after the words were understood answers them.</summary>
+    public void Replied(double now)
+    {
+        if ((_final ?? _order) is not null)
+        {
+            _reply ??= now;
+        }
+    }
 
     /// <summary>The first frame in which the squad answers the order.</summary>
     public void Moved(double now)

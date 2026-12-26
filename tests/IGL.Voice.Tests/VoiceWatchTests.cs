@@ -102,6 +102,24 @@ public sealed class VoiceWatchTests
     }
 
     [Fact]
+    public void The_voice_reply_is_the_first_line_after_the_words_were_understood()
+    {
+        var l = new VoiceLatency();
+        l.Pressed();
+        l.Released(2.0);
+        l.Replied(2.1); // a line that answers nothing yet
+        Assert.Null(l.Last!.ReplyMs);
+        l.Final(2.2);
+        l.Replied(2.3);
+        l.Replied(2.9);
+        Assert.Equal(300, l.Last!.ReplyMs!.Value, 3);
+        l.Pressed();
+        Assert.Equal(300, l.Percentile(s => s.ReplyMs, 0.5)!.Value, 3);
+        l.Released(5);
+        Assert.Null(l.Last!.ReplyMs);
+    }
+
+    [Fact]
     public void Movement_without_an_order_is_ignored()
     {
         var l = new VoiceLatency();

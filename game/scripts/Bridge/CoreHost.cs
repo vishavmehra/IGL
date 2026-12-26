@@ -5,6 +5,7 @@ using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
+using IGL.Game.Audio;
 using IGL.Game.Board;
 using IGL.Game.Boot;
 using IGL.Game.Speech;
@@ -33,10 +34,18 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
     /// <summary>Release-to-squad times of voice commands, for the debug overlay.</summary>
     public VoiceLatency Latency => _latency;
 
-    (double? FinalMs, double? OrderMs, double? MoveMs) IVoiceTimings.LastPress =>
-        _latency.Last is { } last ? (last.FinalMs, last.OrderMs, last.MoveMs) : default;
+    (double? FinalMs, double? OrderMs, double? MoveMs, double? ReplyMs) IVoiceTimings.LastPress =>
+        _latency.Last is { } last ? (last.FinalMs, last.OrderMs, last.MoveMs, last.ReplyMs) : default;
 
     double? IVoiceTimings.MovePercentile(double p) => _latency.Percentile(sample => sample.MoveMs, p);
+
+    double? IVoiceTimings.ReplyPercentile(double p) => _latency.Percentile(sample => sample.ReplyMs, p);
+
+    public override void _EnterTree() => VoiceLinePlayer.Started += OnReply;
+
+    public override void _ExitTree() => VoiceLinePlayer.Started -= OnReply;
+
+    private void OnReply(string lineId) => _latency.Replied(Wall());
 
     public ArenaGraph Arena { get; } = new();
 
