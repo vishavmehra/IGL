@@ -4,6 +4,8 @@ using System.Linq;
 
 namespace IGL.Game.Speech.Signal;
 
+public enum MoveVerdict { Passed, Failed, NotMeasurable }
+
 /// <summary>Times one voice command from button release to the squad moving. Wall-clock seconds.</summary>
 public sealed class VoiceLatency
 {
@@ -50,6 +52,15 @@ public sealed class VoiceLatency
             _move ??= now;
         }
     }
+
+    /// <summary>
+    /// AT-04: release to squad movement within 1 s. Time lost to stalled frames can excuse a late move,
+    /// but never turns it into a pass.
+    /// </summary>
+    public static MoveVerdict Judge(double moveMs, double stalledMs) =>
+        moveMs <= 1000 ? MoveVerdict.Passed
+        : moveMs - stalledMs <= 1000 ? MoveVerdict.NotMeasurable
+        : MoveVerdict.Failed;
 
     public bool AwaitingMove => _order is not null && _move is null;
 

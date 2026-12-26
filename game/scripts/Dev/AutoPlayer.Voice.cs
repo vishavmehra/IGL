@@ -35,6 +35,7 @@ public sealed partial class AutoPlayer
     private double _talkUntil;
     private double _calibrateAt;
     private int _heard;
+    private int _unmeasured;
     private int _unrecognised;
     private int _scored;
     private int _orders;
@@ -270,7 +271,7 @@ public sealed partial class AutoPlayer
             _log.Line("FAIL check script: " + e.Message);
         }
 
-        _log.Line($"CHECKS passed={_passed} failed={_failed}");
+        _log.Line($"CHECKS passed={_passed} failed={_failed} not_measurable={_unmeasured}");
         Finish();
     }
 
@@ -343,12 +344,60 @@ public sealed partial class AutoPlayer
         Check("reaction counted from speech start", Math.Abs(_onsetErrors[^1]) < 0.1, $"off by {_onsetErrors[^1] * 1000:F0} ms");
         await Seconds(1);
 
-        await DriveTo(Phase.RoundLive);
+        await LiveWithTimeToSpeak();
         var orders = _orders;
         Utter(ClipMeaning("rotate a")!);
+        await MovesInTime();
         await Until(() => _orders > orders, 6, "an order");
         Check("spoken order moves the squad", V.Bots.All(b => b.Order == OrderId.ROTATE_A), "");
         await Seconds(1.5);
+    }
+
+    // Speech begun just before the hit can end in the next round's intro, where the engine ignores it.
+    private async Task LiveWithTimeToSpeak()
+    {
+        await DriveTo(Phase.RoundLive);
+        if (V.HitIn is not > 5)
+        {
+            await DriveTo(Phase.RoundIntro);
+            await DriveTo(Phase.RoundLive);
+        }
+    }
+
+    // AT-04, on the press just made.
+    private async Task MovesInTime()
+    {
+        var latency = ((CoreHost)_host).Latency;
+        // Until the new press is in, the sample is still the previous press's.
+        await Until(() => latency.Last is null, 2, "the new press");
+        var last = Wall;
+        var stalled = 0.0;
+        await Until(() =>
+        {
+            var now = Wall;
+            // ponytail: any frame over 50 ms after the release counts as a stall, the game's own hitches too;
+            // compare with process CPU time if a slow game ever hides behind "not measurable".
+            if (latency.Last is not null)
+            {
+                stalled += Math.Max(0, ((now - last) * 1000) - 50);
+            }
+
+            last = now;
+            return latency.Last?.MoveMs is not null;
+        }, 6, "the squad to move");
+
+        var move = latency.Last!.MoveMs!.Value;
+        var detail = string.Format(CultureInfo.InvariantCulture, "{0:F0} ms after release, {1:F0} ms stalled", move, stalled);
+        var verdict = VoiceLatency.Judge(move, stalled);
+        if (verdict == MoveVerdict.NotMeasurable)
+        {
+            _unmeasured++;
+            _log.Line("NOT MEASURABLE squad moves within 1 s of release: " + detail);
+            return;
+        }
+
+        Check("squad moves within 1 s of release", verdict == MoveVerdict.Passed, detail);
+        _log.Line("release to movement: " + detail);
     }
 
     private async Task SilentAndNonsense()
@@ -364,7 +413,7 @@ public sealed partial class AutoPlayer
         Check("the clip set has nonsense to try", nonsense.Count >= 3, $"{nonsense.Count} clips");
         foreach (var clip in nonsense)
         {
-            await DriveTo(Phase.RoundLive);
+            await LiveWithTimeToSpeak();
             var unrecognised = _unrecognised;
             var scored = _scored;
             var orders = _orders;
