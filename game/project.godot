@@ -25,6 +25,12 @@ window/subwindows/embed_subwindows=false
 
 project/assembly_name="IGL.Game"
 
+[editor]
+
+; Importing several files at once can crash Godot 4.7.2 (access violation while saving the
+; imported resource). Only the editor and the export read this; the game never imports.
+import/use_multiple_threads=false
+
 [input]
 
 ptt={
