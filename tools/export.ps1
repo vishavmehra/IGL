@@ -67,7 +67,7 @@ function Invoke-Godot([string]$step, [string]$arguments) {
 }
 
 # Licence texts are copied from what is really shipped or installed, or from tools\licences (each file
-# names its source), never retyped. What cannot be confirmed says VERIFY and is warned about here.
+# names its source), never retyped. What cannot be confirmed is said plainly in the file.
 function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
     $nuget = $env:NUGET_PACKAGES
     if (-not $nuget) { $nuget = Join-Path ([Environment]::GetFolderPath("UserProfile")) ".nuget/packages" }
@@ -88,19 +88,25 @@ function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
     }
 
     $engineFiles = "IGL.exe, GodotSharp.dll"
-    $vosk = @("3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0. libvosk.dll also contains,",
-        "   statically linked: Kaldi and OpenFst (Apache-2.0), OpenBLAS (BSD-3-Clause), CLAPACK (modified BSD),",
-        "   libf2c (AT&T, Lucent and Bellcore permissive notice) and the MinGW-w64 runtime.",
-        "   VERIFY: that list follows travis/Dockerfile.win of vosk-api v0.3.38, which fetches unpinned branches,",
-        "   so the exact versions inside the NuGet binary cannot be proven.")
+    $vosk = @("3. Vosk 0.3.38 (Vosk.dll, libvosk.dll), (c) Alpha Cephei Inc - Apache-2.0.",
+        "   The Windows build recipe of vosk-api v0.3.38 (travis/Dockerfile.win) statically links these into",
+        "   libvosk.dll. Their licence texts are below.",
+        "     Kaldi - Apache-2.0 - https://github.com/alphacep/kaldi",
+        "     OpenFst - Apache-2.0 - https://github.com/alphacep/openfst",
+        "     OpenBLAS - BSD-3-Clause - https://github.com/xianyi/OpenBLAS",
+        "     CLAPACK - modified BSD - https://github.com/alphacep/clapack",
+        "     libf2c - AT&T, Lucent and Bellcore permissive notice - in the CLAPACK sources",
+        "     MinGW-w64 runtime - its own permissive terms - https://www.mingw-w64.org/",
+        "   Vosk itself: https://github.com/alphacep/vosk-api",
+        "   The recipe fetches unpinned branches and the package does not state the exact versions built in.")
     $gcc = @("5. libgcc_s_seh-1.dll and libstdc++-6.dll, GCC 8.3 runtime, unmodified - GPL-3.0 with the GCC Runtime",
         "   Library Exception 3.1. libwinpthread-1.dll, mingw-w64 winpthreads - MIT and BSD style.",
         "   Source code: https://ftp.gnu.org/gnu/gcc/gcc-8.3.0/ and https://www.mingw-w64.org/")
     if ($mac) {
         $engineFiles = "IGL.app, GodotSharp.dll"
         $vosk = @("3. Vosk 0.3.38 (Vosk.dll, libvosk.dylib), (c) Alpha Cephei Inc - Apache-2.0. Built on Kaldi and",
-            "   OpenFst (Apache-2.0).",
-            "   VERIFY: what else is linked into libvosk.dylib in the NuGet package has not been checked.")
+            "   OpenFst (Apache-2.0). Sources: https://github.com/alphacep/vosk-api, .../kaldi and .../openfst.",
+            "   The package does not list what else is linked into libvosk.dylib, or the versions.")
         $gcc = @("5. (Windows only: no GCC runtime libraries are in this build.)")
     }
     $text = @("THIRD-PARTY SOFTWARE IN THIS BUILD", "",
@@ -126,8 +132,13 @@ function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
     $text += "", "==================== .NET runtime ====================", "", $dotnet
     $texts = @(Get-ChildItem (Join-Path $PSScriptRoot "licences") -Filter *.txt | Sort-Object Name)
     if ($texts.Count -lt 11) { throw "Export FAILED: licence texts are missing from tools\licences." }
-    # GCC, MinGW and the Windows maths libraries are not in a macOS build.
-    if ($mac) { $texts = @($texts | Where-Object { $_.BaseName -in "kaldi", "openfst", "speech-model", "vosk-api" }) }
+    # The GCC runtime and winpthreads DLLs are not in a macOS build. The other texts stay: what
+    # libvosk.dylib links is not listed anywhere.
+    if ($mac) {
+        $texts = @($texts | Where-Object {
+            $_.BaseName -notin "gcc-runtime-exception-3.1", "gpl-3.0", "mingw-w64-runtime", "winpthreads"
+        })
+    }
     foreach ($licence in $texts) {
         $text += "", "==================== $($licence.BaseName) ====================", ""
         $text += Get-Content $licence.FullName -Raw -Encoding UTF8
@@ -137,7 +148,7 @@ function Write-ThirdParty([string]$file, [string]$runtimeConfig, [string]$rid) {
         $text += Get-Content (Join-Path $font.DirectoryName "$($font.BaseName)-OFL.txt") -Raw -Encoding UTF8
     }
     $text | Set-Content $file -Encoding UTF8
-    Write-Warning "THIRD-PARTY.txt has a VERIFY note (libvosk contents): check before release."
+    if ($mac) { Write-Warning "THIRD-PARTY.txt: what libvosk.dylib links has not been checked." }
 }
 
 # One folder "IGL" inside the zip. Written entry by entry: PowerShell 5.1's own zip helpers write
