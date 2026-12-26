@@ -31,6 +31,7 @@ New-Item -ItemType Directory -Force $profileDir | Out-Null
 $before = Get-Tree $build
 $saved = @{ APPDATA = $env:APPDATA; LOCALAPPDATA = $env:LOCALAPPDATA; TEMP = $env:TEMP; TMP = $env:TMP }
 $timedOut = $false
+$samples = @()
 try {
     foreach ($name in @($saved.Keys)) {
         $folder = Join-Path $profileDir $name
@@ -41,10 +42,28 @@ try {
     $started = Get-Date
     $game = Start-Process $exe -ArgumentList $arguments -WorkingDirectory $build -PassThru
     $null = $game.Handle   # without this PowerShell 5.1 loses ExitCode
-    if (-not $game.WaitForExit(($Minutes * 60 + 180) * 1000)) {
-        $timedOut = $true
-        Stop-Process -Id $game.Id -Force -Confirm:$false   # only the process started here
-        $game.WaitForExit()
+    # Every 5 s: the whole PC's CPU load, the game's share of it and the game's working set. The WMI class
+    # is used because Get-Counter's counter names are translated on a non-English Windows.
+    $cpuBefore = [TimeSpan]::Zero
+    $timeBefore = $started
+    while (-not $game.WaitForExit(5000)) {
+        $game.Refresh()
+        $now = Get-Date
+        $total = (Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'").PercentProcessorTime
+        if (-not $game.HasExited) {
+            $own = 100 * ($game.TotalProcessorTime - $cpuBefore).TotalSeconds /
+                ($now - $timeBefore).TotalSeconds / [Environment]::ProcessorCount
+            $cpuBefore = $game.TotalProcessorTime
+            $timeBefore = $now
+            $samples += [pscustomobject]@{ Second = [int]($now - $started).TotalSeconds; TotalCpu = [int]$total
+                GameCpu = [Math]::Round($own, 1); OtherCpu = [Math]::Round([Math]::Max(0, $total - $own), 1)
+                WorkingSetMB = [Math]::Round($game.WorkingSet64 / 1MB) }
+        }
+        if (($now - $started).TotalSeconds -gt $Minutes * 60 + 180) {
+            $timedOut = $true
+            Stop-Process -Id $game.Id -Force -Confirm:$false   # only the process started here
+            $game.WaitForExit()
+        }
     }
     $elapsed = ((Get-Date) - $started).TotalMinutes
 }
@@ -64,6 +83,12 @@ foreach ($line in $log) {
         $row = $rows | Where-Object Minute -eq ([int]$Matches[1])
         if ($row) { $row.P99Ms = [double]$Matches[2]; $row.WorkingSetMB = [double]$Matches[4]; $wholeP99 = [double]$Matches[3] }
     }
+}
+$samples | Export-Csv (Join-Path $Out "cpu.csv") -NoTypeInformation
+# Load from everything but the game, averaged over each minute of the run.
+foreach ($row in $rows) {
+    $minute = @($samples | Where-Object { $_.Second -gt ($row.Minute - 1) * 60 -and $_.Second -le $row.Minute * 60 })
+    $row | Add-Member OtherCpu $(if ($minute.Count) { [Math]::Round(($minute | Measure-Object OtherCpu -Average).Average) })
 }
 $rows | Export-Csv (Join-Path $Out ("soak-" + (Get-Date -Format "yyyyMMdd") + ".csv")) -NoTypeInformation
 
@@ -89,6 +114,10 @@ $errors = @(if (Test-Path $godotLog) {
 Add-Check "no errors in the game log" ((Test-Path $godotLog) -and $errors.Count -eq 0) `
     $(if ($errors.Count) { "$($errors.Count) lines, first: $($errors[0].Line)" } elseif (Test-Path $godotLog) { "none" } else { "no log written" })
 
+$peak = ($samples | Measure-Object WorkingSetMB -Maximum).Maximum
+Add-Check "working set under 750 MB" ($null -ne $peak -and $peak -lt 750) `
+    $(if ($null -ne $peak) { "highest sample $peak MB" } else { "not sampled" })
+
 # Minute 5 is the criterion's start; a shorter run can only compare from its first minute.
 $from = if ($rows.Count -gt 5) { 5 } else { 1 }
 if ($rows.Count -gt $from) {
@@ -102,8 +131,21 @@ if ($rows.Count -gt $from) {
 }
 else { Add-Check "memory growth" $false "not enough minute rows to measure" }
 
-Add-Check "frame p99 (16.6 ms or less)" ($null -ne $wholeP99 -and $wholeP99 -le 16.6) `
-    $(if ($null -ne $wholeP99) { "$wholeP99 ms over the whole run" } else { "not measured" })
+# A slow frame on a busy PC may not be the game's fault, so it is NOT MEASURABLE there; it never passes.
+# "Busy" is other processes using more than 25 % of the CPU on average. GPU load is not sampled.
+$other = ($samples | Measure-Object OtherCpu -Average -Maximum)
+$load = if ($samples.Count) {
+    "other processes' CPU average {0:N0} %, highest {1:N0} %; game average {2:N0} %" -f $other.Average, $other.Maximum,
+        ($samples | Measure-Object GameCpu -Average).Average
+} else { "CPU load not sampled" }
+if ($null -ne $wholeP99 -and $wholeP99 -gt 16.6 -and $other.Average -gt 25) {
+    $script:failed++
+    $summary.Add("NOT MEASURABLE  frame p99 (16.6 ms or less): $wholeP99 ms under load; $load")
+}
+else {
+    Add-Check "frame p99 (16.6 ms or less)" ($null -ne $wholeP99 -and $wholeP99 -le 16.6) `
+        $(if ($null -ne $wholeP99) { "$wholeP99 ms over the whole run; $load" } else { "not measured" })
+}
 
 # The player counts a session when it reaches reset, and flags any phase that overstays its limit.
 Add-Check "every session reached reset" ([bool]$done -and $sessions -ge 1 -and $stuck -eq 0) `
@@ -122,9 +164,11 @@ Add-Check "no files besides board, log and settings" ($extra.Count -eq 0) `
     $(if ($extra.Count) { "$($extra.Count) other: $(($extra | Select-Object -First 5) -join '; ')" }
     else { "$($created.Count) files in the game's profile, engine caches: $(@($created | Where-Object { $_ -match $engine }).Count), driver caches: $(@($created | Where-Object { $_ -match $driver }).Count)" })
 
+$summary.Add("Minute rows:")
+($rows | Format-Table -AutoSize | Out-String).Trim() -split "`r?`n" | ForEach-Object { $summary.Add("  $_") }
 $summary.Add("Files the game created:")
 $created | Where-Object { $_ -notmatch "$($userDir)shader_cache\\" } | ForEach-Object { $summary.Add("  $_") }
-$summary.Add($(if ($script:failed) { "RESULT: FAIL ($($script:failed) check(s))" } else { "RESULT: PASS" }))
+$summary.Add($(if ($script:failed) { "RESULT: FAIL ($($script:failed) check(s) did not pass)" } else { "RESULT: PASS" }))
 $summary | Set-Content (Join-Path $Out "summary.txt") -Encoding UTF8
 $summary | ForEach-Object { Write-Host $_ }
 Write-Host "Saved in $Out"
