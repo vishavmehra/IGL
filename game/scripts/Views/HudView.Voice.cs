@@ -36,10 +36,15 @@ public partial class HudView
 
         bool heard = _heardLeft > 0 && !_talking;
         bool order = !heard && _orderLeft > 0 && !_talking;
-        if (_keyboard && !heard && !order)
+        if (_keyboard)
         {
-            DrawKeys();
-            return;
+            // The mode stays named above the strip too: a keyboard round is never taken for a voice one.
+            ScreenKit.Over(this, Strings.Get(Strings.UiBoardKeyboard), KeysLeft, 850, ScreenKit.Small, Palette.Gold);
+            if (!heard && !order)
+            {
+                DrawKeys();
+                return;
+            }
         }
 
         DrawStrip(heard, order);
@@ -48,7 +53,6 @@ public partial class HudView
     // Keys straight on the shade, in one left-aligned column: no box.
     private void DrawKeys()
     {
-        ScreenKit.Over(this, Strings.Get(Strings.UiBoardKeyboard), KeysLeft, 850, ScreenKit.Small, Palette.Gold);
         for (var i = 0; i < KeyHelp.Length; i++)
         {
             Glyphs.KeyLine(this, Strings.Get(KeyHelp[i]), KeysLeft, 898 + (i * 48), ScreenKit.Small, Palette.CloudWhite);
