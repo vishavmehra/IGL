@@ -7,6 +7,8 @@ IGL is a short booth game in which you are the in-game leader of a squad of four
 call where the enemies are, and tell your squad where to go. Speech is recognised on the PC itself,
 so the game needs no internet.
 
+![A round of IGL: the squad on the arena while an enemy at B main is called](media/round.jpg)
+
 **No microphone? Press Ctrl+Shift+K** for keyboard mode. It also turns on by itself when no
 microphone is found.
 
