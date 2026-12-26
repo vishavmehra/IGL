@@ -15,12 +15,17 @@ namespace IGL.Game.Views;
 internal sealed class RevealRoom
 {
     private const int Bots = 4;
+    private const float Follow = 60f; // a walking piece waits at its side spot until its path has moved this far
     private const int Step = 20; // plane units between the places tried
-    private const int Reach = 440;
+    private const int Reach = 440 / Step;
+    private const int Columns = (1920 / Step) + 1;
+    private const int Rows = (1080 / Step) + 1;
 
-    // Every place on a deck a piece may step to, with its spot on the table. The decks never move, and
-    // asking the table for a height is what costs, so it is asked once.
-    private (Vector2 Plane, Vector3 World)[]? _deck;
+    private static readonly (int X, int Y)[] Nearby = BuildNearby();
+
+    // Which grid places are on a deck, with their spot on the table. Asking the table is what costs, and
+    // the decks never move, so it is asked once, before the first match.
+    private readonly Vector3?[] _deck = new Vector3?[Columns * Rows];
 
     private readonly List<Rect2> _figures = new(); // figures, badges, ticks: never covered
     private readonly List<Rect2> _text = new();    // points and zone names: given up only when the deck is full
@@ -29,6 +34,22 @@ internal sealed class RevealRoom
     private readonly Vector2[] _place = new Vector2[Bots];
     private int _full;    // pieces that found no room: not searched again until something changes
     private int _reveals; // which reveals the places were chosen for
+
+    public void Prepare(Stronghold table)
+    {
+        for (var i = 0; i < _deck.Length; i++)
+        {
+            var at = new Vector2(i % Columns * Step, i / Columns * Step);
+            foreach (var zone in ArenaLayout.Zones)
+            {
+                if (Geometry2D.IsPointInPolygon(at, zone.Outline))
+                {
+                    _deck[i] = SkyStage.To3D(at, table.HeightAt(at));
+                    break;
+                }
+            }
+        }
+    }
 
     /// <summary>Rewrites the targets of the pieces that are in the way; the rest stay where they are.</summary>
     public void StepAside(SkyStage stage, SessionView view, Vector2[] target)
@@ -49,6 +70,8 @@ internal sealed class RevealRoom
         if (reveals != _reveals)
         {
             (_reveals, _full) = (reveals, 0);
+            Array.Fill(_wanted, Vector2.Inf);
+            Array.Copy(target, _place, Bots);
         }
 
         // Pieces already clear keep their place and are obstacles for the others.
@@ -67,6 +90,8 @@ internal sealed class RevealRoom
             }
         }
 
+        // One search a frame at most: a search is the only dear part, and the others are a frame or three late.
+        var searched = false;
         for (var id = 0; id < Bots; id++)
         {
             if ((waiting & (1 << id)) == 0)
@@ -76,8 +101,9 @@ internal sealed class RevealRoom
 
             // Last frame's answer first, so a piece does not hop between two good places.
             var full = (_full & (1 << id)) != 0;
-            if (_wanted[id].DistanceTo(target[id]) > 5f || (!full && !Free(stage, _place[id])))
+            if (!searched && (_wanted[id].DistanceTo(target[id]) > Follow || (!full && !Free(stage, _place[id]))))
             {
+                searched = true;
                 _wanted[id] = target[id];
                 _place[id] = Find(stage, target[id]);
                 _full = _place[id] == target[id] ? _full | (1 << id) : _full & ~(1 << id);
@@ -88,31 +114,26 @@ internal sealed class RevealRoom
         }
     }
 
-    // The nearest place, sideways before up and down, which keeps a row a row. The distance test comes
-    // first: it leaves only a few places to project and compare.
+    // Tried from the nearest outwards, so the first clear one is the answer.
     private Vector2 Find(SkyStage stage, Vector2 from)
     {
+        var column = Mathf.RoundToInt(from.X / Step);
+        var row = Mathf.RoundToInt(from.Y / Step);
         foreach (var keepText in new[] { true, false })
         {
-            var best = from;
-            var bestCost = float.MaxValue;
-            foreach (var (place, world) in _deck ??= BuildDeck(stage.Table))
+            foreach (var (dx, dy) in Nearby)
             {
-                var d = place - from;
-                var cost = (d.X * d.X) + (2 * d.Y * d.Y);
-                if (cost < bestCost && Math.Abs(d.X) <= Reach && Math.Abs(d.Y) <= Reach)
+                var (x, y) = (column + dx, row + dy);
+                if (x < 0 || x >= Columns || y < 0 || y >= Rows || _deck[(y * Columns) + x] is not { } world)
                 {
-                    var foot = stage.Project(world);
-                    if (Clear(stage, foot, keepText) && !Hits(_bodies, Body(stage, foot)))
-                    {
-                        (best, bestCost) = (place, cost);
-                    }
+                    continue;
                 }
-            }
 
-            if (bestCost < float.MaxValue)
-            {
-                return best;
+                var foot = stage.Project(world);
+                if (Clear(stage, foot, keepText) && !Hits(_bodies, Body(stage, foot)))
+                {
+                    return new Vector2(x * Step, y * Step);
+                }
             }
         }
 
@@ -187,25 +208,19 @@ internal sealed class RevealRoom
     private static Rect2 Around(Vector2 centre, float radius) =>
         new(centre.X - radius, centre.Y - radius, radius * 2, radius * 2);
 
-    private static (Vector2, Vector3)[] BuildDeck(Stronghold table)
+    // Nearest first; sideways before up and down, which keeps a row a row.
+    private static (int, int)[] BuildNearby()
     {
-        var list = new List<(Vector2, Vector3)>();
-        for (var x = 0; x <= 1920; x += Step)
+        var list = new List<(int X, int Y)>();
+        for (var x = -Reach; x <= Reach; x++)
         {
-            for (var y = 0; y <= 1080; y += Step)
+            for (var y = -Reach; y <= Reach; y++)
             {
-                var at = new Vector2(x, y);
-                foreach (var zone in ArenaLayout.Zones)
-                {
-                    if (Geometry2D.IsPointInPolygon(at, zone.Outline))
-                    {
-                        list.Add((at, SkyStage.To3D(at, table.HeightAt(at))));
-                        break;
-                    }
-                }
+                list.Add((x, y));
             }
         }
 
+        list.Sort((a, b) => ((a.X * a.X) + (2 * a.Y * a.Y)).CompareTo((b.X * b.X) + (2 * b.Y * b.Y)));
         return list.ToArray();
     }
 }

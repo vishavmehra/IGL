@@ -43,6 +43,7 @@ public partial class SquadView : Node2D, IGameView
     {
         ZIndex = -1;
         _stage = SkyStage.Ensure(this);
+        _room.Prepare(_stage.Table);
         var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
         for (var i = 0; i < Bots; i++)
         {
