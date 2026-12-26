@@ -5,6 +5,7 @@ using IGL.Core.Session;
 using IGL.Core.Squad;
 using IGL.Core.Voice;
 using IGL.Game.Audio;
+using IGL.Game.Boot;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Views;
@@ -273,7 +274,7 @@ public partial class HudView : Node2D, IGameView
         }
 
         // VERIFY IN GODOT: the Shell's push-to-talk device is mapped to the "ptt" action.
-        var talking = Input.IsActionPressed("ptt");
+        var talking = Input.IsActionPressed(PlayerInput.Ptt);
         if (talking != _talking)
         {
             _talking = talking;

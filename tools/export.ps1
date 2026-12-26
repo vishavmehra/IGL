@@ -234,7 +234,8 @@ if ($Soak) {
         Set-Content (Join-Path $outDir "SOAK-BUILD-NOT-FOR-RELEASE.txt")
 }
 elseif ($Platform -eq "windows") {
-    Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $root "LICENSE") $outDir
+    Copy-Item (Join-Path $PSScriptRoot "HOW-TO-PLAY.txt"), (Join-Path $PSScriptRoot "START-BOOTH.cmd"),
+        (Join-Path $root "LICENSE") $outDir
     $config = Get-Content (Join-Path $outDir "data_IGL.Game_windows_x86_64\IGL.Game.runtimeconfig.json") -Raw
     Write-ThirdParty (Join-Path $outDir "THIRD-PARTY.txt") $config "win-x64"
     & (Join-Path $PSScriptRoot "check_build.ps1") -Path $outDir -AllowNoModel:(-not $hasModel)

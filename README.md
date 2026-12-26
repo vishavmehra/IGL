@@ -65,14 +65,17 @@ headset. The talk button has not been tried with real hardware.
 1. Unzip the game to a local folder, not a network drive (or build it, below). Plug in the laptop, set
    its power plan to high performance, and set display scaling to 100% or 125%.
 2. Set the headset as the default input and output in Windows. Turn off sleep and notifications.
-3. Start the game. It should be fullscreen; press **F11** if it is not.
+3. Start the game with **START-BOOTH.cmd** (in the Windows build), which starts it again if it
+   crashes. It should be fullscreen; press **F11** if it is not.
 4. With two monitors, the leaderboard opens on the second one. If the screens are the wrong way
    round, press **Ctrl+Shift+S**.
 5. Press **Ctrl+Shift+M** in the venue. Speak, check that the level bar moves and the right
    microphone is named, and move the microphone if needed.
 6. Play one session yourself, then clear today's board (**Ctrl+Shift+L** twice).
 
-At the end of the day, quit with **Ctrl+Shift+Q** twice, then wipe the headset.
+At the end of the day, quit with **Ctrl+Shift+Q** twice, then wipe the headset. That also ends the
+starter. After 5 crashes in 10 minutes it stops and shows **CALL STAFF**; the time and exit code of
+each exit are in `booth.log`, in the game's user folder. Running `IGL.exe` directly also works.
 
 <!-- MISSING: measured booth numbers (players per hour, session length) from a real event or playtest. -->
 
@@ -101,7 +104,7 @@ Alt+F4 and the close button are ignored on purpose, so a visitor cannot close th
 | Calls appear while the player is silent | Check that the talk button is not stuck; plug it in again |
 | Leaderboard not on the second monitor | Check the monitor is connected and set to extend the desktop, then Ctrl+Shift+S |
 | Stutter | Plug in the laptop and use the high performance power plan |
-| The game closed or crashed | Start it again. The leaderboard is saved in a way that survives a crash. Note the time for a bug report |
+| The game closed or crashed | START-BOOTH.cmd starts it again by itself; otherwise start it again. The leaderboard is saved in a way that survives a crash. Note the time for a bug report |
 | Wrong microphone | Ctrl+Shift+D |
 | No sound | Check the output device in Windows |
 | A screen seems stuck | Ctrl+Shift+R |
