@@ -3,6 +3,7 @@ using IGL.Core.Arena;
 using IGL.Core.Config;
 using IGL.Core.Leaderboard;
 using IGL.Core.Session;
+using IGL.Game.Speech.Signal;
 
 namespace IGL.Game.Bridge;
 
@@ -20,6 +21,9 @@ public interface IGameHost
     LeaderboardData Board { get; }
 
     bool VoiceAvailable { get; }
+
+    /// <summary>Why the game chose the keyboard by itself; None when voice or staff decide.</summary>
+    VoiceReason VoiceWarning => VoiceReason.None;
 
     /// <summary>True while the button is off because speech is still starting.</summary>
     bool VoiceLoading => false;

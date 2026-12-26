@@ -17,6 +17,9 @@ public interface IMicMonitor
 
     double LevelDb { get; }
 
+    /// <summary>Seconds since the last sample that was not exact zero.</summary>
+    double SilentSeconds => 0;
+
     double FloorDb { get; }
 
     bool Clipping { get; }

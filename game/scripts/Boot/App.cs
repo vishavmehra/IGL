@@ -159,13 +159,15 @@ public sealed partial class App : Control
         meter.Setup(mic);
         var panel = new MicPanel();
         panel.Setup(mic);
+        var notice = new MicNotice();
+        notice.Setup(mic);
         panel.DeviceChosen += device => Settings.SaveMicDevice(device);
         return new IGameView[]
         {
             new ArenaView(), new EnemyView(), new SquadView(),
             new ImpactFx { ReducedMotion = settings.ReducedMotion }, new HudView(), meter,
             new AttractView(), new BriefingView(), new ResultView(), new ReplayView(),
-            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), panel, new LeaderboardWindow { BoardScreen = settings.BoardScreen },
+            new InitialsView(), new LeaderboardShowView(), new StaffOverlay(), notice, panel, new LeaderboardWindow { BoardScreen = settings.BoardScreen },
         };
     }
 

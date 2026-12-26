@@ -22,6 +22,7 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
     private readonly List<IGameView> _views = new();
     private readonly HashSet<(IGameView?, Type)> _logged = new();
     private readonly KeyboardFallback _fallback = new();
+    private bool _keyboardLogged;
     // Sized for more than one tick ever brings, so they never grow during a game.
     private List<InputEvent> _queue = new(16);
     private List<InputEvent> _spare = new(16);
@@ -55,6 +56,8 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
     public LeaderboardData Board => _store.Snapshot();
 
     public bool VoiceAvailable => _speech.Available;
+
+    public VoiceReason VoiceWarning => _fallback.Warning;
 
     public bool VoiceLoading => _speech.Loading;
 
@@ -206,7 +209,17 @@ public sealed partial class CoreHost : Node, IGameHost, IVoiceTimings
             }
         }
 
-        if (_fallback.Update(_speech.Available, view.KeyboardMode, view.Phase == Phase.Attract))
+        // Asked before the fallback updates: it still knows that a switch back was its own.
+        if (view.KeyboardMode != _keyboardLogged)
+        {
+            _keyboardLogged = view.KeyboardMode;
+            var why = _fallback.Warning;
+            GD.Print(view.KeyboardMode
+                ? $"Mode: keyboard ({(why == VoiceReason.None ? "staff" : "game, " + why)})"
+                : $"Mode: voice ({(why == VoiceReason.None ? "staff" : "game, voice is back")})");
+        }
+
+        if (_fallback.Update(_speech.Available, view.KeyboardMode, view.Phase == Phase.Attract, _speech.Unavailable))
         {
             Send(at => new StaffCommand(at, StaffCommandId.ToggleKeyboardMode));
         }

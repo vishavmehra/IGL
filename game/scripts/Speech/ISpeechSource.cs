@@ -1,5 +1,6 @@
 using System;
 using IGL.Core.Session;
+using IGL.Game.Speech.Signal;
 using IGL.Game.Bridge;
 
 namespace IGL.Game.Speech;
@@ -9,6 +10,9 @@ public interface ISpeechSource
 {
     /// <summary>False forces keyboard mode (technical-doc 7.6).</summary>
     bool Available { get; }
+
+    /// <summary>Why not, when Available is false.</summary>
+    VoiceReason Unavailable => Available ? VoiceReason.None : VoiceReason.WorkerFailed;
 
     /// <summary>True while the recogniser is starting and a voice game would hear nothing.</summary>
     bool Loading => false;

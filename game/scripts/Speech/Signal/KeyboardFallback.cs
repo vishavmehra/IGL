@@ -7,13 +7,18 @@ namespace IGL.Game.Speech.Signal;
 public sealed class KeyboardFallback
 {
     private bool _switched;
+    private VoiceReason _why;
+
+    /// <summary>Why the game chose the keyboard; None when voice or staff decide the mode.</summary>
+    public VoiceReason Warning => _switched ? _why : VoiceReason.None;
 
     /// <param name="idle">Nobody is playing: the only time the way of playing may change back.</param>
     /// <returns>True when keyboard mode should be toggled now.</returns>
-    public bool Update(bool voiceAvailable, bool keyboardMode, bool idle)
+    public bool Update(bool voiceAvailable, bool keyboardMode, bool idle, VoiceReason why = VoiceReason.WorkerFailed)
     {
         if (!voiceAvailable)
         {
+            _why = why;
             // Without a recogniser the keyboard is the only way to play, even if staff toggle it off.
             _switched |= !keyboardMode;
             return !keyboardMode;
