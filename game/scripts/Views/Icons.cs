@@ -5,6 +5,19 @@ namespace IGL.Game.Views;
 /// <summary>Shapes drawn in code. Each meaning has its own shape, so it survives colour blindness.</summary>
 public static class Icons
 {
+    /// <summary>A microphone struck through; size is about half its height.</summary>
+    public static void MutedMic(CanvasItem canvas, Vector2 centre, float size, Color colour)
+    {
+        float w = size * 0.28f;
+        float line = size * 0.16f;
+        canvas.DrawLine(centre + new Vector2(0, -size * 0.65f), centre + new Vector2(0, -size * 0.05f), colour, w * 2, true);
+        canvas.DrawCircle(centre + new Vector2(0, -size * 0.65f), w, colour);
+        canvas.DrawCircle(centre + new Vector2(0, -size * 0.05f), w, colour);
+        canvas.DrawArc(centre + new Vector2(0, -size * 0.05f), size * 0.58f, 0, Mathf.Pi, 24, colour, line, true);
+        canvas.DrawLine(centre + new Vector2(0, size * 0.53f), centre + new Vector2(0, size), colour, line, true);
+        canvas.DrawLine(centre + new Vector2(-size * 0.8f, -size * 0.85f), centre + new Vector2(size * 0.8f, size * 0.85f), colour, line * 1.4f, true);
+    }
+
     /// <summary>Points down, the same shape as the arena's marker: the briefing teaches this symbol.</summary>
     public static void Enemy(CanvasItem canvas, Vector2 at, float size)
     {

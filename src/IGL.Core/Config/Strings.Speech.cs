@@ -20,12 +20,34 @@ public static partial class Strings
     public const string StaffMicNone = "STAFF_MIC_NONE";
     public const string StaffMicNoFrames = "STAFF_MIC_NO_FRAMES";
     public const string StaffMicSilent = "STAFF_MIC_SILENT";
+    public const string UiMicOffDeaf = "UI_MIC_OFF_DEAF";
+    public const string UiMicOffGone = "UI_MIC_OFF_GONE";
+    public const string UiMicOffSlow = "UI_MIC_OFF_SLOW";
+    public const string UiMicOffBroken = "UI_MIC_OFF_BROKEN";
+    public const string UiMicKeys = "UI_MIC_KEYS";
+    public const string UiMicBack = "UI_MIC_BACK";
+    public const string UiMicNoSound = "UI_MIC_NO_SOUND";
+    public const string UiMicWhyDeaf = "UI_MIC_WHY_DEAF";
+    public const string UiMicWhyGone = "UI_MIC_WHY_GONE";
+    public const string UiMicWhySlow = "UI_MIC_WHY_SLOW";
+    public const string UiMicWhyBroken = "UI_MIC_WHY_BROKEN";
 
     private static void AddSpeech(Dictionary<string, string> table)
     {
         foreach (var (id, text) in new Dictionary<string, string>
         {
             [UiAttractLoading] = "Getting ready...",
+            [UiMicOffDeaf] = "CAN'T HEAR YOUR MICROPHONE",
+            [UiMicOffGone] = "NO MICROPHONE FOUND",
+            [UiMicOffSlow] = "VOICE IS NOT READY YET",
+            [UiMicOffBroken] = "VOICE IS NOT WORKING",
+            [UiMicKeys] = "Playing with the keyboard: 1-9 = zones, Q-T = orders",
+            [UiMicBack] = "MICROPHONE IS BACK",
+            [UiMicNoSound] = "No sound from the microphone",
+            [UiMicWhyDeaf] = "No sound from the microphone. Check it, or play with the keyboard.",
+            [UiMicWhyGone] = "No microphone found. Plug it in, or play with the keyboard.",
+            [UiMicWhySlow] = "Voice is still getting ready. You can play with the keyboard.",
+            [UiMicWhyBroken] = "Voice is not working. Tell the staff, or play with the keyboard.",
             [StaffSpeechSlow] = "Speech is still loading. Keyboard mode is on until it is ready.",
             [StaffSpeechFailed] = "Speech recognition failed. Restart the game.",
             [StaffSpeechStalled] = "The speech engine keeps freezing.",

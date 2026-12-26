@@ -117,7 +117,7 @@ public sealed partial class BriefingView : ScreenView
         }
 
         Aim(view, (float)delta);
-        var loose = Mic is { Working: true } mic && !view.KeyboardMode && !view.PracticeCompleted && !Held
+        var loose = Mic is { Working: true, RoomTooLoud: false } mic && !view.KeyboardMode && !view.PracticeCompleted && !Held
             && mic.LevelDb > MicMeter.ThresholdDb(mic, host.Config);
         _loose = loose ? _loose + delta : 0;
         if (_loose >= NudgeAfter)
@@ -197,8 +197,8 @@ public sealed partial class BriefingView : ScreenView
 
         // Soft ink under the words, no panel: the table goes on behind them.
         ScreenKit.Glow(this, new Vector2(Column + 360, 540), new Vector2(1500, 1100), ScreenKit.Fade(Palette.Navy, 0.75f));
-        ScreenKit.Over(this, Strings.Get(Strings.UiPracticeTag), ScreenKit.Width - ScreenKit.Margin, 96, ScreenKit.Title,
-            Palette.Gold, font: ScreenKit.Heavy, align: HorizontalAlignment.Right);
+        // Top left: the top right belongs to the microphone notice.
+        ScreenKit.Over(this, Strings.Get(Strings.UiPracticeTag), ScreenKit.Margin, 96, ScreenKit.Title, Palette.Gold, font: ScreenKit.Heavy);
         DrawThreat(step);
         if (view.PracticeCompleted)
         {
@@ -215,6 +215,12 @@ public sealed partial class BriefingView : ScreenView
 
         Why(this, step);
         Action(this, step, view.KeyboardMode);
+        // While the microphone notice speaks, the practice says nothing about hearing the player.
+        if (MicNotice.Up)
+        {
+            return;
+        }
+
         if (Shown - _nudgeAt < NudgeSeconds)
         {
             Warning(Strings.Get(Strings.UiBriefPtt));

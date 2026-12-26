@@ -157,7 +157,15 @@ public sealed partial class StaffOverlay : Control, IGameView
             float width = words + 92;
             float tab = _phase == Phase.LeaderboardShow ? ScreenKit.Edge : (ScreenKit.Width - width) / 2;
             ScreenKit.Surface(this, new Rect2(tab, -20, width, 74), 0.94f, 20);
-            DrawCircle(new Vector2(tab + 36, 26), 9, Palette.SignalRed);
+            if (_host.VoiceWarning == Speech.Signal.VoiceReason.None)
+            {
+                DrawCircle(new Vector2(tab + 36, 26), 9, Palette.SignalRed);
+            }
+            else
+            {
+                Icons.MutedMic(this, new Vector2(tab + 36, 26), 17, Palette.SignalRed);   // not staff's choice
+            }
+
             ScreenKit.Text(this, label, tab + 60 + (words / 2), 26, ScreenKit.Small, Palette.CloudWhite);
         }
 

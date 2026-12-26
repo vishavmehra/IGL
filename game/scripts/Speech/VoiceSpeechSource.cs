@@ -36,6 +36,10 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private double _startedAt;
     private bool _readyLogged;
     private bool _sound;
+    private double _soundAt;
+    private long _samplesSinceOpen;
+    private VoiceReason _loggedReason;
+    private string? _loggedFault;
     private bool _failureLogged;
     private int _restartsLogged;
     private double _stallSeconds;
@@ -78,7 +82,9 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     {
         _mic.Select(_micDevice);
         ResetResampler();
-        GD.Print($"Microphone mix rate: {_rate} Hz");
+        _soundAt = Now();
+        // VERIFY IN GODOT: the input device's own rate; a Bluetooth headset may differ from the mix rate.
+        GD.Print($"Microphone mix rate: {_rate} Hz, input rate: {AudioServer.GetInputMixRate()} Hz, input: {InputLabel()}");
     }
 
     public override void _Process(double delta)
@@ -95,6 +101,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         double now = Now();
         _pipeline.Update(now);
         WatchDevice(now);
+        LogChanges();
         if (_worker.Restarts > _restartsLogged)
         {
             _restartsLogged = _worker.Restarts;
@@ -123,8 +130,17 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _worker.Dispose();   // joins with a time limit, so quitting cannot hang on the recogniser
     }
 
-    public bool Available => !_modelMissing && !_recovery.Gone && !_deaf.Deaf && _worker.State != WorkerState.Failed
-                             && !_startup.GaveUp;
+    public bool Available => Unavailable == VoiceReason.None;
+
+    public VoiceReason Unavailable =>
+        _modelMissing ? VoiceReason.ModelMissing
+        : _worker.State == WorkerState.Failed ? VoiceReason.WorkerFailed
+        : _startup.GaveUp ? VoiceReason.StartupGaveUp
+        : _recovery.Gone ? VoiceReason.DeviceGone
+        : _deaf.Deaf ? VoiceReason.Deaf
+        : VoiceReason.None;
+
+    public double SilentSeconds => Now() - _soundAt;
 
     public bool Loading => Available && _startup.Loading;
 
@@ -165,6 +181,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _micDevice = device;
         _mic.Select(device);
         _deaf.Restart(Now());
+        _samplesSinceOpen = 0;
         ResetResampler();
         _heardAt = double.NegativeInfinity;
     }
@@ -251,7 +268,14 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         }
 
         ReadOnlySpan<float> mono = _mic.Read();
-        _sound |= mono.IndexOfAnyExcept(0f) >= 0;
+        bool sound = mono.IndexOfAnyExcept(0f) >= 0;
+        _sound |= sound;
+        _samplesSinceOpen += mono.Length;
+        if (sound)
+        {
+            _soundAt = Now();
+        }
+
         if (mono.Length == 0)
         {
             return;
@@ -264,6 +288,43 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         {
             _pipeline.PushAudio(pcm, now);
         }
+    }
+
+    // Device names can hold a person's name, so only the place in the list is ever logged.
+    private string InputLabel()
+    {
+        var devices = _mic.Devices;
+        for (int i = 0; i < devices.Count; i++)
+        {
+            if (devices[i] == _mic.Device && _mic.Device != "Default")
+            {
+                return $"device {i} of {devices.Count}";
+            }
+        }
+
+        return $"Default of {devices.Count} listed";
+    }
+
+    // Changes only. No audio, no words, no device names: the fault texts are fixed strings.
+    private void LogChanges()
+    {
+        var fault = _mic.Problem;
+        if (fault != _loggedFault)
+        {
+            _loggedFault = fault;
+            GD.Print($"Mic: {fault ?? "frames arriving"} ({InputLabel()})");
+        }
+
+        var reason = Unavailable;
+        if (reason == _loggedReason)
+        {
+            return;
+        }
+
+        _loggedReason = reason;
+        GD.Print(reason == VoiceReason.None
+            ? $"Voice available again ({InputLabel()})"
+            : $"Voice unavailable: {reason} ({InputLabel()}, {_samplesSinceOpen} samples since the input was opened)");
     }
 
     // Silence can clear by itself and only shows in Problem; having no input device at all ends voice.
@@ -281,7 +342,13 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
         _sound = false;
         if (_recovery.Update(now, _mic.Problem is not null, anyNamed, wanted) || retry)
         {
+            if (retry)
+            {
+                GD.Print($"Mic reopened after silence ({InputLabel()}, {_samplesSinceOpen} samples since the last open, all zero or none lately)");
+            }
+
             _mic.Select(_micDevice);
+            _samplesSinceOpen = 0;
             ResetResampler();
         }
     }
