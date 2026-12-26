@@ -169,6 +169,7 @@ public partial class HudView : Node2D, IGameView
             case ResetCompleted:
                 _scoredThisTick = false;
                 _scoreShown = 0;
+                System.Array.Clear(_wave);   // the trace of the last player's voice
                 _lastCallAt = -LastCallSeconds;
                 _score = "0";
                 _heardLeft = _orderLeft = _popupLeft = _captionNewLeft = _captionOldLeft = 0f;

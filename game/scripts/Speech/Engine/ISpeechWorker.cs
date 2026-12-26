@@ -15,7 +15,7 @@ public interface ISpeechWorker
 
     void Begin(int utterance);
 
-    /// <summary>The worker keeps the array: do not reuse it.</summary>
+    /// <summary>The worker takes the array and zeroes it once used or dropped: do not reuse it.</summary>
     void Audio(short[] pcm);
 
     void End(int utterance);

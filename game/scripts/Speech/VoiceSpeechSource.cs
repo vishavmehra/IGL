@@ -238,6 +238,7 @@ public sealed partial class VoiceSpeechSource : Node, ISpeechSource, IMicMonitor
     private void ResetResampler()
     {
         _rate = _mic.SampleRate;
+        _resampler?.Reset();   // wipes the audio the old one still holds
         _resampler = new Resampler(_rate);
     }
 

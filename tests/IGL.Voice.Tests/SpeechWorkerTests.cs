@@ -104,6 +104,27 @@ public class SpeechWorkerTests
     }
 
     [Fact]
+    public void Audio_is_wiped_once_it_is_used_or_dropped()
+    {
+        using var h = new Harness();
+        short[] used = { 5 }, held = { Block }, queued = { 7 };
+        h.Worker.Begin(1);
+        h.Worker.Audio(used);
+        h.Worker.Audio(held);
+        var fake = h.Recognizer();
+        Assert.True(fake.Entered.Wait(Harness.Timeout));
+        h.Worker.Audio(queued);
+
+        h.Worker.Drop();
+        Assert.Equal(0, queued[0]); // thrown away unheard, wiped at once
+        fake.Release.Set();
+        Harness.Until(() => Volatile.Read(ref fake.Purges) == 1);
+
+        Assert.Equal(0, used[0]);
+        Assert.Equal(0, held[0]);
+    }
+
+    [Fact]
     public void Each_restart_of_a_stalled_worker_is_counted_for_the_log()
     {
         using var h = new Harness();

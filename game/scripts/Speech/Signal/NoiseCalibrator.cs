@@ -34,6 +34,9 @@ public sealed class NoiseCalibrator
     /// <summary>The floor is above Balance.CalibrationLoudFloorDb.</summary>
     public bool TooLoud => FloorDb > _config.CalibrationLoudFloorDb;
 
+    /// <summary>Forgets the last frame heard; the measured floor stays.</summary>
+    public void Clear() => Array.Clear(_frame);
+
     public void Start()
     {
         _filled = 0;

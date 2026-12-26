@@ -84,12 +84,22 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     {
         lock (_gate)
         {
-            if (_disposed || _state == WorkerState.Failed || _open is not int utterance) return;
-            if (pcm.Length == 0 || pcm.Length > MaxQueuedSamples) return;
+            if (_disposed || _state == WorkerState.Failed || _open is not int utterance)
+            {
+                Array.Clear(pcm);   // nobody else will
+                return;
+            }
+
+            if (pcm.Length == 0 || pcm.Length > MaxQueuedSamples)
+            {
+                Array.Clear(pcm);
+                return;
+            }
+
             for (var node = _inbox.First; node != null && _queuedSamples + pcm.Length > MaxQueuedSamples;)
             {
                 var next = node.Next;
-                if (node.Value.Pcm != null) Remove(node);
+                if (node.Value.Pcm != null) Discard(node);
                 node = next;
             }
             _queuedSamples += pcm.Length;
@@ -148,7 +158,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
                 for (var node = _inbox.First; node != null;)
                 {
                     var next = node.Next;
-                    if (node.Value.Utterance == stuck.Utterance) Remove(node);
+                    if (node.Value.Utterance == stuck.Utterance) Discard(node);
                     node = next;
                 }
                 var wasOpen = _open == stuck.Utterance;
@@ -185,8 +195,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     private void Forget()
     {
         _generation++;
-        _inbox.Clear();
-        _queuedSamples = 0;
+        DiscardAll();
         _results.Clear();
         _awaiting.Clear();
         _open = null;
@@ -196,6 +205,32 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     {
         _inbox.AddLast(message);
         Monitor.PulseAll(_gate);
+    }
+
+    // Voice that will never be recognised is wiped, not left for the garbage collector.
+    private void Discard(LinkedListNode<Message> node)
+    {
+        Wipe(node.Value);
+        Remove(node);
+    }
+
+    private void DiscardAll()
+    {
+        foreach (var message in _inbox)
+        {
+            Wipe(message);
+        }
+
+        _inbox.Clear();
+        _queuedSamples = 0;
+    }
+
+    private static void Wipe(Message message)
+    {
+        if (message.Pcm is { } pcm)
+        {
+            Array.Clear(pcm);
+        }
     }
 
     private void Remove(LinkedListNode<Message> node)
@@ -208,8 +243,7 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
     {
         _state = WorkerState.Failed;
         _problem = problem;
-        _inbox.Clear();
-        _queuedSamples = 0;
+        DiscardAll();
         foreach (var utterance in _awaiting) _results.Enqueue(Empty(utterance));
         _awaiting.Clear();
     }
@@ -297,9 +331,12 @@ public sealed class SpeechWorker : ISpeechWorker, IDisposable
                             new SpeechResult(message.Utterance, final.Text, final.Confidence, true), healthy);
                         break;
                 }
+
+                Wipe(message);
             }
             catch (Exception e)
             {
+                Wipe(message);
                 active = null;
                 if (message.Kind == Kind.End) Publish(lane, message, Empty(message.Utterance));
                 Release(recognizer);

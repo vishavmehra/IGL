@@ -57,7 +57,12 @@ public sealed class Resampler
         if (end <= _next) return ReadOnlySpan<short>.Empty;
 
         int count = (int)(end - _next);
-        if (count > _output.Length) _output = new short[Math.Max(_output.Length * 2, count)];
+        if (count > _output.Length)
+        {
+            Array.Clear(_output);   // no copy of a voice is left behind by growing
+            _output = new short[Math.Max(_output.Length * 2, count)];
+        }
+
         var output = _output.AsSpan(0, count);
         for (int i = 0; i < output.Length; i++, _next++)
         {
@@ -94,7 +99,12 @@ public sealed class Resampler
         }
 
         if (_count + mono.Length > _buffer.Length)
-            Array.Resize(ref _buffer, Math.Max(_buffer.Length * 2, _count + mono.Length));
+        {
+            var bigger = new float[Math.Max(_buffer.Length * 2, _count + mono.Length)];
+            Array.Copy(_buffer, bigger, _count);
+            Array.Clear(_buffer);
+            _buffer = bigger;
+        }
 
         // A NaN from a faulty driver must not sit in the filter; beyond full scale is full scale.
         foreach (float sample in mono)

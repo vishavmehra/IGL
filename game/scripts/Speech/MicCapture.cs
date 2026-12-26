@@ -105,7 +105,12 @@ public sealed partial class MicCapture : Node, IAudioInput
         // VERIFY IN GODOT: after a device is unplugged these calls keep working and frames stop or turn to zero.
         Vector2[] stereo = available > 0 ? _capture.GetBuffer(available) : Array.Empty<Vector2>();
         // GetBuffer itself hands over a new array each time; only our own copy of it can be reused.
-        if (stereo.Length > _mono.Length) _mono = new float[Math.Max(_mono.Length * 2, stereo.Length)];
+        if (stereo.Length > _mono.Length)
+        {
+            Array.Clear(_mono);
+            _mono = new float[Math.Max(_mono.Length * 2, stereo.Length)];
+        }
+
         var mono = _mono.AsSpan(0, stereo.Length);
         bool signal = false;
         for (int i = 0; i < mono.Length; i++)
@@ -114,6 +119,8 @@ public sealed partial class MicCapture : Node, IAudioInput
             signal |= s.X != 0f || s.Y != 0f;
             mono[i] = (s.X + s.Y) * 0.5f;
         }
+
+        Array.Clear(stereo);   // Godot's copy of the voice, not left for the garbage collector
 
         // The list is only re-read while something is wrong: that is when it can have changed.
         string[] known = _fault == MicFault.None ? _devices : ListDevices(force: false);

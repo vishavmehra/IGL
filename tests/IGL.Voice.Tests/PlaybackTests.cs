@@ -221,14 +221,14 @@ public class PlaybackTests
     }
 
     [Fact]
-    public void Core_is_told_once_when_the_replay_window_has_ended()
+    public void With_no_recording_Core_is_told_once_when_the_replay_window_has_ended()
     {
-        var game = new Game();
+        var game = new Game(_ => false);
         game.Start();
         game.Until(Phase.Result);
         var best = game.View.Result!.BestCall!;
         game.Until(Phase.Replay);
-        var window = ReplayWindow.Choose(best, game.Feed.Recorder)!;
+        var window = ReplayWindow.Choose(best, game.Feed.Recorder, _ => false)!;
         double entered = game.View.Now, told = 0;
         while (game.View.Phase == Phase.Replay)
         {
@@ -244,6 +244,26 @@ public class PlaybackTests
         Assert.InRange(told - entered, window.To - window.From - 0.1, window.To - window.From + 0.1);
         double expected = Math.Clamp(told - entered + Cfg.ReplayTailSeconds, Cfg.ReplayMinSeconds, Cfg.ReplayMaxSeconds);
         Assert.InRange(game.View.Now - entered, expected - 0.1, expected + 0.1);
+    }
+
+    [Fact]
+    public void Core_is_told_when_the_recording_ends_not_when_the_window_does()
+    {
+        const double clip = 1.2;
+        var game = new Game();
+        game.Start();
+        game.Until(Phase.Replay);
+        double? started = null, told = null;
+        while (game.View.Phase == Phase.Replay)
+        {
+            game.Tick();
+            started ??= game.Feed.PlayClipOnset is null ? null : game.View.Now;
+            game.VoicePlaying = started is { } from && game.View.Now - from < clip;
+            told ??= game.Feed.ReplayEnded ? game.View.Now : null;
+        }
+
+        Assert.Equal(1, game.ReplayEnds);
+        Assert.InRange(told!.Value - started!.Value, clip - Dt, clip + (3 * Dt));
     }
 
     [Fact]

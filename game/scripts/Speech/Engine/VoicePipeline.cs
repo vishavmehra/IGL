@@ -170,6 +170,9 @@ public sealed class VoicePipeline
         _fastPath.Reset();
         _worker.Drop();
         _replay.Clear();
+        _talkVad.Clear();
+        _idleVad.Clear();
+        _calibrator.Clear();
         _idleArmed = false;
     }
 
@@ -203,7 +206,8 @@ public sealed class VoicePipeline
         var part = pcm[from..to].ToArray(); // a copy: the worker keeps it
         _replay.Append(part);
         _talkVad.Push(part);
-        if (_worker.State == WorkerState.Ready) _worker.Audio(part); // nothing piles up on a dead worker
+        if (_worker.State == WorkerState.Ready) _worker.Audio(part);   // nothing piles up on a dead worker
+        else Array.Clear(part);
         u.Samples += part.Length;
 
         if (u.OnsetAt is null && _talkVad.OnsetSeconds is { } onset)
