@@ -28,10 +28,10 @@ public sealed class Vad
     /// <summary>Start of the first qualifying frame, once found; kept until the next Start.</summary>
     public double? OnsetSeconds { get; private set; }
 
-    /// <summary>Forget everything and listen again. guardSeconds of audio are ignored (button click).</summary>
     /// <summary>Forgets the last partial frame of speech.</summary>
     public void Clear() => Array.Clear(_frame);
 
+    /// <summary>Forget everything and listen again. guardSeconds of audio are ignored (button click).</summary>
     public void Start(double floorDb, double guardSeconds)
     {
         // A very loud room needs a bigger gap, or the hall itself counts as speech.

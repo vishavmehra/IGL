@@ -254,7 +254,8 @@ the idea and makes the decisions.
 ## Privacy and offline
 
 - **Voice stays in memory.** Audio is held only for the current session, for recognition and the
-  replay, and is cleared at reset. It is never written to disk or sent anywhere. With the button up,
+  replay. At reset the game wipes its own copies and replaces the speech recogniser, so nothing said
+  carries over to the next player. It is never written to disk or sent anywhere. With the button up,
   the microphone level is measured and the audio is dropped.
   [A test](tests/IGL.Core.Tests/Contracts/NoAudioPersistenceTests.cs) guards the speech code against
   file writes.
