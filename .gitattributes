@@ -8,5 +8,6 @@
 *.ogg binary
 *.png binary
 *.ttf binary
+*.cmd text eol=crlf
 tools/hooks/* text eol=lf
 *.sh text eol=lf

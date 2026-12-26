@@ -10,6 +10,10 @@ START
      "More info" and then "Run anyway".
   3. Plug in a headset. Press Space to start.
 
+  At a booth, run START-BOOTH.cmd instead of IGL.exe: it starts the game
+  again if it crashes. Quitting with Ctrl+Shift+Q ends both. After 5 crashes
+  in 10 minutes it stops and says CALL STAFF.
+
 TALK
   Hold Space, speak, let go. (PageUp, PageDown, F13-F15 and a gamepad's A or
   shoulder buttons work too.) Say calls in English, short and clear.
@@ -52,4 +56,5 @@ STAFF KEYS
 WHERE YOUR DATA IS
   Leaderboard:  %APPDATA%\Godot\app_userdata\IGL\leaderboard.json
   Session log:  %APPDATA%\Godot\app_userdata\IGL\sessions.log
+  Restart log:  %APPDATA%\Godot\app_userdata\IGL\booth.log (time and exit code)
   Your voice is kept in memory only. It is never saved or sent.
