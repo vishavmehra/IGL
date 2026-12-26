@@ -33,7 +33,7 @@ function Get-Relative([string]$full) { $full.Substring($build.Length + 1) }
 
 $data = "data_IGL.Game_windows_x86_64"
 Write-Check "program files" (Get-Missing "IGL.exe", "IGL.pck", "$data\IGL.Game.dll", "$data\IGL.Core.dll",
-    "$data\Vosk.dll", "$data\coreclr.dll")
+    "$data\Vosk.dll", "$data\coreclr.dll", "START-BOOTH.cmd")
 # .NET loads libvosk.dll from the data folder, and Windows looks for its three runtime DLLs beside it.
 Write-Check "speech native libraries" (Get-Missing "$data\libvosk.dll", "$data\libgcc_s_seh-1.dll",
     "$data\libstdc++-6.dll", "$data\libwinpthread-1.dll")
