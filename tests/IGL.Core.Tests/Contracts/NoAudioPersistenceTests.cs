@@ -108,6 +108,37 @@ public sealed class NoAudioPersistenceTests
         Assert.Empty(broken);
     }
 
+    /// <summary>The replay code handles the player's voice, so it may touch no file API at all.</summary>
+    [Fact]
+    public void Shell_playback_code_touches_no_file()
+    {
+        Assert.Empty(ShellFiles("Playback", AnyFileApi));
+    }
+
+    /// <summary>Boot writes settings and the session log, so it may hold nothing that samples could be in.</summary>
+    [Fact]
+    public void Shell_boot_code_handles_no_audio_data()
+    {
+        Assert.Empty(ShellFiles("Boot",
+            @"SaveToWav|AudioStreamWav|AudioEffect(Record|Capture)|ReplayAudioBuffer|ReplayClip|ClipFor|\b(short|byte|float)\[\]"));
+    }
+
+    // Empty when there is no Shell; a Shell without the folder fails, so a rename cannot hide the code.
+    private static List<string> ShellFiles(string folder, string forbidden)
+    {
+        string scripts = Path.Combine(RepositoryRoot(), "game", "scripts");
+        if (!Directory.Exists(scripts))
+        {
+            return new List<string>();
+        }
+
+        string[] files = Directory.GetFiles(Path.Combine(scripts, folder), "*.cs", SearchOption.AllDirectories);
+        Assert.NotEmpty(files);
+        return files.Where(file => Regex.IsMatch(File.ReadAllText(file), forbidden))
+            .Select(file => Path.GetFileName(file)!)
+            .ToList();
+    }
+
     private static string RepositoryRoot()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
