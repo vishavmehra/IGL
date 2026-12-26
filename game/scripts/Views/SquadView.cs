@@ -37,11 +37,13 @@ public partial class SquadView : Node2D, IGameView
     private readonly GroundFx.Disc[] _bases = new GroundFx.Disc[Bots];
     private readonly RevealRoom _room = new();
     private SkyStage _stage = null!;
+    private ArenaGraph _arena = null!;
     private bool _visible;
 
     public void Bind(IGameHost host)
     {
         ZIndex = -1;
+        _arena = host.Arena;
         _stage = SkyStage.Ensure(this);
         _room.Prepare(_stage.Table);
         var shader = GD.Load<Shader>("res://art/shaders/stone.gdshader");
@@ -99,7 +101,7 @@ public partial class SquadView : Node2D, IGameView
             }
             else if (bot.Activity != BotActivity.Moving)
             {
-                _facing[id] = 0f;
+                _facing[id] = Watching(bot.Position);
             }
 
             if (_activity[id] == BotActivity.Moving && bot.Activity != BotActivity.Moving)
@@ -142,6 +144,34 @@ public partial class SquadView : Node2D, IGameView
                 Place(id);
             }
         }
+    }
+
+    // Display only: a holding piece looks the way an attack on its spot would most likely come.
+    private float Watching(ArenaPoint at)
+    {
+        var here = ArenaLayout.ToGodot(at);
+        float Distance(ZoneId zone) => here.DistanceSquaredTo(ArenaLayout.ToGodot(_arena.Center(zone)));
+
+        var standing = ZoneId.A_SITE;
+        foreach (var zone in new[] { ZoneId.A_SHORT, ZoneId.MID, ZoneId.B_SITE })
+        {
+            standing = Distance(zone) < Distance(standing) ? zone : standing;
+        }
+
+        ZoneId threat;
+        if (standing is ZoneId.A_SITE or ZoneId.B_SITE)
+        {
+            var approaches = _arena.ApproachZones(standing);
+            threat = Distance(approaches[0]) <= Distance(approaches[1]) ? approaches[0] : approaches[1];
+        }
+        else
+        {
+            // A short is reached through mid, mid from the tower beyond it; spawn looks up the middle.
+            threat = standing == ZoneId.MID && Distance(ZoneId.MID) < 100f * 100f ? ZoneId.TOWER : ZoneId.MID;
+        }
+
+        var to = ArenaLayout.ToGodot(_arena.Center(threat)) - here;
+        return Mathf.Atan2(to.X, to.Y);
     }
 
     public override void _Process(double delta)
