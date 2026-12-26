@@ -51,7 +51,7 @@ public sealed partial class App : Control
         StaffHotkeys.RestoreGameScreen(settings.GameScreen);
         var seed = (ulong)DateTime.UtcNow.Ticks;
 #if DEBUG
-        seed = DevOptions.Seed() ?? seed;   // --seed=<n> replays a session's rounds
+        seed = DevOptions.Seed() ?? (dev?.Auto == "stress" ? 1 : seed);   // --seed=<n> replays a session's rounds
 #endif
         IAudioInput? input = null;
 #if DEBUG
@@ -68,6 +68,12 @@ public sealed partial class App : Control
         host.Setup(engine, config, store, speech);
 
         var views = CreateViews(speech as IMicMonitor, settings);
+#if DEBUG
+        if (dev?.Auto == "stress")
+        {
+            views.OfType<LeaderboardWindow>().First().ForceShow = true;   // also with one monitor
+        }
+#endif
         AddViews(views);
 
         var voice = new VoiceLinePlayer();

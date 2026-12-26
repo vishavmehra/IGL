@@ -13,7 +13,7 @@ namespace IGL.Game.Dev;
 /// <summary>
 /// Plays whole sessions through real key events (or Send, for voice), deciding only from SessionView.
 /// good: calls everything right. mixed: makes each kind of mistake. silent: never calls.
-/// walk: presses once and leaves. cycle: takes them in turn.
+/// walk: presses once and leaves. cycle: takes them in turn. stress: good, under load.
 /// </summary>
 public sealed partial class AutoPlayer : Node, IGameView
 {
@@ -39,7 +39,8 @@ public sealed partial class AutoPlayer : Node, IGameView
     private bool _checking;
     private bool _problemShown;
 
-    private string Persona => _options.Auto == "cycle" ? Cycle[_log.Sessions % Cycle.Length] : _options.Auto;
+    private string Persona => _options.Auto == "cycle" ? Cycle[_log.Sessions % Cycle.Length]
+        : Stressing ? "good" : _options.Auto;
 
     public void Setup(DevOptions options) => _options = options;
 
@@ -71,6 +72,7 @@ public sealed partial class AutoPlayer : Node, IGameView
         switch (e)
         {
             case RevealShown r:
+                _fakes += r.Reveal.Source.Friendly && _view?.RoundIndex == 2 ? 1 : 0;
                 _shots.Request(r.Reveal.Source.Friendly ? "reveal_friendly" : "reveal_enemy", 0.25);
                 break;
             case CallScored c:
@@ -113,7 +115,15 @@ public sealed partial class AutoPlayer : Node, IGameView
     public void Refresh(SessionView view)
     {
         _view = view;
-        SpeakNext(view);
+        if (Stressing && !_finished)
+        {
+            Stress(view);   // it does the talking itself, with the button already down
+        }
+        else
+        {
+            SpeakNext(view);
+        }
+
         CheckReplay(view);
         _clock += Step;
         _inPhase += Step;
@@ -194,7 +204,7 @@ public sealed partial class AutoPlayer : Node, IGameView
 
         switch (view.Phase)
         {
-            case Phase.Attract when _inPhase > (_options.Shots.Length > 0 ? 6 : 1) && _clock >= _nextPress:
+            case Phase.Attract when _inPhase > (Stressing ? 0.1 : _options.Shots.Length > 0 ? 6 : 1) && _clock >= _nextPress:
                 Press(5);
                 break;
             case Phase.Briefing when persona == "good" && _inPhase > 2.5 && _clock >= _nextPress:
@@ -375,7 +385,11 @@ public sealed partial class AutoPlayer : Node, IGameView
             return;
         }
 
-        _keys.Tap(Key.Space, ticks: 8);
+        if (!Stressing)
+        {
+            _keys.Tap(Key.Space, ticks: 8);   // under stress it is already held
+        }
+
         After(0.05, () =>
         {
             _host.Send(at => new SpeechOnset(at));
@@ -401,6 +415,11 @@ public sealed partial class AutoPlayer : Node, IGameView
     {
         _finished = true;
         _log.Report();
+        if (Stressing)
+        {
+            StressReport();
+        }
+
         _log.Line($"DONE sessions={_log.Sessions} stuck={_log.Stuck}");
         GetTree().CreateTimer(1.0).Timeout += () => GetTree().Quit();
     }
