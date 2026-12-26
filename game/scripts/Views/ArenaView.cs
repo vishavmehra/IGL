@@ -52,7 +52,7 @@ public partial class ArenaView : Node2D, IGameView
 
     public void Refresh(SessionView view)
     {
-        var match = MapDraw.InMatch(view.Phase);
+        var match = MapDraw.OnTable(view.Phase);
         _stage.SetPhaseMood(match ? StageMood.Match
             : view.Phase == Phase.Attract ? StageMood.Attract : StageMood.Backdrop);
         var push = view.Phase == Phase.RoundResolve ? 1f

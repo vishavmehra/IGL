@@ -65,7 +65,7 @@ public sealed partial class AutoPlayer
 
     private void SpeakNext(SessionView view)
     {
-        if (_feed is null || _toSay.Count == 0 || _clock < _talkUntil || view.Phase != Phase.RoundLive)
+        if (_feed is null || _toSay.Count == 0 || _clock < _talkUntil || view.Phase is not (Phase.RoundLive or Phase.Briefing))
         {
             return;
         }

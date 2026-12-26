@@ -11,6 +11,37 @@ namespace IGL.Game.Dev;
 /// <summary>What the automatic player does with a live round, by key or by voice.</summary>
 public sealed partial class AutoPlayer
 {
+    private PracticeStep? _practised;
+
+    // Each step once, after a moment to read it. A walking player leaves it to time out.
+    private void Practise(SessionView view, string persona)
+    {
+        if (persona == "walk" || view.PracticeCompleted || _practised == view.PracticeStep || _inPhase < 1.5)
+        {
+            return;
+        }
+
+        _practised = view.PracticeStep;
+        if (persona == "silent")
+        {
+            Press(1);   // presses and says nothing, as in a round
+        }
+        else if (view.PracticeStep == PracticeStep.Order)
+        {
+            After(0.8, () => Order(OrderId.ROTATE_A));
+        }
+        else if (persona == "mixed")
+        {
+            // A wrong place first, so the retry is seen.
+            Call(ZoneId.B_MAIN, 1);
+            After(2.5, () => Call(ZoneId.A_LONG, 1));
+        }
+        else
+        {
+            Call(ZoneId.A_LONG, 1);
+        }
+    }
+
     private void Play(SessionView view, string persona)
     {
         if (persona == "walk")
@@ -100,7 +131,7 @@ public sealed partial class AutoPlayer
 
     public void Call(ZoneId zone, int count)
     {
-        if (_view is not { Phase: Phase.RoundLive })
+        if (_view is not { Phase: Phase.RoundLive or Phase.Briefing })
         {
             return;
         }
@@ -117,7 +148,7 @@ public sealed partial class AutoPlayer
 
     public void Order(OrderId order)
     {
-        if (_view is not { Phase: Phase.RoundLive })
+        if (_view is not { Phase: Phase.RoundLive or Phase.Briefing })
         {
             return;
         }

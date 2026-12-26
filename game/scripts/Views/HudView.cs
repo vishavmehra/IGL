@@ -35,10 +35,6 @@ public partial class HudView : Node2D, IGameView
     private int _orderPoints;
     private string _captionNew = "";
     private string _captionOld = "";
-    private string _hintFirst = "";
-    private string _hintSecond = "";
-    private string? _hintFirstId;
-    private string? _hintSecondId;
     private string _roundResult = "";
     private string _roundScore = "";
     private readonly string[] _botNames = new string[4];
@@ -174,6 +170,9 @@ public partial class HudView : Node2D, IGameView
                 }
 
                 break;
+            case PhaseChanged { To: Phase.RoundIntro }:
+                _heardLeft = _orderLeft = 0f;   // nothing said in practice carries into the match
+                break;
             case RoundEnded ended:
                 _lastCallAt = -LastCallSeconds;
                 _roundWon = ended.Won;
@@ -255,16 +254,7 @@ public partial class HudView : Node2D, IGameView
             QueueRedraw();
         }
 
-        var first = view.Hints.Count > 0 ? view.Hints[view.Hints.Count - 1] : null;
-        var second = view.Hints.Count > 1 ? view.Hints[view.Hints.Count - 2] : null;
-        if (modeChanged || first != _hintFirstId || second != _hintSecondId)
-        {
-            _hintFirstId = first;
-            _hintSecondId = second;
-            _hintFirst = HintText(first);
-            _hintSecond = HintText(second);
-            QueueRedraw();
-        }
+        RefreshHints(view, modeChanged);
     }
 
     public override void _Process(double delta)
@@ -359,11 +349,6 @@ public partial class HudView : Node2D, IGameView
 
     // The enum names are the spoken forms of the orders.
     private static string OrderText(OrderId order) => order.ToString().Replace('_', ' ');
-
-    private string HintText(string? hint) =>
-        hint is null ? "" : hint.StartsWith("HINT_", System.StringComparison.Ordinal) || hint.StartsWith("UI_", System.StringComparison.Ordinal)
-            ? Strings.Get(_keyboard ? Strings.ForKeyboard(hint) : hint)
-            : hint;
 
     // A key press has no words to repeat, so show what the key meant.
     private static string HeardText(ParsedUtterance u)

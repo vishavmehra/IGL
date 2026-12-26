@@ -2,12 +2,9 @@ using System.Collections.Generic;
 
 namespace IGL.Core.Config;
 
-/// <summary>Briefing sub-labels (content.md 6), microphone words for the player and the staff mic test.</summary>
+/// <summary>Microphone words for the player and the staff mic test.</summary>
 public static partial class Strings
 {
-    public const string UiBriefSub1 = "UI_BRIEF_SUB1";
-    public const string UiBriefSub2 = "UI_BRIEF_SUB2";
-    public const string UiBriefSub3 = "UI_BRIEF_SUB3";
     public const string UiInitialsHelpPad = "UI_INITIALS_HELP_PAD";
     public const string UiBoardAllTime = "UI_BOARD_ALL_TIME";
     public const string UiResultRounds = "UI_RESULT_ROUNDS";
@@ -48,9 +45,6 @@ public static partial class Strings
     {
         foreach (var (id, text) in new Dictionary<string, string>
         {
-            [UiBriefSub1] = "where + how many",
-            [UiBriefSub2] = "send the squad",
-            [UiBriefSub3] = "stay put",
             [UiInitialsHelpPad] = "Pad: D-pad or stick to change · Start saves · Back skips",
             [UiBoardAllTime] = "ALL-TIME BEST",
             [UiResultRounds] = "ROUNDS",

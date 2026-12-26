@@ -188,42 +188,6 @@ public partial class HudView
     // Bottom left above the squad, newest lowest (content.md 8).
     private void DrawCaption(float y, string lineId) => Caption.Draw(this, lineId, ScreenKit.Edge + 16, y, 500);
 
-    private void DrawHints()
-    {
-        DrawHint(1008, _hintFirst, 1);
-
-        // The newest hint is the one that matters; keyboard mode shows only that.
-        if (!_keyboard)
-        {
-            DrawHint(948, _hintSecond, 0.75f);
-        }
-    }
-
-    private void DrawHint(float y, string hint, float alpha)
-    {
-        if (hint.Length == 0)
-        {
-            return;
-        }
-
-        const float max = 520;
-        float right = ScreenKit.Width - ScreenKit.Edge - 16;
-        // Only the long keyboard hints need two lines, and keyboard mode shows one hint, so they have room.
-        string[] lines = ScreenKit.Lines(ScreenKit.Bold, hint, ScreenKit.Body, max);
-        float width = 0;
-        foreach (var line in lines)
-        {
-            width = Mathf.Max(width, Mathf.Min(ScreenKit.Measure(ScreenKit.Bold, line, ScreenKit.Body), max));
-        }
-
-        float top = y - ((lines.Length - 1) * 40);
-        DrawRect(new Rect2(right - width - 24, top - 17, 5, y - top + 34), ScreenKit.Fade(Palette.Gold, alpha));
-        for (var i = 0; i < lines.Length; i++)
-        {
-            ScreenKit.Over(this, lines[i], right, top + (i * 40), ScreenKit.Body, ScreenKit.Fade(Palette.CloudWhite, alpha), max, align: HorizontalAlignment.Right);
-        }
-    }
-
     private void DrawRoundTitle()
     {
         if (_round.Length == 0)
