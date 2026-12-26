@@ -43,12 +43,21 @@ MAX_SECONDS = 1.6
 SPEED_STEPS = (1.0, 0.93, 0.86)
 LEVEL_TOLERANCE_DB = 1.0
 EDGE_LIMIT = 0.02               # a file that starts or ends louder than this clicks on playback
-LENGTH_SCALE = {"Nova": 0.9, "Rook": 1.0, "Echo": 0.95, "Vale": 1.05, "Commander": 0.95}
+LENGTH_SCALE = {"Nova": 0.9, "Rook": 1.0, "Echo": 0.95, "Vale": 1.05, "Commander": 1.09}
+# The commander's longer lines: the attract demo has its next cue 1.2 s after some of them.
+LINE_SPEED = {"VC_TWO_A_LONG": 0.87, "VC_ROTATE_B": 0.87, "VC_THREE_VENT": 0.8}
 # RMS, not LUFS: the standard library has no loudness meter, and on short speech RMS is close enough.
 TARGET_RMS = 10 ** (-18 / 20)
 PEAK_CEILING = 10 ** (-1 / 20)
 TRIM_FLOOR = 10 ** (-40 / 20)   # relative to the line's own peak
 RADIO_HZ = (200, 6000)          # teammates only; the commander is a person in the room
+# Echo and Vale are dull next to the others (1-4 kHz against 200-1000 Hz), so their top is lifted;
+# the commander gets a little, to sound livelier.
+SHELF_HZ = 1500
+SHELF_DB = {"Echo": 7.0, "Vale": 7.0, "Commander": 3.0}
+# Piper runs a repeated word together whatever the punctuation, so these are spoken apart and joined.
+TAKES_APART = {"VC_HOLD": ("Hold.", "hold.")}
+PAUSE_SECONDS = 0.11            # plus the 20 ms trim() leaves on each side
 
 
 def voice_var(speaker):
@@ -94,6 +103,24 @@ def biquad(samples, rate, cutoff, highpass):
     out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
     for x in samples:
         y = (edge * x + mid * x1 + edge * x2 - a1 * y1 - a2 * y2) / a0
+        out.append(y)
+        x1, x2, y1, y2 = x, x1, y, y1
+    return out
+
+
+def high_shelf(samples, rate, cutoff, db):
+    """Raise (or lower) everything above the cutoff by `db` (RBJ cookbook, slope 1)."""
+    w, a = 2 * math.pi * cutoff / rate, 10 ** (db / 40)
+    cos, beta = math.cos(w), math.sin(w) * math.sqrt(2 * a)
+    b0 = a * ((a + 1) + (a - 1) * cos + beta)
+    b1 = -2 * a * ((a - 1) + (a + 1) * cos)
+    b2 = a * ((a + 1) + (a - 1) * cos - beta)
+    a0 = (a + 1) - (a - 1) * cos + beta
+    a1 = 2 * ((a - 1) - (a + 1) * cos)
+    a2 = (a + 1) - (a - 1) * cos - beta
+    out, x1, x2, y1, y2 = [], 0.0, 0.0, 0.0, 0.0
+    for x in samples:
+        y = (b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0
         out.append(y)
         x1, x2, y1, y2 = x, x1, y, y1
     return out
@@ -160,6 +187,8 @@ def process(source, target, speaker):
     samples = resample(samples, rate)
     if speaker != "Commander":
         samples = biquad(biquad(samples, SAMPLE_RATE, RADIO_HZ[0], True), SAMPLE_RATE, RADIO_HZ[1], False)
+    if speaker in SHELF_DB:
+        samples = high_shelf(samples, SAMPLE_RATE, SHELF_HZ, SHELF_DB[speaker])
     write_wav(target, fade(equalise(trim(samples))))
 
 
@@ -224,9 +253,17 @@ def check(manifest=None, voice_lines=None):
 def speak(exe, model, line, raw, out):
     """Synthesise and process one line, a little faster each time it comes out too long."""
     for speed in SPEED_STEPS:
-        cmd = piper_command(exe, model, raw, line["speaker"], speed)
-        subprocess.run(cmd, input=line["caption"].encode("utf-8"), check=True,
-                       env={**os.environ, "PYTHONUTF8": "1"})
+        cmd = piper_command(exe, model, raw, line["speaker"], speed * LINE_SPEED.get(line["id"], 1.0))
+        takes = []
+        for text in TAKES_APART.get(line["id"], (line["caption"],)):
+            subprocess.run(cmd, input=text.encode("utf-8"), check=True,
+                           env={**os.environ, "PYTHONUTF8": "1"})
+            if line["id"] in TAKES_APART:
+                samples, rate = read_wav(raw)
+                takes.append(trim(resample(samples, rate)))
+        if takes:
+            silence = [0.0] * round(PAUSE_SECONDS * SAMPLE_RATE)
+            write_wav(raw, takes[0] + [s for take in takes[1:] for s in silence + take])
         process(raw, out, line["speaker"])
         if len(read_wav(out)[0]) <= MAX_SECONDS * SAMPLE_RATE:
             if speed != 1.0:

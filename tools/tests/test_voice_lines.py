@@ -74,6 +74,21 @@ class ProcessTests(Folder):
 
         self.assertLess(rumble_share("Rook"), rumble_share("Commander") / 4)
 
+    def test_high_shelf_lifts_the_top_of_the_dull_voices_only(self):
+        def top_to_bottom(speaker):
+            levels = []
+            for hz in (4000, 400):
+                samples = [math.sin(2 * math.pi * hz * i / gen.SAMPLE_RATE) for i in range(4410)]
+                if speaker in gen.SHELF_DB:
+                    samples = gen.high_shelf(samples, gen.SAMPLE_RATE, gen.SHELF_HZ, gen.SHELF_DB[speaker])
+                levels.append(20 * math.log10(gen.rms(samples[441:])))
+            return levels[0] - levels[1]
+
+        self.assertEqual(set(gen.SHELF_DB), {"Echo", "Vale", "Commander"})
+        for speaker in gen.SHELF_DB:
+            self.assertAlmostEqual(top_to_bottom(speaker), gen.SHELF_DB[speaker], delta=0.5)
+        self.assertAlmostEqual(top_to_bottom("Rook"), 0, delta=0.1)
+
     def test_silence_is_refused(self):
         with self.assertRaises(ValueError):
             self.processed(level=0)
@@ -153,6 +168,13 @@ class FilesTests(Folder):
 
 
 class RepositoryTests(unittest.TestCase):
+    def test_demo_lines_end_before_the_next_cue(self):
+        # DemoTimeline says these two at 1.6 s and the next line at 2.8 s.
+        lines = json.loads(gen.MANIFEST.read_text(encoding="utf-8"))["lines"]
+        seconds = {l["id"]: l["durationSec"] for l in lines}
+        for line_id in ("VC_TWO_A_LONG", "VC_THREE_VENT"):
+            self.assertLessEqual(seconds[line_id], 1.1, line_id)
+
     def test_manifest_matches_core(self):
         lines = json.loads(gen.MANIFEST.read_text(encoding="utf-8"))["lines"]
         self.assertEqual({l["id"]: (l["speaker"], l["caption"]) for l in lines}, gen.core_lines(gen.VOICE_LINES))
