@@ -118,6 +118,20 @@ public sealed partial class AutoPlayer
                 _keys.Tap(Key.Space);
             }
 
+            // A press no longer skips Briefing, so the practice is played through on the way past it.
+            if (V.Phase == Phase.Briefing && target != Phase.Briefing && !V.PracticeCompleted && _clock - lastPress > 1.5)
+            {
+                lastPress = _clock;
+                if (V.PracticeStep == PracticeStep.Call)
+                {
+                    Call(ZoneId.A_LONG, 1);
+                }
+                else
+                {
+                    Order(OrderId.ROTATE_A);
+                }
+            }
+
             if (_clock > until)
             {
                 throw new TimeoutException($"driving to {target}, stuck in {V.Phase}");
