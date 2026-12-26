@@ -30,7 +30,10 @@ NO MICROPHONE, OR NOT ABLE TO SPEAK
   Orders:  Q rotate A, W rotate B, E hold, R push mid, T fall back
 
 YOUR NAME ON THE BOARD
-  Type your initials, or use the arrow keys. Enter saves, Esc skips.
+  Keyboard: type your initials, or use the arrow keys. Enter saves, Esc skips.
+  Talk button only: hold it and the letter runs A to Z, let go to stop. Tap it
+  to keep the letter and move on. The tap on the third letter saves.
+  When time runs out, typed letters are saved.
 
 FULLSCREEN
   F11 switches between fullscreen and a window.
@@ -38,7 +41,8 @@ FULLSCREEN
 STAFF KEYS
   Ctrl+Shift+M   key list and microphone panel
   Ctrl+Shift+D   next microphone
-  Ctrl+Shift+S   move the leaderboard window to the next screen
+  Ctrl+Shift+S   two monitors: swap game and leaderboard.
+                 Three or more: move the leaderboard to the next one
   Ctrl+Shift+R   reset to the start screen
   Ctrl+Shift+K   keyboard mode on or off
   Ctrl+Shift+I   remove the last leaderboard entry
