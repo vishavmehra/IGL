@@ -4,11 +4,13 @@ using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using IGL.Core.Config;
 using IGL.Core.Rules;
 using IGL.Core.Session;
 using IGL.Core.Squad;
 using IGL.Core.Voice;
 using IGL.Game.Bridge;
+using IGL.Game.Views;
 using IGL.Game.Speech.Signal;
 
 namespace IGL.Game.Dev;
@@ -245,16 +247,27 @@ public sealed partial class AutoPlayer
         }
     }
 
+    private string Notice => GetParent().GetChildren().OfType<MicNotice>().First().Showing;
+
     private async Task DeadMicrophone()
     {
         _feed!.Dead = true;
-        await Seconds(8);
+        _keys.Hold(Key.Space);
+        await Seconds(2.5);
+        Check("holding the button into a dead microphone says so before the switch",
+            !V.KeyboardMode && Notice == Strings.Get(Strings.UiMicNoSound), Notice);
+        _keys.Release(Key.Space);
+        await Staff(Key.R);
+        await Until(() => V.KeyboardMode, 10, "the fallback");
+        await Seconds(0.3);
         Check("dead microphone switches to keyboard", V.KeyboardMode && !_voice!.Available);
+        Check("the switch is announced", Notice == Strings.Get(Strings.UiMicOffDeaf), Notice);
         await Seconds(12);
         Check("stays on keyboard across a reopen", V.KeyboardMode && !_voice!.Available);
         _feed.Dead = false;
         await Seconds(3);
         Check("frames return, voice returns by itself", !V.KeyboardMode && _voice!.Working);
+        Check("the return is announced", Notice == Strings.Get(Strings.UiMicBack), Notice);
     }
 
     private async Task Replug()
@@ -263,9 +276,11 @@ public sealed partial class AutoPlayer
         _feed!.Unplugged = true;
         await Seconds(5);
         Check("unplugged headset switches to keyboard", V.KeyboardMode && !_voice!.Working);
+        Check("the unplugged headset is announced", Notice == Strings.Get(Strings.UiMicOffGone), Notice);
         _feed.Unplugged = false;
         await Seconds(3);
         Check("plugged in again, voice returns by itself", !V.KeyboardMode && _voice!.Working);
+        Check("plugged in again is announced", Notice == Strings.Get(Strings.UiMicBack), Notice);
         var reveal = await Enemy();
         var scored = _scored;
         Utter(CallClip(reveal));

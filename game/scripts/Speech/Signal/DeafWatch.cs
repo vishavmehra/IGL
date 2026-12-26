@@ -21,6 +21,10 @@ public sealed class DeafWatch
     private double _soundAt;
     private double _runStart;
     private double _openedAt;
+    private double _updatedAt;
+
+    // A frame this long is a load or a stall: nobody was listening, so it is not silence.
+    private const double StallSeconds = 1.0;
 
     public DeafWatch(double now) => Restart(now);
 
@@ -29,7 +33,7 @@ public sealed class DeafWatch
     /// <summary>A newly chosen device gets the full time to speak up.</summary>
     public void Restart(double now)
     {
-        _soundAt = _runStart = _openedAt = now;
+        _soundAt = _runStart = _openedAt = _updatedAt = now;
         Deaf = false;
     }
 
@@ -37,6 +41,14 @@ public sealed class DeafWatch
     /// <returns>True when the stream should be opened again now.</returns>
     public bool Update(double now, bool sound)
     {
+        double gap = now - _updatedAt;
+        _updatedAt = now;
+        if (gap > StallSeconds)
+        {
+            _soundAt += gap;
+            _openedAt += gap;
+        }
+
         if (sound)
         {
             if (now - _soundAt > GapSeconds)
